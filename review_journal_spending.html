@@ -546,18 +546,63 @@
     }
     .stage-mobile .stats, .stage-max .stats {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
+      gap: 8px;
       margin: 16px 0 14px;
     }
-    .stat small { display: block; color: var(--j-sub); font-size: 11.5px; }
+    .stat {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .stat small {
+      display: flex;
+      align-items: flex-end;
+      min-height: 28px;
+      color: var(--j-sub);
+      font-size: 11.5px;
+      line-height: 1.3;
+      margin-bottom: 4px;
+      letter-spacing: -0.3px;
+      word-break: keep-all;
+    }
+    .stage-mobile .stat small, .stage-max .stat small {
+      font-size: 11px;
+      letter-spacing: -0.5px;
+      min-height: 26px;
+    }
     .stat strong {
       display: block;
       font-size: 21px;
       font-variant-numeric: tabular-nums;
-      margin: 2px 0;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.15;
     }
     .stage-mobile .stat strong, .stage-max .stat strong {
-      font-size: 19px;
+      font-size: 18px;
+      letter-spacing: -0.5px;
+    }
+    .stat-unit {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--j-sub);
+      margin-left: 2px;
+      letter-spacing: normal;
+    }
+    .stage-mobile .stat-unit, .stage-max .stat-unit {
+      font-size: 11.5px;
+      margin-left: 1.5px;
+    }
+    .stat-empty {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--j-sub);
+      letter-spacing: -0.3px;
+    }
+    .stage-mobile .stat-empty, .stage-max .stat-empty {
+      font-size: 14px;
     }
 
     /* 전월/전일/전년 대비 지출 비교 카드 */
@@ -783,18 +828,12 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      padding: 9px 0;
+      padding: 10px 0;
       border-bottom: 1px solid var(--j-border);
-      font-size: 13px;
+      font-size: 13.5px;
     }
     .cost-list .list-row:last-child {
-      border-bottom: 0; /* 단일 항목이거나 마지막 항목일 때 어색한 밑줄 제거 */
-    }
-    .cost-list .list-row small {
-      display: block;
-      color: var(--j-sub);
-      font-size: 11.5px;
-      margin-top: 2px;
+      border-bottom: 0; /* 단일 항목이거나 마지막 항목일 때 밑줄 제거 */
     }
 
     /* ======================================================== */
@@ -1017,7 +1056,16 @@
       <strong>모든 버튼·모달·탭·지출 필터링 완전 작동</strong>
     </div>
 
-    <div class="review-controls">
+      <!-- [사용자 요청] 지표 데이터 정상 vs 기록 없음 테스트 스위처 -->
+      <div class="test-switcher" title="영웅 카드 통계 데이터 있음 / 기록 없음 토글">
+        <button class="test-btn active" id="btnTestNormalStats" onclick="toggleEmptyStatsTest(false)">
+          ⚡ 지표 정상 데이터
+        </button>
+        <button class="test-btn" id="btnTestEmptyStats" onclick="toggleEmptyStatsTest(true)">
+          ⚪ 기록 없음 모드
+        </button>
+      </div>
+
       <!-- 카테고리 1개 vs 3개 즉시 테스트 스위처 (사용자 사진 상황 즉각 재현) -->
       <div class="test-switcher" title="어디에 썼을까요 카테고리 개수별 정렬 검토">
         <button class="test-btn active" id="btnTestMulti" onclick="toggleCategoryTest('multi')">
@@ -1111,16 +1159,16 @@
               <p class="muted note" id="heroNote">주행은 자동으로 모으고, 놓친 기록은 직접 남겨요.</p>
               <div class="stats">
                 <div class="stat">
-                  <small id="statLabel1">차량 총 지출</small>
-                  <strong id="heroTotalCost">68,400원</strong>
+                  <small id="statLabel1">이번달 충전량</small>
+                  <strong id="heroStat1">262.8<span class="stat-unit">kWh</span></strong>
                 </div>
                 <div class="stat">
-                  <small id="statLabel2">확인된 전비</small>
-                  <strong id="heroEfficiency">5.4 km/kWh</strong>
+                  <small id="statLabel2">이번달 전비</small>
+                  <strong id="heroStat2">5.4<span class="stat-unit">km/kWh</span></strong>
                 </div>
                 <div class="stat">
-                  <small id="statLabel3">1km당 충전비</small>
-                  <strong id="heroCostPerKm">48.2원</strong>
+                  <small id="statLabel3">kWh 당 평균 충전요금</small>
+                  <strong id="heroStat3">248<span class="stat-unit">원</span></strong>
                 </div>
               </div>
               <div style="margin-top: 8px;">
@@ -1312,13 +1360,14 @@
       </div>
 
       <div class="form-grid">
-        <!-- 1. 기록 종류 -->
-        <div class="form-field">
-          <label for="recordKind">기록 종류</label>
-          <select id="recordKind" name="kind" onchange="onRecordKindChange()">
-            <option value="expense" selected>정비 / 지출</option>
-            <option value="charge">누락 충전</option>
-            <option value="trip">누락 주행</option>
+        <!-- 1. 기록 종류 (비용 분류): 충전비 제외 4대 카테고리 -->
+        <div class="form-field" id="fieldCategory">
+          <label for="recordCategory">기록 종류 (비용 분류)</label>
+          <select id="recordCategory" name="category">
+            <option value="maintenance" selected>정비 / 소모품비</option>
+            <option value="washing">세차비</option>
+            <option value="tuning">튜닝</option>
+            <option value="other">기타</option>
           </select>
         </div>
 
@@ -1328,48 +1377,16 @@
           <input type="date" id="recordDate" name="date" value="2026-10-06" required>
         </div>
 
-        <!-- 3. 비용 분류: [사용자 요청] 5대 핵심 카테고리만 엄선 (보험, 세금, 주차, 통행료 제외) -->
-        <div class="form-field" id="fieldCategory">
-          <label for="recordCategory">비용 분류</label>
-          <select id="recordCategory" name="category">
-            <option value="charging" selected>충전비</option>
-            <option value="maintenance">정비 / 소모품비</option>
-            <option value="washing">세차비</option>
-            <option value="tuning">튜닝</option>
-            <option value="other">기타</option>
-          </select>
-        </div>
-
-        <!-- 4. 세부 작업 -->
+        <!-- 3. 세부 작업 -->
         <div class="form-field" id="fieldSubcategory">
           <label for="recordSubcategory">세부 작업</label>
           <input type="text" id="recordSubcategory" name="subcategory" placeholder="타이어 · 와이퍼 · 워셔액 등" maxlength="100">
         </div>
 
-        <!-- 5. 실제 금액 (원) -->
+        <!-- 4. 실제 금액 (원) - 입력 시 자동 세자리 콤마 생성 -->
         <div class="form-field" id="fieldAmount">
           <label for="recordAmount">실제 금액 · 원</label>
-          <input type="number" id="recordAmount" name="amount" placeholder="50000" min="0" step="100">
-        </div>
-
-        <!-- 충전 전용 필드 -->
-        <div class="form-field" id="fieldChargeKwh" style="display:none;">
-          <label for="chargeKwh">충전량 · kWh</label>
-          <input type="number" id="chargeKwh" name="charge_kwh" placeholder="24.5" min="0" step="0.1">
-        </div>
-
-        <div class="form-field" id="fieldChargeMode" style="display:none;">
-          <label for="chargeMode">충전 종류</label>
-          <select id="chargeMode" name="charge_mode">
-            <option value="slow">완속 충전</option>
-            <option value="fast">급속 충전</option>
-          </select>
-        </div>
-
-        <!-- 주행 전용 필드 -->
-        <div class="form-field" id="fieldTripKm" style="display:none;">
-          <label for="tripKm">주행거리 · km</label>
-          <input type="number" id="tripKm" name="distance_km" placeholder="42.5" min="0" step="0.1">
+          <input type="text" inputmode="numeric" id="recordAmount" name="amount" placeholder="50,000" oninput="formatAmountInput(this)">
         </div>
 
         <!-- 6. 메모 -->
@@ -1421,8 +1438,9 @@
           kicker: 'YOUR DAY, IN ONE SENTENCE',
           headline: '오늘 58.4km를 달리고,<br><span class="accent">4,200원</span>을 기록했어요.',
           cost: '4,200원',
+          chargedEnergy: '10.5 kWh',
           efficiency: '5.8 km/kWh',
-          costPerKm: '71.9원',
+          avgChargeRate: '260원',
           note: '오늘 관측된 이동과 충전 기록 기준'
         },
         comparison: {
@@ -1457,8 +1475,9 @@
           kicker: 'YOUR MONTH, IN ONE SENTENCE',
           headline: '이번 달 1,420km를 달리고,<br><span class="accent">68,400원</span>을 기록했어요.',
           cost: '68,400원',
+          chargedEnergy: '262.8 kWh',
           efficiency: '5.4 km/kWh',
-          costPerKm: '48.2원',
+          avgChargeRate: '248원',
           note: '주행은 자동으로 모으고, 놓친 기록은 직접 남겨요.'
         },
         comparison: {
@@ -1499,8 +1518,9 @@
           kicker: 'YOUR YEAR, IN ONE SENTENCE',
           headline: '올해 15,620km를 달리고,<br><span class="accent">784,000원</span>을 기록했어요.',
           cost: '784,000원',
+          chargedEnergy: '2,940 kWh',
           efficiency: '5.3 km/kWh',
-          costPerKm: '50.2원',
+          avgChargeRate: '242원',
           note: '2026년 연간 누적 주행 및 관리비 합산'
         },
         comparison: {
@@ -1626,17 +1646,80 @@
       }
     }
 
+    let emptyHeroStatsMode = false;
+    function toggleEmptyStatsTest(mode) {
+      emptyHeroStatsMode = mode;
+      document.getElementById('btnTestEmptyStats').classList.toggle('active', emptyHeroStatsMode);
+      document.getElementById('btnTestNormalStats').classList.toggle('active', !emptyHeroStatsMode);
+      renderAllDashboardCards();
+    }
+
+    function renderHeroStats(p) {
+      const ds = periodDatasets[p];
+      const h = ds.hero;
+
+      // 1. 라벨 설정 (상단 선택 기간에 맞춰 동적 갱신)
+      const label1 = p === 'day' ? '오늘 충전량' : (p === 'month' ? '이번달 충전량' : '올해 충전량');
+      const label2 = p === 'day' ? '오늘 전비' : (p === 'month' ? '이번달 전비' : '올해 전비');
+      const label3 = 'kWh 당 평균 충전요금';
+
+      document.getElementById('statLabel1').textContent = label1;
+      document.getElementById('statLabel2').textContent = label2;
+      document.getElementById('statLabel3').textContent = label3;
+
+      const el1 = document.getElementById('heroStat1');
+      const el2 = document.getElementById('heroStat2');
+      const el3 = document.getElementById('heroStat3');
+
+      if (emptyHeroStatsMode) {
+        el1.innerHTML = `<span class="stat-empty">기록 없음</span>`;
+        el2.innerHTML = `<span class="stat-empty">기록 없음</span>`;
+        el3.innerHTML = `<span class="stat-empty">기록 없음</span>`;
+        return;
+      }
+
+      // 2. 1번 통계: 총 충전량 (데이터 없으면 '기록 없음')
+      if (h.chargedEnergy && h.chargedEnergy !== '기록 없음') {
+        const parts = h.chargedEnergy.split(' ');
+        if (parts.length === 2) {
+          el1.innerHTML = `${parts[0]}<span class="stat-unit">${parts[1]}</span>`;
+        } else {
+          el1.innerHTML = h.chargedEnergy;
+        }
+      } else {
+        el1.innerHTML = `<span class="stat-empty">기록 없음</span>`;
+      }
+
+      // 3. 2번 통계: 전비 (모바일 2줄 줄바꿈 방지 & 데이터 없으면 '기록 없음')
+      if (h.efficiency && h.efficiency !== '기록 없음') {
+        const parts = h.efficiency.split(' ');
+        if (parts.length === 2) {
+          el2.innerHTML = `${parts[0]}<span class="stat-unit">${parts[1]}</span>`;
+        } else {
+          el2.innerHTML = h.efficiency;
+        }
+      } else {
+        el2.innerHTML = `<span class="stat-empty">기록 없음</span>`;
+      }
+
+      // 4. 3번 통계: kWh 당 평균 충전요금 (데이터 없으면 '기록 없음')
+      if (h.avgChargeRate && h.avgChargeRate !== '기록 없음') {
+        const rateStr = String(h.avgChargeRate).replace('원', '');
+        el3.innerHTML = `${rateStr}<span class="stat-unit">원</span>`;
+      } else {
+        el3.innerHTML = `<span class="stat-empty">기록 없음</span>`;
+      }
+    }
+
     // 전체 대시보드 렌더링
     function renderAllDashboardCards() {
       const ds = periodDatasets[currentPeriod];
 
-      // 1. 영웅 카드 갱신 (클린 대형 타이포그래피)
+      // 1. 영웅 카드 갱신 (클린 대형 타이포그래피 & 3대 지표)
       document.getElementById('heroKicker').textContent = ds.hero.kicker;
       document.getElementById('heroHeadline').innerHTML = getFormattedHeadline(currentPeriod);
       document.getElementById('heroNote').textContent = ds.hero.note;
-      document.getElementById('heroTotalCost').textContent = ds.hero.cost;
-      document.getElementById('heroEfficiency').textContent = ds.hero.efficiency;
-      document.getElementById('heroCostPerKm').textContent = ds.hero.costPerKm;
+      renderHeroStats(currentPeriod);
 
       // 2. 비교 카드 갱신
       renderComparisonCard();
@@ -1887,14 +1970,13 @@
       `;
       svg.innerHTML = circlesHtml;
 
-      // [핵심] 1개든 3개든 list 내부가 flex justify-content: center로 파이차트 정중앙 수평선에 일치
+      // [사용자 요청] 각 카테고리 하단 세부 텍스트 제거하고 라벨과 금액만 깔끔하게 정렬
       list.innerHTML = d.categories.map(c => `
         <div class="list-row">
-          <span>
-            <span class="legend-dot" style="display:inline-block; margin-right:6px; background:${c.color};"></span>${c.label}
-            <small>${c.sub}</small>
+          <span style="display:inline-flex; align-items:center;">
+            <span class="legend-dot" style="display:inline-block; margin-right:8px; background:${c.color};"></span>${c.label}
           </span>
-          <strong style="font-variant-numeric:tabular-nums; font-size:13.5px;">${c.amount}</strong>
+          <strong style="font-variant-numeric:tabular-nums; font-size:14px;">${c.amount}</strong>
         </div>
       `).join('');
     }
@@ -1994,78 +2076,49 @@
       }
     });
 
-    // 기록 종류 변경 시 폼 필드 동적 노출/숨김
-    function onRecordKindChange() {
-      const kind = document.getElementById('recordKind').value;
-      const fieldCat = document.getElementById('fieldCategory');
-      const fieldSub = document.getElementById('fieldSubcategory');
-      const fieldAmt = document.getElementById('fieldAmount');
-      const fieldChargeKwh = document.getElementById('fieldChargeKwh');
-      const fieldChargeMode = document.getElementById('fieldChargeMode');
-      const fieldTripKm = document.getElementById('fieldTripKm');
-
-      if (kind === 'expense') {
-        fieldCat.style.display = 'flex';
-        fieldSub.style.display = 'flex';
-        fieldAmt.style.display = 'flex';
-        fieldChargeKwh.style.display = 'none';
-        fieldChargeMode.style.display = 'none';
-        fieldTripKm.style.display = 'none';
-      } else if (kind === 'charge') {
-        fieldCat.style.display = 'none';
-        fieldSub.style.display = 'none';
-        fieldAmt.style.display = 'flex';
-        fieldChargeKwh.style.display = 'flex';
-        fieldChargeMode.style.display = 'flex';
-        fieldTripKm.style.display = 'none';
-      } else if (kind === 'trip') {
-        fieldCat.style.display = 'none';
-        fieldSub.style.display = 'none';
-        fieldAmt.style.display = 'none';
-        fieldChargeKwh.style.display = 'none';
-        fieldChargeMode.style.display = 'none';
-        fieldTripKm.style.display = 'flex';
+    // [사용자 요청] 금액 입력 시 자동 3자리 단위 콤마 포맷팅
+    function formatAmountInput(input) {
+      const raw = input.value.replace(/[^\d]/g, '');
+      if (!raw) {
+        input.value = '';
+        return;
       }
+      input.value = Number(raw).toLocaleString('ko-KR');
     }
 
     // 기록 저장 제출 이벤트 (실제 상태 반영)
     function handleRecordSubmit(e) {
       e.preventDefault();
       const form = document.getElementById('recordForm');
-      const kind = form.kind.value;
       const date = form.date.value;
-      const cat = (kind === 'charge') ? 'charging' : (form.category ? form.category.value : 'other');
-      const sub = form.subcategory.value || (kind === 'charge' ? '누락 충전 기록' : CATEGORIES[cat]?.label || '지출');
-      const amount = Number(form.amount.value) || 0;
+      const cat = form.category ? form.category.value : 'maintenance';
+      const sub = form.subcategory.value || CATEGORIES[cat]?.label || '지출';
+      const rawAmount = form.amount.value.replace(/[^\d]/g, '');
+      const amount = Number(rawAmount) || 0;
       const memo = form.memo.value;
 
-      if (kind === 'expense' || kind === 'charge') {
-        // 현재 기간의 최근 기록에 신규 추가
-        const ds = periodDatasets[currentPeriod];
-        const newRecord = {
-          title: sub,
-          cat: cat,
-          date: date.slice(5),
-          amount: won(amount),
-          sub: memo || '방금 직접 기록',
-          origin: 'manual'
-        };
-        ds.recent.unshift(newRecord);
+      // 현재 기간의 최근 기록에 신규 추가
+      const ds = periodDatasets[currentPeriod];
+      const newRecord = {
+        title: sub,
+        cat: cat,
+        date: date.slice(5),
+        amount: won(amount),
+        sub: memo || '방금 직접 기록',
+        origin: 'manual'
+      };
+      ds.recent.unshift(newRecord);
 
-        // 비교 데이터셋 현재 금액 가산
-        if (ds.comparison && ds.comparison.curr) {
-          ds.comparison.curr[cat] = (ds.comparison.curr[cat] || 0) + amount;
-        }
-
-        renderAllDashboardCards();
-        showToast(`'${sub}' 지출 기록(${won(amount)})이 저장되었습니다!`);
-      } else {
-        showToast('누락 주행 기록이 저장되었습니다.');
+      // 비교 데이터셋 현재 금액 가산
+      if (ds.comparison && ds.comparison.curr) {
+        ds.comparison.curr[cat] = (ds.comparison.curr[cat] || 0) + amount;
       }
+
+      renderAllDashboardCards();
+      showToast(`'${sub}' 지출 기록(${won(amount)})이 저장되었습니다!`);
 
       form.reset();
       document.getElementById('recordDate').value = '2026-10-06';
-      onRecordKindChange();
       closeRecordModal();
     }
 
@@ -2152,6 +2205,13 @@
       setDeviceMode('desktop');
     } else if (urlParams.get('mode') === 'max') {
       setDeviceMode('max');
+    }
+    if (urlParams.get('empty') === '1') {
+      toggleEmptyStatsTest(true);
+    }
+    if (urlParams.get('modal') === '1') {
+      openRecordModal();
+      document.getElementById('recordAmount').value = '50,000';
     }
     renderAllDashboardCards();
   </script>
