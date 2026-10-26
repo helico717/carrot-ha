@@ -31,8 +31,8 @@ const place=(id,name,address,lat,lon,extra={})=>({id,kind:'charging',resolved:tr
   location:{name,address,latitude:lat,longitude:lon,provider:'kakao',station_type:'charging',...extra.location},...extra.stat});
 const places=[
   place('kakao:1','가람타이어 시청점 전기차충전소','경기 가람시 시청로 1',37.5447,126.9683,{location:{station_id:'1',selection_source:'automatic'},stat:{visits:3,actual_krw:30500}}),
-  place('kakao:2','해안공원 주차장 전기차충전소','충남 솔빛군 해안읍 솔길 1',36.4999,126.6305,{location:{station_id:'2',selection_source:'automatic'},stat:{visits:1,actual_krw:8728}}),
-  place('address:충남 솔빛군 해안읍 해안로 400','충남 솔빛군 해안읍 해안로 400','충남 솔빛군 해안읍 해안로 400',36.7002,126.6321,{location:{selection_source:'automatic_address'},stat:{visits:2,actual_krw:6368,address_only:true}}),
+  place('kakao:2','해안공원 주차장 전기차충전소','충남 솔빛군 해안읍 솔길 1',36.7012,126.6370,{location:{station_id:'2',selection_source:'automatic'},stat:{visits:1,actual_krw:8728}}),
+  place('address:충남 솔빛군 해안읍 해안로 400','충남 솔빛군 해안읍 해안로 400','충남 솔빛군 해안읍 해안로 400',36.7015,126.6374,{location:{selection_source:'automatic_address'},stat:{visits:2,actual_krw:6368,address_only:true}}),
 ];
 const hass={callWS:async msg=>{
   const t=msg.type;
