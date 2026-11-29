@@ -11,7 +11,7 @@
   - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: `openRecord()`에서 `record.location?.latitude == null`일 때 `loadChargeEditHint()`를 호출하고 기존 이름/주소를 보존하도록 보완.
   - `vehicle-journal/tests/test_automatic_locations.py`, `vehicle-journal/tests/test_favorite_visit.py`: `journal_override` 전파, 10분 초과/`source_position` 수정 핀 힌트, 즐겨찾기 없는 연속 주차 도로명 주소 fallback 테스트 추가.
 - 검증: `test_favorite_visit.py`(17건 통과), `test_location_search.py`(5건 통과), `test_favorite_places.py`(6건 통과), `py_compile`, `node --check` 통과(`test_automatic_locations.py`·`test_payment_sync.py`는 Windows 임시 SQLite 잠금 `tearDown` 오류 외 assertion 통과).
-- 배포 상태: `main` 커밋·푸시 후 HA 서버 반영 및 HA Core 재시작 대기.
+- 배포 상태: `75ddbff` `main` 커밋·푸시 후 HA 서버(`192.168.0.140`) 기존 4개 파일(`carrot-vehicle-journal.js` `377aad0b...`, `store.py` `5be1d4ea...`, `automatic_locations.py` `9f435d1b...`, `favorite_visit.py` `97ffa818...`)이 직전 배포(`a041417`)와 일치함을 확인하고 `/config/carrot_ha/deployment-backups/75ddbff/`에 백업한 뒤 직접 반영 완료. 설치 SHA-256(`carrot-vehicle-journal.js` `5821a451...`, `automatic_locations.py` `18fd5686...`, `favorite_visit.py` `66df9ead...`, `store.py` `e8b8e8f9...`)이 `75ddbff`와 일치하며 HA `py_compile` 통과. 사용자 HA Core 재시작(Python 적용·소급 재조회 실행 및 패널 해시 갱신) 후 실기록 표시·수정 핀 확인 대기. 태그·릴리즈 발행 없음.
 
 ## 2026-11-27 — vehicle-journal: 추세 차트 오버레이 스크롤 추적 및 연도별 보험·세금 X축 적용
 
