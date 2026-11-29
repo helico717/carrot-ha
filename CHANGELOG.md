@@ -5,7 +5,7 @@
   - `store.py`: 위치가 비어 있는 기록의 금액/메모 저장 시 `location_user_override`를 설정하지 않도록 수정.
   - `favorite_visit.py`: `continuous_parking_position()` 추가 및 `charge_edit_position()` 조회 범위를 10분에서 24시간으로 확대하고 `source_position` fallback 추가.
   - `carrot-vehicle-journal.js`: 좌표가 없는 자동 충전 기록 수정 시 `loadChargeEditHint()`를 호출해 지도 핀과 도로명 주소를 제안하도록 수정.
-- 상태: `test_favorite_visit.py`(17건), `test_location_search.py`(5건), `test_favorite_places.py`(6건), `py_compile`, `node --check` 통과(`test_automatic_locations.py`·`test_payment_sync.py`는 Windows 임시 SQLite 잠금 tearDown 오류 외 assertion 통과). `main` 커밋·푸시 후 HA 직접 반영 및 재시작 대기.
+- 상태: `test_favorite_visit.py`(17건), `test_location_search.py`(5건), `test_favorite_places.py`(6건), `py_compile`, `node --check` 통과(`test_automatic_locations.py`·`test_payment_sync.py`는 Windows 임시 SQLite 잠금 tearDown 오류 외 assertion 통과). `75ddbff` `main` 푸시 후 HA 서버(`192.168.0.140`) 기존 4파일(`a041417`) 해시 확인 및 `/config/carrot_ha/deployment-backups/75ddbff/` 백업 후 직접 반영·SHA-256 일치/`py_compile` 검증 완료. 사용자 HA Core 재시작 및 브라우저 새로고침 대기(릴리즈 발행 없음).
 
 ## 2026-11-27 — 추세 차트 오버레이 스크롤 추적 및 연도별 보험·세금 X축 적용
 
