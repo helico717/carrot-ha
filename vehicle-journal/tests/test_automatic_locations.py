@@ -101,6 +101,26 @@ class ParkingTests(unittest.TestCase):
         with self.j.connect() as db:
             db.execute("INSERT INTO expense_members VALUES (?,'expense','second')",(self.j.vehicle,))
         self.assertIsNone(charge_edit_position(self.a,self.j,'expense'))
+    def test_charge_edit_hint_finds_fix_beyond_ten_minutes_and_source_position(self):
+        from custom_components.carrot_ha.vehicle_journal.favorite_visit import charge_edit_position
+
+        start=self.start.isoformat()
+        with self.j.connect() as db:
+            db.execute("INSERT INTO records(vehicle_id,id,kind,origin,source_kind,source_id,source_fingerprint,created_at,updated_at) VALUES (?,'charge','charge','automatic','test','charge','charge',?,?)",(self.j.vehicle,start,start))
+            db.execute("INSERT INTO records(vehicle_id,id,kind,origin,source_kind,source_id,source_fingerprint,created_at,updated_at) VALUES (?,'expense','expense','automatic','test','expense','expense',?,?)",(self.j.vehicle,start,start))
+            db.execute('INSERT INTO mobility(vehicle_id,record_id,started_at,ended_at) VALUES (?,?,?,?)',(self.j.vehicle,'charge',start,start))
+            db.execute("INSERT INTO expenses(vehicle_id,record_id,accounting_date,category,actual_krw,payment_owner,payment_id,payment_version) VALUES (?,'expense','2026-01-01','charging',1000,'ha_charge_payment','payment',1)",(self.j.vehicle,))
+            db.execute("INSERT INTO expense_members VALUES (?,'expense','charge')",(self.j.vehicle,))
+        self.state(-7200)
+        self.assertEqual(charge_edit_position(self.a,self.j,'expense'),{
+            'latitude':37.5,'longitude':127,'measured_at':(self.start-timedelta(seconds=7200)).isoformat(),
+        })
+        self.clear()
+        with self.j.lock,self.j.connect() as db:
+            db.execute("UPDATE records SET extra_json=? WHERE vehicle_id=? AND id='charge'",(json.dumps({'source_position':{'latitude':37.4,'longitude':127.1,'gps_measured_at':start}}),self.j.vehicle))
+        self.assertEqual(charge_edit_position(self.a,self.j,'expense'),{
+            'latitude':37.4,'longitude':127.1,'measured_at':start,
+        })
     def test_failure_version_retries_once_and_override_preserved(self):
         self.a.put({'schema':1,'device_id':'car','event_id':'charge','kind':'charge','observed_at':(self.start+timedelta(hours=1)).isoformat(),'data':{'started_at':self.start.isoformat(),'ended_at':(self.start+timedelta(hours=1)).isoformat(),'energy_kwh':10,'duration_s':3600}})
         sync(self.a,self.j);item=auto.pending(self.j)[0]
@@ -386,3 +406,11 @@ class DiagnosticQueryTests(unittest.TestCase):
         self.assertEqual(auto.setup_issue(manager(automatic_locations=False),journal),'disabled')
         self.assertEqual(auto.setup_issue(manager(kakao_rest_key=''),journal),'no_kakao_key')
         self.assertEqual(auto.setup_issue(manager(entries=lambda:[{'vehicle_id':'v','fuel':'diesel'}]),journal),'not_electric')
+    def test_propagate_updates_expense_with_journal_override_but_respects_location_override(self):
+        address={'name':'장곡길 1','address':'장곡길 1','latitude':36.5,'longitude':126.3,'provider':'kakao','station_type':'charging','selection_source':'automatic_address'}
+        self.add('8',{'location':address},{'journal_override':True,'input':{'actual_krw':4974}})
+        self.add('9',{'location':address},{'journal_override':True,'location_user_override':True,'input':{'actual_krw':4974}})
+        auto.propagate(self.j)
+        rows=self.rows()
+        self.assertEqual(rows['x8']['location'],address)
+        self.assertIsNone(rows['x9'].get('location'))

@@ -544,7 +544,15 @@ class Journal:
             # Entered time of day as UTC, for display and same-day ordering; absent means date only.
             if occurred:extra['occurred_at']=occurred
             else:extra.pop('occurred_at',None)
-            if 'location' in payload:extra['location']=payload['location']
+            if 'location' in payload:
+                prev_loc=extra.get('location')
+                next_loc=payload['location']
+                if next_loc is None and prev_loc:
+                    extra['location_user_override']=True
+                    extra.pop('location',None)
+                elif next_loc is not None:
+                    if next_loc!=prev_loc:extra['location_user_override']=True
+                    extra['location']=next_loc
             db.execute('UPDATE records SET extra_json=? WHERE vehicle_id=? AND id=?',(encode(extra),self.vehicle,key))
             if kind=='trip' and db.execute("SELECT COUNT(*) FROM attachments WHERE vehicle_id=? AND record_id=? AND status='active'",(self.vehicle,key)).fetchone()[0]>1:raise ValueError('주행 기록 사진은 최대 1장이에요.')
             if kind=='expense':

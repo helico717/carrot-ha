@@ -183,6 +183,24 @@ class VisitTests(unittest.TestCase):
         self.assertIn('parked_since', args[7]['evidence'])
         self.assertEqual(args[4], '주차 위치를 바탕으로 즐겨찾는 충전소를 추정했어요.')
 
+    def test_enrich_falls_back_to_continuous_parking_address_without_favorites(self):
+        self.parked(3600)
+        self.journal.favorites = lambda: []
+        address = {'name': '도로명 1', 'address': '도로명 1', 'latitude': 37.5, 'longitude': 127.0,
+                   'provider': 'kakao', 'station_type': 'charging', 'selection_source': 'automatic_address'}
+        async def nearby(*a): return {'reason': 'far', 'candidates': [], 'selected': None, 'message': 'far'}
+        async def address_lookup(*a): return address, None, {}
+        manager = types.SimpleNamespace(automatic_locations=True, kakao_rest_key='test',
+                                        entries=lambda: [{'vehicle_id': 'ev', 'fuel': 'electric'}],
+                                        stations=types.SimpleNamespace(nearby=nearby, address_lookup=address_lookup))
+        hass = types.SimpleNamespace(async_add_executor_job=lambda f, *a: asyncio.sleep(0, f(*a)))
+        item = ('charge', 1, {}, self.start.isoformat())
+        with patch.object(auto, 'pending', return_value=[item]), patch.object(auto, 'save', return_value=True) as save, patch.object(auto, 'propagate'):
+            asyncio.run(auto.enrich(hass, manager, self.archive, self.journal))
+        args = save.call_args.args
+        self.assertEqual(args[3], address)
+        self.assertEqual(args[7]['evidence']['basis'], 'charge_start_continuous_parking_gps')
+
 
 if __name__ == '__main__':
     unittest.main()

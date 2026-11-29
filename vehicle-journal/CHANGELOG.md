@@ -1,3 +1,18 @@
+## 2026-11-30 — vehicle-journal: 자동 충전 도로명 주소 전파 및 수정 지도 GPS 핀 복원
+
+- 제목: `vehicle-journal: propagate charging road addresses past journal_override and widen edit pin lookup`.
+- 요청: 충전소를 찾지 못한 자동 충전 기록이 도로명 주소 대신 `충전소 정보 없음`으로 남는 문제와, 위치가 없는 기록의 `수정` 모달에서 차량 위치 핀 대신 기본 서울 지도만 표시되는 문제 수정.
+- 변경:
+  - `custom_components/carrot_ha/vehicle_journal/automatic_locations.py`:
+    - `propagate()`에서 `journal_override`만으로 위치 전파를 건너뛰던 조건을 제거하고, `location_user_override`가 있거나 수동 지정 위치가 있는 경우만 건너뛰도록 수정(금액·메모 입력 후에도 `charge`의 자동 충전소/도로명 주소가 `expense`로 정상 전파).
+    - `enrich()`에서 `position()`(10분 이내)이 비어 있을 때 `continuous_parking_position()`으로 10분 초과 연속 주차 GPS까지 확인해 도로명 주소(`automatic_address`)를 조회하도록 보완하고 `LOOKUP_VERSION = 8`로 상향해 기존 미확정 기록을 재평가.
+  - `custom_components/carrot_ha/vehicle_journal/store.py`: `save()`에서 기존 위치가 없고 새 위치도 `None`인 경우 `location_user_override`를 설정하지 않도록 수정(기존 위치를 삭제하거나 새 위치를 고른 경우만 `location_user_override=True`).
+  - `custom_components/carrot_ha/vehicle_journal/favorite_visit.py`: `continuous_parking_position()` 추가, `charge_edit_position()`의 유효 GPS 탐색 범위를 10분에서 24시간으로 확대하고 `source_position` fallback 추가.
+  - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: `openRecord()`에서 `record.location?.latitude == null`일 때 `loadChargeEditHint()`를 호출하고 기존 이름/주소를 보존하도록 보완.
+  - `vehicle-journal/tests/test_automatic_locations.py`, `vehicle-journal/tests/test_favorite_visit.py`: `journal_override` 전파, 10분 초과/`source_position` 수정 핀 힌트, 즐겨찾기 없는 연속 주차 도로명 주소 fallback 테스트 추가.
+- 검증: `test_favorite_visit.py`(17건 통과), `test_location_search.py`(5건 통과), `test_favorite_places.py`(6건 통과), `py_compile`, `node --check` 통과(`test_automatic_locations.py`·`test_payment_sync.py`는 Windows 임시 SQLite 잠금 `tearDown` 오류 외 assertion 통과).
+- 배포 상태: `main` 커밋·푸시 후 HA 서버 반영 및 HA Core 재시작 대기.
+
 ## 2026-11-27 — vehicle-journal: 추세 차트 오버레이 스크롤 추적 및 연도별 보험·세금 X축 적용
 
 - 제목: `vehicle-journal: follow scroll on trend tooltip and show annual insurance/tax by year`.
@@ -3359,3 +3374,5 @@ HA 배포 파일 해시 일치는 확인했다. 유가 최신 API의 재시작·
 - 수정 커밋 d65d6a1c42e3cc718c726fe513e6cd58875b5421 main 푸시 확인. 배포 전 HA 두 파일이 직전 main과 일치함을 확인하고 /config/carrot_ha/deployment-backups/record-display-d65d6a1/before 에 백업했다(SHA256SUMS.before.json 포함).
 - 설치·커밋·HA HTTP 응답 SHA-256 일치: carrot-vehicle-journal.js b558624918e97f7c5c62f068534de563ea550b6e147318d06ce357562f689e39, carrot-journal-design.js 654bf9c058f8599923758c96ce0bd231b65d192b03f0a469104587bc81866c20. frontend-version 응답은 0.9.0-5f85ab421c8d.
 - 예시 충전 메모를 배포 payload에서 제외한 것을 검사했다. 운영 DB·사용자 메모·설정·Python 변경 없음. 새로고침으로 새 화면 모듈을 로드하며 HA 재시작 불필요. 실제 운영 로그인 화면의 최상위/하위 모듈 로딩과 사용자 앱 표시 확인은 사용자 새로고침 후 대기다. 예시 데이터 기반 브라우저 검증과 운영 파일·HTTP 제공 검증을 구분한다. 새 태그/릴리즈 없음.
+
+- 2026-11-30 충전 위치 조사 및 프리뷰. automatic_locations.py에서 세션 좌표와 비용 행 주소의 전달 경로, favorite_visit.py에서 수정 지도 힌트의 원본 GPS 재검색 조건을 확인했다. .preview/charge-address-pin에서 합성 주소와 좌표 전용 사례를 구성했다. 운영 HA SSH 접속 제한으로 11월 28·29일 실기록은 미검증. 운영 변경 및 배포는 프리뷰 승인 대기.
