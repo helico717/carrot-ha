@@ -1665,7 +1665,7 @@ export class VehicleJournal extends HTMLElement {
       if(!point||entry!==this.entry||generation!==this.locationGeneration||this.editing!==record||
         !this.$('recordDialog').open||this.$('placeQuery').value.trim()||
         !Number.isFinite(point.latitude)||!Number.isFinite(point.longitude)||!Number.isFinite(Date.parse(point.measured_at)))return;
-      this.editLocationHint={name:'',address:point.address||'',latitude:point.latitude,longitude:point.longitude,measuredAt:point.measured_at};
+      this.editLocationHint={name:record.location?.name||'',address:point.address||record.location?.address||'',latitude:point.latitude,longitude:point.longitude,measuredAt:point.measured_at};
       this.draftLocation=this.editLocationHint;
       this.renderLocation();
     }catch{
@@ -2169,7 +2169,7 @@ export class VehicleJournal extends HTMLElement {
     this.estimateChargeUnitPrice();
     this.$('dialogTitle').textContent={washing:'세차 기록',accident:'사고 기록',trip:'주행 기록',refueling:'주유 기록',charging:'충전 기록',maintenance:'정비/기타 기록'}[this.recordMode];
     this.$('importSourceDetails').hidden=!record?.import_source;this.$('importSourceFields').innerHTML=Object.entries(record?.import_source?.fields||{}).map(([key,value])=>`<div class="list-row"><span>${esc(key)}</span><span>${['금액','단가'].includes(key)&&value!==''?money(Number(String(value).replaceAll(',',''))):esc(value===''?'미입력':value)}</span></div>`).join('');this.formFields();this.renderSelectedPhotos();this.$('recordDialog').classList.remove('loc-sheet-open');const hasLocation=!['trip','accident'].includes(this.recordMode);if(hasLocation&&!this.draftLocation&&!compactRecord())this.draftLocation=emptyLocation();this.$('recordDialog').showModal();if(hasLocation)this.renderLocation();
-    if(record?.origin==='automatic'&&this.recordMode==='charging'&&!hasPlace(record.location))void this.loadChargeEditHint(record);
+    if(record?.origin==='automatic'&&this.recordMode==='charging'&&record.location?.latitude==null)void this.loadChargeEditHint(record);
     if(!record&&['refueling','charging'].includes(this.recordMode)&&this.automaticLocations!==false&&!this.isReceiptMode)this.autoSelectStation();
   }
   async saveRecord(event){

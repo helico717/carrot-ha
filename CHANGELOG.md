@@ -1,3 +1,12 @@
+## 2026-11-30 — 차계부 자동 충전 도로명 주소 전파 및 수정 지도 GPS 핀 복원
+
+- 변경:
+  - `automatic_locations.py`: `propagate()`가 금액/메모 수정(`journal_override`)만으로 자동 충전 위치·도로명 주소 전파를 건너뛰지 않고 `location_user_override` 또는 수동 지정 위치가 있을 때만 보존하도록 수정, `LOOKUP_VERSION=8`로 기존 미확정 기록 재평가, 10분 초과 연속 주차 시에도 `continuous_parking_position()`으로 도로명 주소 조회 fallback 추가.
+  - `store.py`: 위치가 비어 있는 기록의 금액/메모 저장 시 `location_user_override`를 설정하지 않도록 수정.
+  - `favorite_visit.py`: `continuous_parking_position()` 추가 및 `charge_edit_position()` 조회 범위를 10분에서 24시간으로 확대하고 `source_position` fallback 추가.
+  - `carrot-vehicle-journal.js`: 좌표가 없는 자동 충전 기록 수정 시 `loadChargeEditHint()`를 호출해 지도 핀과 도로명 주소를 제안하도록 수정.
+- 상태: `test_favorite_visit.py`(17건), `test_location_search.py`(5건), `test_favorite_places.py`(6건), `py_compile`, `node --check` 통과(`test_automatic_locations.py`·`test_payment_sync.py`는 Windows 임시 SQLite 잠금 tearDown 오류 외 assertion 통과). `main` 커밋·푸시 후 HA 직접 반영 및 재시작 대기.
+
 ## 2026-11-27 — 추세 차트 오버레이 스크롤 추적 및 연도별 보험·세금 X축 적용
 
 - 변경: `carrot-vehicle-journal.js`에서 차트 오버레이(`trend-tip`)가 스크롤을 따라가며 대상이 화면을 벗어나면 닫히도록 `scroll`/`resize` 추적을 추가하고, `store.py`의 `yearly_categories` 집계를 통해 `연도별` 보기에서 `보험`·`세금` 지출 카드가 `1월~12월` 대신 연도별(`YYYY년`) X축으로 표시되도록 개선했다. 상세는 `vehicle-journal/CHANGELOG.md`에 기록한다.

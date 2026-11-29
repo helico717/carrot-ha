@@ -11,7 +11,8 @@ from ..archive_codec import loads
 # 4: re-run lookups that a truncated provider response wrongly parked for 24 hours.
 # 5: store a reason code, step results and evidence so failures can be explained in the ledger.
 # 6: retry missing locations using a continuously observed favorite parking visit.
-LOOKUP_VERSION=7
+# 8: propagate automatic locations past journal_override and fall back to continuous parking GPS.
+LOOKUP_VERSION=8
 RETRY_DAY=86400
 RETRY_TRANSIENT=900
 # A charge-start fix this close to one learned on an earlier visit is the same parking spot.
@@ -254,7 +255,8 @@ def propagate(journal):
     with journal.lock,journal.connect() as db:
         for expense, in db.execute("SELECT DISTINCT x.expense_id FROM expense_members x JOIN records r ON r.vehicle_id=x.vehicle_id AND r.id=x.expense_id WHERE x.vehicle_id=? AND r.status='active'",(journal.vehicle,)).fetchall():
             row=db.execute('SELECT extra_json FROM records WHERE vehicle_id=? AND id=?',(journal.vehicle,expense)).fetchone();extra=json.loads(row[0])
-            if extra.get('location_user_override') or extra.get('journal_override'):continue
+            existing_loc=extra.get('location')
+            if extra.get('location_user_override') or (existing_loc and existing_loc.get('selection_source') not in ('automatic','automatic_address','favorite')):continue
             locations=[json.loads(r[0]).get('location') for r in db.execute('SELECT r.extra_json FROM expense_members x JOIN records r ON r.vehicle_id=x.vehicle_id AND r.id=x.charge_id WHERE x.vehicle_id=? AND x.expense_id=?',(journal.vehicle,expense))]
             ids={identity(p) for p in locations if p and identity(p)}
             if len(ids)!=1 or not locations or any(not p or not identity(p) for p in locations):
@@ -330,6 +332,9 @@ async def enrich(hass,manager,archive,journal):
             from .favorite_visit import parking_favorite
             visit=await hass.async_add_executor_job(parking_favorite,archive,journal,item[3],favorites)
             if visit:point=visit[1]
+        if point is None:
+            from .favorite_visit import continuous_parking_position
+            point=await hass.async_add_executor_job(continuous_parking_position,archive,journal,item[3])
         selected=None;candidates=None;address=None;transient=False;message='충전 시작 부근의 신선한 정차 GPS 또는 이동 없음이 확인된 주차 GPS가 없어 장소를 자동 선택하지 않았어요.'
         steps={'gps':'fail','station':'skip','address':'skip'};diagnostic={'steps':steps}
         if not electric_vehicle(manager,journal):return
