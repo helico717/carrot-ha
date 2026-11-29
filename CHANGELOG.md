@@ -1857,3 +1857,9 @@
 - 수정 커밋 d65d6a1c42e3cc718c726fe513e6cd58875b5421 main 푸시 확인. 배포 전 HA 두 파일이 직전 main과 일치함을 확인하고 /config/carrot_ha/deployment-backups/record-display-d65d6a1/before 에 백업했다(SHA256SUMS.before.json 포함).
 - 설치·커밋·HA HTTP 응답 SHA-256 일치: carrot-vehicle-journal.js b558624918e97f7c5c62f068534de563ea550b6e147318d06ce357562f689e39, carrot-journal-design.js 654bf9c058f8599923758c96ce0bd231b65d192b03f0a469104587bc81866c20. frontend-version 응답은 0.9.0-5f85ab421c8d.
 - 예시 충전 메모를 배포 payload에서 제외한 것을 검사했다. 운영 DB·사용자 메모·설정·Python 변경 없음. 새로고침으로 새 화면 모듈을 로드하며 HA 재시작 불필요. 실제 운영 로그인 화면의 최상위/하위 모듈 로딩과 사용자 앱 표시 확인은 사용자 새로고침 후 대기다. 예시 데이터 기반 브라우저 검증과 운영 파일·HTTP 제공 검증을 구분한다. 새 태그/릴리즈 없음.
+
+## 2026-11-30 — ID.4 계기판 제한속도와 원본 내비 메시지 충돌 복구
+
+- Comma 포크 `0727ce8e`에서 ID.4 도로·단속 제한속도를 전용 이벤트로 이동했다. 송신·수신·로그 스키마와 테스트를 함께 변경했다. 기록 당시 커밋이 확인된 구형 포크 13개는 Python LogReader에서 기존 값을 분리한다.
+- 원본 동기화 [실행 46238127710, 시도 2](https://github.com/helico717/openpilot/actions/runs/46238127710/attempts/2)가 성공해 `cd5e3479`에 원본 `898e797b`까지 병합했다. Comma 브랜치 `eb8b1aa9`에서 원본 미반영 0개, [계기판·로그 회귀 테스트 23개 통과](https://github.com/helico717/openpilot/actions/runs/46280233315).
+- 검증은 합성 로그 및 CAN 인코딩 기준이다. 실제 차량 로그·계기판 확인, 차량 설치·재부팅은 대기 중이다. HA 실행 코드 변경은 없다.

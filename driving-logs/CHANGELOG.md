@@ -1199,3 +1199,9 @@
 - 사용자 요청으로 10:10 KST 운영 API 확인: 인증된 state HTTP 200, transfer.enabled=false, complete 0, floor 0. 업로드 begin/commit의 빈 JSON과 가상 세그먼트 chunk 요청 모두 HTTP 403 및 `Driving log transfer disabled or expired` 응답. 실제 로그 생성·저장·정책 변경 없이 새 API 활성화와 OFF 차단을 확인했다.
 - HA 엔트리 loaded, 전송 switch off, 조회한 최근 Core 로그 100줄에 Carrot 경고/오류 0건. 기존 구버전 API 잔존 상태는 해소됨. ON 신규 로그 수신·Comma 정책 ACK/실기 설치까지 확인한 것은 아니다.
 - 사용자 현재 불만 없음은 정식 후보 실사용 수용 근거로 기록. 최신 실행 코드 CI 40982887630 success. HA/Comma 재시작·배포·버전·태그·릴리즈 발행 없음. 전체 발행 대상과 운영본의 3D 모델 차이는 루트 CHANGELOG에 별도 기록.
+
+## 2026-11-30 — ID.4 계기판 제한속도와 원본 내비 메시지 충돌 복구
+
+- Comma 포크 `0727ce8e`에서 ID.4 도로·단속 제한속도를 전용 이벤트로 이동했다. 송신·수신·로그 스키마와 테스트를 함께 변경했다. 기록 당시 커밋이 확인된 구형 포크 13개는 Python LogReader에서 기존 값을 분리한다.
+- 원본 동기화 [실행 46238127710, 시도 2](https://github.com/helico717/openpilot/actions/runs/46238127710/attempts/2)가 성공해 `cd5e3479`에 원본 `898e797b`까지 병합했다. Comma 브랜치 `eb8b1aa9`에서 원본 미반영 0개, [계기판·로그 회귀 테스트 23개 통과](https://github.com/helico717/openpilot/actions/runs/46280233315).
+- 검증은 합성 로그 및 CAN 인코딩 기준이다. 실제 차량 로그·계기판 확인, 차량 설치·재부팅은 대기 중이다. HA 실행 코드 변경은 없다.
