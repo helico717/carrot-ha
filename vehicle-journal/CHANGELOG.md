@@ -1,3 +1,15 @@
+## 2026-11-30 — vehicle-journal: 충전 기록 수정 모달 위치·GPS 힌트 조회 수정 및 요약·버튼 정리
+
+- 제목: `vehicle-journal: fix charge modal location/hint lookup, hidden buttons, and session summary`.
+- 요청: 충전 기록 수정 시 기존 충전소 이름·위치 핀이 뜨지 않고 기본 지도만 나오는 문제 해결, 요약 카드에 `충전 세션 시간`·`충전 소요시간`만 표시, `이 위치로 핀 꽂기` 버튼 제거.
+- 변경:
+  - `custom_components/carrot_ha/__init__.py` (`_attach_journal_charge_locations`): `v1/history?kind=charge` 응답에 차계부에 저장·자동 매칭된 `location`을 병합해 대시보드 `수정` 모달과 충전 행에 기존 충전소 이름·좌표가 반영되도록 수정.
+  - `custom_components/carrot_ha/vehicle_journal/favorite_visit.py` (`charge_edit_position`): `expenses.payment_id` 조회를 추가해 `payment_id` 기반 `location/edit_hint` 요청도 차량 마지막 GPS 힌트를 반환하도록 수정.
+  - `custom_components/carrot_ha/frontend/carrot-charge-payment.js`: `.carrot-charge-dialog [hidden]{display:none!important}` 추가, `#ccdUseGps`(`이 위치로 핀 꽂기`) 제거, `.ccd-kv-card`를 `충전 세션 시간`·`충전 소요시간` 2개 항목으로 정리.
+  - `vehicle-journal/tests/test_favorite_visit.py`, `tests/charge-payment.test.mjs`: `payment_id` 기반 GPS 힌트 조회 및 모달 UI/CSS 회귀 테스트 추가.
+- 검증: `py_compile`, `node --check`, `test_favorite_visit.py` 18건, `charge-payment.test.mjs` 9건, `dashboard-soc-truncate.test.mjs` 3건, `git diff --check` 통과.
+- 배포 상태: `main` 커밋·푸시 완료. Python 변경 포함으로 HA 서버 반영 후 사용자 HA Core 재시작 및 브라우저 새로고침 필요.
+
 ## 2026-11-30 — vehicle-journal: 대시보드 충전 팝업 레이아웃 개편·지도 키 수정·차계부 모바일 미니맵 추가
 
 - 제목: `vehicle-journal: refine charge modal layout, fix map config schema, and add journal mobile minimap`.

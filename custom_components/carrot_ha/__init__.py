@@ -357,7 +357,44 @@ class HistoryView(HomeAssistantView):
             rows = await self.hass.async_add_executor_job(
                 runtime['archive'].enrich_charges_soc,
                 runtime['entry'].data['device_id'], rows, capacity)
+            if runtime.get('journal') and rows:
+                await self.hass.async_add_executor_job(
+                    _attach_journal_charge_locations, runtime['journal'], rows)
         return web.json_response({'events': rows, 'offset': offset, 'limit': limit, 'charge_costs_grouped': kind == 'charge'})
+
+
+def _attach_journal_charge_locations(journal, rows):
+    """Attach journal-stored charging locations (automatic or overridden) to charge history rows."""
+    payment_ids = [
+        r['data'].get('payment_id')
+        for r in rows
+        if isinstance(r.get('data'), dict) and r['data'].get('payment_id')
+    ]
+    if not payment_ids:
+        return
+    with journal.connect() as db:
+        id_map = {journal.identity('expense', pid): pid for pid in payment_ids}
+        placeholders = ','.join('?' for _ in id_map)
+        found = {}
+        for rid, raw in db.execute(
+            f"SELECT id, extra_json FROM records WHERE vehicle_id=? AND id IN ({placeholders}) AND status!='deleted'",
+            (journal.vehicle, *id_map.keys()),
+        ):
+            extra = json.loads(raw)
+            if 'location' in extra:
+                found[id_map[rid]] = extra['location']
+            elif extra.get('location_user_override'):
+                found[id_map[rid]] = None
+    for row in rows:
+        data = row.get('data')
+        if not isinstance(data, dict):
+            continue
+        pid = data.get('payment_id')
+        if pid in found:
+            if found[pid] is not None:
+                data['location'] = found[pid]
+            else:
+                data['location'] = None
 
 class DevicesView(HomeAssistantView):
     url = '/api/carrot_ha/v1/devices'

@@ -65,13 +65,20 @@ def charge_edit_position(archive, journal, record_id):
     """Return the last valid fix as an editor hint for one automatic charge."""
     with journal.connect() as db:
         record = db.execute(
-            "SELECT kind,extra_json FROM records WHERE vehicle_id=? AND id=? "
+            "SELECT id,kind,extra_json FROM records WHERE vehicle_id=? AND id=? "
             "AND origin='automatic' AND status='active' AND kind IN ('charge','expense')",
             (journal.vehicle, record_id),
         ).fetchone()
         if not record:
+            record = db.execute(
+                "SELECT r.id,r.kind,r.extra_json FROM expenses e "
+                "JOIN records r ON r.vehicle_id=e.vehicle_id AND r.id=e.record_id "
+                "WHERE e.vehicle_id=? AND e.payment_id=? AND r.origin='automatic' AND r.status='active'",
+                (journal.vehicle, record_id),
+            ).fetchone()
+        if not record:
             return None
-        kind, raw = record
+        record_id, kind, raw = record
         loc = json.loads(raw).get('location')
         if loc and loc.get('latitude') is not None:
             return None
