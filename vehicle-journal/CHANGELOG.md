@@ -1,3 +1,14 @@
+## 2026-11-30 — vehicle-journal: 대시보드 충전 팝업 레이아웃 개편·지도 키 수정·차계부 모바일 미니맵 추가
+
+- 제목: `vehicle-journal: refine charge modal layout, fix map config schema, and add journal mobile minimap`.
+- 요청: 대시보드 충전 편집 팝업 데스크톱 유동 2열 폭·모바일/데스크톱 3열 1줄 입력·상단 SOC 진행 바 및 요약 카드 개편, `map/config` `entry_id` 오류 수정, `저장` 버튼 문구 통일, 차계부 모바일 편집창 위치 미니맵 미리보기 추가.
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-charge-payment.js`: `map/config` `entry_id` 제거, 2열 유동 폭·3열 1줄 입력·SOC 바·key-value 요약 카드 적용.
+  - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`, `carrot-journal-design.js`: 모바일 `#locationMiniMap` 읽기 전용 미리보기 추가(`[변경]` 시 기존 전체 지도 시트 유지).
+  - `vehicle-journal/review-dashboard-charge-edit.html`: 프리뷰 동기화 및 버튼 문구 `저장` 통일.
+- 검증: `node --check` 3개 모듈, `git diff --check`, `test_payment_sync.py` 12건 통과.
+- 배포 상태: `main` 커밋·푸시 및 HA 서버(`192.168.0.140`) 백업·직접 반영 및 SHA-256 검증 완료.
+
 ## 2026-11-30 — vehicle-journal: 대시보드 충전 탭-차계부 양방향 동기화·실시간 쉼표·자동 계산
 
 - 제목: `vehicle-journal: bidirectional sync for charge details, live commas, and auto-calculation`.

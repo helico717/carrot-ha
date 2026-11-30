@@ -1,3 +1,10 @@
+## 2026-11-30 — 대시보드 충전 편집 팝업 레이아웃·SOC 바 요약 개편 및 차계부 모바일 위치 미니맵 추가
+
+- 변경:
+  - `carrot-charge-payment.js`: `carrot_ha/journal/map/config` 호출 시 불필요한 `entry_id` 제거(카카오 지도 로드 오류 해결), 데스크톱(`≥760px`) 2열 유동 폭(`min(920px, calc(100vw - 24px))`), 충전금액·충전량·단가 3열 1줄 압축 입력, 상단 SOC 진행 바 + key-value 요약 카드 적용, 저장 버튼 문구 `저장`으로 통일.
+  - `carrot-vehicle-journal.js`, `carrot-journal-design.js`: 모바일 기록 편집창에서 `[변경]`을 누르기 전에도 기록된 좌표를 바로 확인할 수 있는 `#locationMiniMap` 미리보기 추가.
+- 상태: `node --check`·`git diff --check`·`test_payment_sync.py` 12건 통과. `main` 커밋·푸시 후 HA 서버 직접 반영 완료.
+
 ## 2026-11-30 — 대시보드 충전 탭 편집 모달·차계부 양방향 동기화(금액·충전량·단가·위치) 및 자동 계산 적용
 
 - 변경:

@@ -2229,6 +2229,9 @@ export const journalDesign = `:host {
   #recordDialog #locEdit,#recordDialog #removeLocation{align-self:flex-start}
   #recordDialog .loc-head-actions{display:flex;gap:6px;flex-shrink:0}
   #recordDialog:not(.loc-sheet-open) #locationEditor{display:none!important}
+  #locationMiniMap{height:150px;border-radius:10px;overflow:hidden;margin-top:8px;border:1px solid var(--j-border,#2a3945)}
+  #locationMiniMap[hidden]{display:none!important}
+  #recordDialog.loc-sheet-open #locationMiniMap{display:none!important}
   /* iOS WebKit clips absolute children to the scrolling body, leaving the dialog header on top: use a fixed sheet and stop the body clipping while it is open. */
   #recordDialog.loc-sheet-open .modal-scroll-body{overflow:visible!important;-webkit-overflow-scrolling:auto}
   #recordDialog.loc-sheet-open .modal-header-row{visibility:hidden}

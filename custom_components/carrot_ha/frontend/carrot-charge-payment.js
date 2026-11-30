@@ -70,8 +70,8 @@ export async function refreshChargeCosts(card, refreshGraph=false) {
   }
 }
 
-async function loadKakaoMaps(hass, entryId, en=false) {
-  const config = await hass.callWS({type:'carrot_ha/journal/map/config', entry_id:entryId});
+async function loadKakaoMaps(hass, en=false) {
+  const config = await hass.callWS({type:'carrot_ha/journal/map/config'});
   if(!config?.key) throw Error(en?'Register a Kakao JavaScript key in Vehicle Journal Settings.':'차량 관리 → 지도 설정에 카카오 JavaScript 키를 등록해 주세요.');
   if(window.__journalKakaoKey && window.__journalKakaoKey!==config.key) throw Error(en?'Map key changed; refresh the page.':'지도 키가 변경됐어요. 화면을 새로고침해 주세요.');
   if(!window.__journalKakao){
@@ -149,9 +149,17 @@ export function openChargePayment(card, charge, en=false) {
   if(card.getAttribute('data-theme')==='light')dialog.setAttribute('data-theme','light');
   const numFmt=value=>Number(value).toLocaleString(en?'en-US':'ko-KR');
   const fast=data.can_mode!=null?data.can_mode===6:Boolean(data.energy_kwh&&data.duration_s&&(data.energy_kwh/(data.duration_s/3600)>11));
-  const dateFmt=new Intl.DateTimeFormat(en?'en-US':'ko-KR',{dateStyle:'medium',timeStyle:'short',timeZone:card._hass?.config?.time_zone});
-  const startSoc=data.start_soc_percent, endSoc=data.end_soc_percent;
-  const socStr=startSoc!=null&&endSoc!=null?`${Math.round(startSoc)}% → ${Math.round(endSoc)}% (+${Math.max(0,Math.round(endSoc-startSoc))}%)`:'';
+  const startFmt=new Intl.DateTimeFormat(en?'en-US':'ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:card._hass?.config?.time_zone});
+  const endFmt=new Intl.DateTimeFormat(en?'en-US':'ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:card._hass?.config?.time_zone});
+  const durMins=Math.round((data.duration_s||0)/60);
+  const durStr=durMins>=60?`${Math.floor(durMins/60)}${en?'h ':'시간 '}${durMins%60}${en?'m':'분'}`:`${durMins}${en?'m':'분'}`;
+  const timeRangeText=`${startFmt.format(new Date(data.started_at))} - ${endFmt.format(new Date(data.ended_at))} (${durStr})`;
+  const startSoc=data.start_soc_percent!=null?Math.round(data.start_soc_percent):null;
+  const endSoc=data.end_soc_percent!=null?Math.round(data.end_soc_percent):null;
+  const hasSoc=startSoc!=null&&endSoc!=null;
+  const startPct=hasSoc?Math.max(0,Math.min(100,startSoc)):0;
+  const endPct=hasSoc?Math.max(startPct,Math.min(100,endSoc)):0;
+  const addedPct=hasSoc?Math.max(0,endPct-startPct):(data.soc_charged_percent!=null?Math.round(data.soc_charged_percent):null);
   const initPrice=data.configured_unit_price!=null?Math.round(data.configured_unit_price):(data.unit_price_krw!=null&&data.actual_cost_krw!=null?Math.round(data.unit_price_krw):'');
   const initKwh=data.billed_charge_kwh!=null?data.billed_charge_kwh:(data.energy_kwh!=null?Number(data.energy_kwh).toFixed(2):'');
 
@@ -159,50 +167,63 @@ export function openChargePayment(card, charge, en=false) {
   dialog.setAttribute('aria-label',en?'Edit charging record':'충전 기록 수정');
   dialog.innerHTML=`
     <style>
-      .carrot-charge-dialog{--d-bg:#131618;--d-surface:#181b1d;--d-raised:#202528;--d-border:#2b2e30;--d-ink:#f3f4f4;--d-muted:#959b9e;--d-blue:#3b82f6;--d-blue-soft:rgba(59,130,246,0.16);--d-green:#72df9b;--d-green-soft:rgba(16,185,129,0.14);--d-red:#e87171;box-sizing:border-box;width:min(520px,calc(100vw - 24px));max-height:90dvh;padding:0;border:1px solid var(--d-border);border-radius:22px;background:var(--d-bg);color:var(--d-ink);font-family:Inter,Pretendard,'Noto Sans KR',system-ui,sans-serif;font-size:13.5px;box-shadow:0 24px 72px rgba(0,0,0,0.65);overflow:hidden}
-      .carrot-charge-dialog[data-theme="light"]{--d-bg:#ffffff;--d-surface:#f6f8f9;--d-raised:#e9eef0;--d-border:#d6dfe2;--d-ink:#1b292f;--d-muted:#5b686e;--d-blue:#2563eb;--d-blue-soft:#dbeafe;--d-green:#187845;--d-green-soft:#dcfce7;--d-red:#b91c1c;box-shadow:0 20px 56px rgba(15,23,42,0.2)}
+      .carrot-charge-dialog{--d-bg:#131618;--d-surface:#181b1d;--d-raised:#202528;--d-border:#2b2e30;--d-ink:#f3f4f4;--d-muted:#959b9e;--d-blue:#3b82f6;--d-blue-soft:rgba(59,130,246,0.16);--d-green:#72df9b;--d-green-soft:rgba(16,185,129,0.14);--d-red:#e87171;box-sizing:border-box;width:min(920px,calc(100vw - 24px));max-height:92dvh;padding:0;border:1px solid var(--d-border);border-radius:22px;background:var(--d-bg);color:var(--d-ink);font-family:Inter,Pretendard,'Noto Sans KR',system-ui,sans-serif;font-size:13.5px;box-shadow:0 24px 72px rgba(0,0,0,0.65);overflow:hidden}
+      .carrot-charge-dialog[data-theme="light"]{--d-bg:#ffffff;--d-surface:#f4f6f8;--d-raised:#e9eef2;--d-border:#d6dfe2;--d-ink:#1b292f;--d-muted:#5b686e;--d-blue:#2563eb;--d-blue-soft:#dbeafe;--d-green:#187845;--d-green-soft:#dcfce7;--d-red:#b91c1c;box-shadow:0 20px 56px rgba(15,23,42,0.2)}
       .carrot-charge-dialog::backdrop{background:rgba(6,8,10,0.72);backdrop-filter:blur(4px)}
       .carrot-charge-dialog *{box-sizing:border-box}
-      .ccd-form{display:flex;flex-direction:column;max-height:90dvh}
-      .ccd-head{padding:18px 20px 14px;border-bottom:1px solid var(--d-border);display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-      .ccd-head h2{margin:0;font-size:18px;font-weight:750;letter-spacing:-0.3px}
-      .ccd-close{border:1px solid var(--d-border);background:var(--d-surface);color:var(--d-muted);border-radius:999px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+      .ccd-form{display:flex;flex-direction:column;max-height:92dvh}
+      .ccd-head{padding:16px 20px 12px;border-bottom:1px solid var(--d-border);display:flex;align-items:center;justify-content:space-between;gap:12px}
+      .ccd-head h2{margin:0;font-size:17px;font-weight:750;letter-spacing:-0.3px}
+      .ccd-close{border:1px solid var(--d-border);background:var(--d-surface);color:var(--d-muted);border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
       .ccd-close:hover{color:var(--d-ink);border-color:var(--d-blue)}
-      .ccd-body{padding:16px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
-      .ccd-summary{background:var(--d-surface);border:1px solid var(--d-border);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
-      .ccd-summary-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12.5px;font-weight:650}
-      .ccd-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;background:var(--d-blue-soft);color:var(--d-blue)}
-      .ccd-badge.soc{background:var(--d-green-soft);color:var(--d-green)}
-      .ccd-summary-sub{font-size:12px;color:var(--d-muted);display:flex;flex-wrap:wrap;gap:8px}
-      .ccd-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-      @media(max-width:480px){.ccd-grid{grid-template-columns:1fr}}
-      .ccd-field{display:flex;flex-direction:column;gap:6px}
-      .ccd-field.full{grid-column:1 / -1}
-      .ccd-label{font-size:12px;font-weight:650;color:var(--d-muted);display:flex;align-items:center;justify-content:space-between;gap:6px}
-      .ccd-label small{font-weight:500;color:var(--d-muted);font-size:11px}
-      .ccd-input{width:100%;padding:10px 12px;border:1px solid var(--d-border);border-radius:11px;background:var(--d-surface);color:var(--d-ink);font:inherit;font-size:14px;font-weight:600;transition:border-color .15s}
+      .ccd-body{padding:16px 20px;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+      @media(max-width:759px){.ccd-body{grid-template-columns:1fr;gap:12px;padding:14px 16px}}
+      .ccd-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+      .ccd-summary{display:flex;flex-direction:column;gap:10px}
+      .ccd-soc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+      .ccd-soc-title{display:flex;align-items:baseline;gap:7px;font-size:21px;font-weight:800;letter-spacing:-0.5px;color:var(--d-ink)}
+      .ccd-soc-arrow{color:var(--d-muted);font-size:15px;font-weight:600}
+      .ccd-soc-delta{font-size:12px;font-weight:700;color:var(--d-green);background:var(--d-green-soft);padding:2px 7px;border-radius:6px;margin-left:2px}
+      .ccd-badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:var(--d-blue-soft);color:var(--d-blue);flex-shrink:0}
+      .ccd-soc-track{position:relative;height:11px;border-radius:999px;background:var(--d-raised);overflow:hidden}
+      .ccd-soc-base{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(-45deg,rgba(59,130,246,0.32),rgba(59,130,246,0.32) 3px,rgba(59,130,246,0.12) 3px,rgba(59,130,246,0.12) 6px)}
+      .ccd-soc-added{position:absolute;top:0;bottom:0;border-radius:0 999px 999px 0;background:linear-gradient(90deg,#0ea5e9,#3b82f6)}
+      .ccd-soc-divider{position:absolute;top:-1px;bottom:-1px;width:2px;background:#38bdf8;box-shadow:0 0 4px rgba(56,189,248,0.6)}
+      .ccd-kv-card{background:var(--d-surface);border:1px solid var(--d-border);border-radius:13px;padding:11px 14px;display:flex;flex-direction:column;gap:7px}
+      .ccd-kv-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px}
+      .ccd-kv-row span{color:var(--d-muted);white-space:nowrap}
+      .ccd-kv-row b{color:var(--d-ink);font-weight:650;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .ccd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+      .ccd-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+      .ccd-label{font-size:11.5px;font-weight:650;color:var(--d-muted);display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:nowrap}
+      .ccd-label small{font-weight:500;color:var(--d-muted);font-size:10px}
+      .ccd-input-wrap{position:relative;display:flex;align-items:center}
+      .ccd-input{width:100%;min-width:0;padding:9px 26px 9px 10px;border:1px solid var(--d-border);border-radius:10px;background:var(--d-surface);color:var(--d-ink);font:inherit;font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums;transition:border-color .15s}
+      .ccd-input.plain{padding-right:10px;font-size:13px;font-weight:500}
+      .ccd-unit{position:absolute;right:8px;font-size:11px;color:var(--d-muted);pointer-events:none}
+      @media(max-width:440px){.ccd-grid{gap:6px}.ccd-label{font-size:11px}.ccd-label small{display:none}.ccd-input{padding:8px 22px 8px 8px;font-size:12.5px}.ccd-unit{right:6px;font-size:10px}}
       .ccd-input:focus{outline:none;border-color:var(--d-blue)}
-      .ccd-loc-box{background:var(--d-surface);border:1px solid var(--d-border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+      .ccd-loc-box{background:var(--d-surface);border:1px solid var(--d-border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:9px}
       .ccd-loc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
       .ccd-loc-head strong{font-size:13px;font-weight:700}
-      .ccd-pill-btn{border:1px solid var(--d-border);background:var(--d-raised);color:var(--d-ink);border-radius:999px;padding:5px 11px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+      .ccd-pill-btn{border:1px solid var(--d-border);background:var(--d-raised);color:var(--d-ink);border-radius:999px;padding:5px 10px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
       .ccd-pill-btn:hover{border-color:var(--d-blue)}
       .ccd-pill-btn.blue{background:var(--d-blue-soft);border-color:rgba(59,130,246,0.35);color:var(--d-blue)}
       .ccd-search-row{display:flex;gap:6px}
       .ccd-search-row .ccd-input{flex:1;padding:8px 11px;font-size:13px;font-weight:500}
-      .ccd-map{width:100%;height:190px;border-radius:11px;overflow:hidden;border:1px solid var(--d-border);background:var(--d-raised)}
-      .ccd-hint{font-size:11.5px;color:var(--d-muted);line-height:1.45;margin:0}
-      .ccd-results{display:flex;flex-direction:column;gap:4px;max-height:160px;overflow-y:auto}
+      .ccd-map{width:100%;height:185px;border-radius:11px;overflow:hidden;border:1px solid var(--d-border);background:var(--d-raised)}
+      .ccd-hint{font-size:11px;color:var(--d-muted);line-height:1.45;margin:0}
+      .ccd-results{display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto}
       .ccd-result-item{text-align:left;padding:8px 10px;border-radius:9px;border:1px solid var(--d-border);background:var(--d-bg);color:var(--d-ink);cursor:pointer;display:flex;flex-direction:column;gap:2px}
       .ccd-result-item:hover{border-color:var(--d-blue)}
       .ccd-result-item b{font-size:12.5px}
       .ccd-result-item span{font-size:11px;color:var(--d-muted)}
       .ccd-fav-chips{display:flex;flex-wrap:wrap;gap:6px}
       .ccd-fav-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--d-ink);cursor:pointer;padding-top:2px}
-      .ccd-error{color:var(--d-red);font-size:12px;min-height:16px;margin:0}
-      .ccd-foot{padding:12px 20px 16px;border-top:1px solid var(--d-border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+      .ccd-error{color:var(--d-red);font-size:12px;min-height:16px;margin:0;padding:0 20px}
+      .ccd-foot{padding:12px 20px 15px;border-top:1px solid var(--d-border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
       .ccd-foot-right{display:flex;gap:8px;margin-left:auto}
-      .ccd-btn{border:1px solid var(--d-border);background:var(--d-raised);color:var(--d-ink);border-radius:999px;padding:9px 18px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+      .ccd-btn{border:1px solid var(--d-border);background:var(--d-raised);color:var(--d-ink);border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
       .ccd-btn.primary{background:#2563eb;border-color:#2563eb;color:#fff}
       .ccd-btn.primary:hover{background:#1d4ed8}
       .ccd-btn.danger{color:var(--d-red);background:transparent}
@@ -213,77 +234,89 @@ export function openChargePayment(card, charge, en=false) {
         <button type="button" class="ccd-close" id="ccdClose">${en?'Close':'닫기'}</button>
       </div>
       <div class="ccd-body">
-        <div class="ccd-summary">
-          <div class="ccd-summary-top">
-            <span class="ccd-badge">${fast?(en?'Fast':'급속'):(en?'Slow':'완속')}</span>
-            <span>${esc(dateFmt.format(new Date(data.started_at)))} ~ ${esc(dateFmt.format(new Date(data.ended_at)))}</span>
-            ${socStr?`<span class="ccd-badge soc">${esc(socStr)}</span>`:''}
-          </div>
-          <div class="ccd-summary-sub">
-            <span>${en?'Battery charged':'배터리 충전량'}: ${numFmt(data.energy_kwh)} kWh</span>
-            <span>·</span>
-            <span>${en?'Estimated':'추정 금액'}: ${numFmt(data.estimated_cost_krw)}${en?' KRW':'원'}</span>
-          </div>
-        </div>
-        <div class="ccd-grid">
-          <div class="ccd-field full">
-            <label class="ccd-label" for="ccdAmount">
-              <span>${en?'Paid amount (KRW)':'충전금액 (원)'}</span>
-              <small>${en?'0 KRW allowed':'0원 입력 가능'}</small>
-            </label>
-            <input class="ccd-input" id="ccdAmount" type="text" inputmode="numeric" autocomplete="off"
-              value="${data.actual_cost_krw!=null?numFmt(data.actual_cost_krw):''}"
-              placeholder="${numFmt(data.estimated_cost_krw)}">
-          </div>
-          <div class="ccd-field">
-            <label class="ccd-label" for="ccdBilledKwh">
-              <span>${en?'Billed energy (kWh)':'충전량 (kWh)'}</span>
-              <small>${en?'Battery':'측정'} ${Number(data.energy_kwh||0).toFixed(1)}</small>
-            </label>
-            <input class="ccd-input" id="ccdBilledKwh" type="number" step="0.01" min="0" value="${esc(initKwh)}">
-          </div>
-          <div class="ccd-field">
-            <label class="ccd-label" for="ccdUnitPrice">
-              <span>${en?'Unit price (KRW/kWh)':'충전단가 (원/kWh)'}</span>
-              <small id="ccdUnitPriceState">${en?'Auto-calc':'자동계산'}</small>
-            </label>
-            <input class="ccd-input" id="ccdUnitPrice" type="text" inputmode="numeric" autocomplete="off"
-              value="${initPrice!==''?numFmt(initPrice):''}" placeholder="0">
-          </div>
-        </div>
-        <p class="ccd-hint" style="margin:-6px 0 0">${en?'Editing amount or kWh auto-updates the unedited field. Favorite charger default rates are never overwritten.':'금액·충전량을 수정하면 직접 입력하지 않은 항목이 자동 계산됩니다. 즐겨찾기 충전소 기본 단가는 변경되지 않습니다.'}</p>
-
-        <div class="ccd-loc-box">
-          <div class="ccd-loc-head">
-            <strong>${en?'Charging location':'충전 위치'}</strong>
-            <div style="display:flex;gap:6px">
-              <button type="button" class="ccd-pill-btn blue" id="ccdUseGps" hidden>${en?'Pin GPS hint':'이 위치로 핀 꽂기'}</button>
-              <button type="button" class="ccd-pill-btn" id="ccdClearLoc" ${data.location?'':'hidden'}>${en?'Remove':'위치 지우기'}</button>
+        <div class="ccd-col">
+          <div class="ccd-summary">
+            <div class="ccd-soc-head">
+              <div class="ccd-soc-title">
+                ${hasSoc
+                  ?`<span>${startPct}%</span><span class="ccd-soc-arrow">→</span><span>${endPct}%</span>${addedPct!=null?`<span class="ccd-soc-delta">+${addedPct}%</span>`:''}`
+                  :`<span>${addedPct!=null?`+${addedPct}%`:`${numFmt(data.energy_kwh)} kWh`}</span>`}
+              </div>
+              <span class="ccd-badge">${fast?(en?'Fast':'급속'):(en?'Slow':'완속')}</span>
+            </div>
+            ${hasSoc?`
+            <div class="ccd-soc-track" aria-hidden="true">
+              <div class="ccd-soc-base" style="width:${startPct}%"></div>
+              <div class="ccd-soc-added" style="left:${startPct}%;width:${Math.max(2,endPct-startPct)}%"></div>
+              <div class="ccd-soc-divider" style="left:${startPct}%"></div>
+            </div>`:''}
+            <div class="ccd-kv-card">
+              <div class="ccd-kv-row"><span>${en?'Charge time':'충전시간'}</span><b>${esc(timeRangeText)}</b></div>
+              <div class="ccd-kv-row"><span>${en?'Battery / Est.':'배터리 / 추정'}</span><b>${numFmt(data.energy_kwh)} kWh · ${numFmt(data.estimated_cost_krw)}${en?' KRW':'원'}</b></div>
+              ${data.location?.name?`<div class="ccd-kv-row"><span>${en?'Station':'충전소'}</span><b>${esc(data.location.name)}</b></div>`:''}
             </div>
           </div>
-          <div class="ccd-fav-chips" id="ccdFavChips"></div>
-          <div class="ccd-search-row">
-            <input class="ccd-input" id="ccdPlaceQuery" type="text" placeholder="${en?'Charger or address in map area':'충전소 또는 상호명·주소'}">
-            <button type="button" class="ccd-pill-btn" id="ccdPlaceSearch">${en?'Search':'검색'}</button>
+          <div class="ccd-grid">
+            <div class="ccd-field">
+              <label class="ccd-label" for="ccdAmount"><span>${en?'Amount':'충전금액'}</span><small>${en?'0+ KRW':'0원 가능'}</small></label>
+              <div class="ccd-input-wrap">
+                <input class="ccd-input" id="ccdAmount" type="text" inputmode="numeric" autocomplete="off"
+                  value="${data.actual_cost_krw!=null?numFmt(data.actual_cost_krw):''}"
+                  placeholder="${numFmt(data.estimated_cost_krw)}">
+                <span class="ccd-unit">${en?'₩':'원'}</span>
+              </div>
+            </div>
+            <div class="ccd-field">
+              <label class="ccd-label" for="ccdBilledKwh"><span>${en?'Energy':'충전량'}</span><small>${Number(data.energy_kwh||0).toFixed(1)}</small></label>
+              <div class="ccd-input-wrap">
+                <input class="ccd-input" id="ccdBilledKwh" type="number" step="0.01" min="0" value="${esc(initKwh)}">
+                <span class="ccd-unit">kWh</span>
+              </div>
+            </div>
+            <div class="ccd-field">
+              <label class="ccd-label" for="ccdUnitPrice"><span>${en?'Rate':'충전단가'}</span><small id="ccdUnitPriceState">${en?'Auto':'자동'}</small></label>
+              <div class="ccd-input-wrap">
+                <input class="ccd-input" id="ccdUnitPrice" type="text" inputmode="numeric" autocomplete="off"
+                  value="${initPrice!==''?numFmt(initPrice):''}" placeholder="0">
+                <span class="ccd-unit">${en?'₩':'원'}</span>
+              </div>
+            </div>
           </div>
-          <div id="ccdResults" class="ccd-results"></div>
-          <div id="ccdMap" class="ccd-map"></div>
-          <p id="ccdLocHint" class="ccd-hint"></p>
-          <div class="ccd-field">
-            <label class="ccd-label" for="ccdLocName">
-              <span>${en?'Location name':'충전소 이름'}</span>
-              <small id="ccdLocAddr">${esc(data.location?.address||(en?'No address selected':'선택된 주소 없음'))}</small>
-            </label>
-            <input class="ccd-input" id="ccdLocName" type="text" maxlength="200"
-              value="${esc(data.location?.name||'')}" placeholder="${en?'e.g. Home slow charger':'예: 공영주차장 급속충전소'}">
-          </div>
-          <label class="ccd-fav-check" id="ccdFavRow" hidden>
-            <input type="checkbox" id="ccdFavCheck">
-            <span>${en?'Save as favorite charger':'자주 가는 충전소로 등록'}</span>
-          </label>
+          <p class="ccd-hint">${en?'Editing amount or kWh auto-updates the unedited field. Favorite charger default rates are never overwritten.':'금액·충전량을 수정하면 직접 입력하지 않은 항목이 자동 계산됩니다. 즐겨찾기 기본 단가는 바뀌지 않습니다.'}</p>
         </div>
-        <p class="ccd-error" id="ccdError" role="alert"></p>
+        <div class="ccd-col">
+          <div class="ccd-loc-box">
+            <div class="ccd-loc-head">
+              <strong>${en?'Charging location':'충전 위치'}</strong>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="ccd-pill-btn blue" id="ccdUseGps" hidden>${en?'Pin GPS hint':'이 위치로 핀 꽂기'}</button>
+                <button type="button" class="ccd-pill-btn" id="ccdClearLoc" ${data.location?'':'hidden'}>${en?'Remove':'위치 지우기'}</button>
+              </div>
+            </div>
+            <div class="ccd-fav-chips" id="ccdFavChips"></div>
+            <div class="ccd-search-row">
+              <input class="ccd-input plain" id="ccdPlaceQuery" type="text" placeholder="${en?'Charger or address in map area':'충전소 또는 상호명·주소'}">
+              <button type="button" class="ccd-pill-btn" id="ccdPlaceSearch">${en?'Search':'검색'}</button>
+            </div>
+            <div id="ccdResults" class="ccd-results"></div>
+            <div id="ccdMap" class="ccd-map"></div>
+            <p id="ccdLocHint" class="ccd-hint"></p>
+            <div class="ccd-field">
+              <label class="ccd-label" for="ccdLocName">
+                <span>${en?'Location name':'충전소 이름'}</span>
+                <small id="ccdLocAddr">${esc(data.location?.address||(en?'No address selected':'선택된 주소 없음'))}</small>
+              </label>
+              <input class="ccd-input plain" id="ccdLocName" type="text" maxlength="200"
+                value="${esc(data.location?.name||'')}" placeholder="${en?'e.g. Home slow charger':'예: 공영주차장 급속충전소'}">
+            </div>
+            <label class="ccd-fav-check" id="ccdFavRow" hidden>
+              <input type="checkbox" id="ccdFavCheck">
+              <span>${en?'Save as favorite charger':'자주 가는 충전소로 등록'}</span>
+            </label>
+          </div>
+        </div>
       </div>
+      <p class="ccd-error" id="ccdError" role="alert"></p>
       <div class="ccd-foot">
         <button type="button" class="ccd-btn danger" id="ccdDelete" ${data.actual_cost_krw==null?'hidden':''}>${en?'Remove entry':'입력 삭제'}</button>
         <div class="ccd-foot-right">
@@ -421,7 +454,7 @@ export function openChargePayment(card, charge, en=false) {
 
   Promise.resolve().then(async () => {
     try {
-      kakaoMaps = await loadKakaoMaps(card._hass, entryId, en);
+      kakaoMaps = await loadKakaoMaps(card._hass, en);
       if (!dialog.isConnected) return;
       const lat = draftLoc?.latitude ?? 37.5665, lon = draftLoc?.longitude ?? 126.978;
       mapObj = new kakaoMaps.Map($('ccdMap'), {center: new kakaoMaps.LatLng(lat, lon), level: 4});
