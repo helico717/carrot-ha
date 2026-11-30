@@ -1077,9 +1077,9 @@ export class VehicleJournal extends HTMLElement {
     const effBars=bins.map(b=>b.drive_energy_kwh>0?+(b.energy_distance_km/b.drive_energy_kwh).toFixed(1):0);
 
     const observedDays=(rows,key)=>Math.max(1,rows.filter(r=>r[key]!=null).length);
-    const currDist=totals.distance_km!=null?+(totals.distance_km/observedDays(daily,'distance_km')).toFixed(1):null;
-    const prevDist=prevTotals.distance_km!=null?+(prevTotals.distance_km/observedDays(prevDaily,'distance_km')).toFixed(1):null;
-    const distBars=bins.map(b=>+(b.distance_km/Math.max(1,b.day_count)).toFixed(1));
+    const currDist=daily.length&&totals.distance_km!=null?+totals.distance_km.toFixed(1):null;
+    const prevDist=prevDaily.length&&prevTotals.distance_km!=null?+prevTotals.distance_km.toFixed(1):null;
+    const distBars=bins.map(b=>b.day_count?+b.distance_km.toFixed(1):null);
 
     const currCharge=totals.battery_charge_kwh!=null?+(totals.battery_charge_kwh/observedDays(daily,'battery_charge_kwh')).toFixed(1):null;
     const prevCharge=prevTotals.battery_charge_kwh!=null?+(prevTotals.battery_charge_kwh/observedDays(prevDaily,'battery_charge_kwh')).toFixed(1):null;
@@ -1159,7 +1159,7 @@ export class VehicleJournal extends HTMLElement {
 
     const metrics=[
       createMetric('efficiency','평균 전비',jIcon('bolt'),'#81e6c5','km/kWh',currEff,pastEff,effBars),
-      createMetric('distance','일일 주행거리',jIcon('car'),'#ff9f0a','km',currDist,prevDist,distBars),
+      createMetric('distance','주행거리',jIcon('car'),'#ff9f0a','km',currDist,prevDist,distBars,{total:true}),
       createMetric('charge_kwh','일일 충전량',jIcon('plug'),'#30b0c7','kWh',currCharge,prevCharge,chargeBars),
       createMetric('charge_rate','충전 단가',jIcon('card'),'#ffd60a','원/kWh',currRate,prevRate,rateBars),
       createMetric('drive_soc','일일 배터리 소모',jIcon('battery'),'#af52de','%',currDriveSoc,prevDriveSoc,driveSocBars),

@@ -1,3 +1,8 @@
+## 2026-11-30 — 차계부 추세 `주행거리` 기간·월별 합계 통계 전환
+
+- 변경: `carrot-vehicle-journal.js` 추세 탭의 `일일 주행거리`(일일 평균)를 `주행거리`({total: true})로 변경해 `연도별`에서는 월별 주행거리 합계와 연간 총 주행거리를, `월별`에서는 2일 구간별 주행거리 합계와 월간 총 주행거리를 표시하도록 수정했다. 상세는 `vehicle-journal/CHANGELOG.md`에 기록한다.
+- 상태: `node --check`·`git diff --check` 통과 및 `main` 푸시 후 HA 서버 직접 반영 진행.
+
 ## 2026-11-30 — 차계부 추세 지도 장소별 누적 금액(실결제+예상금액) 합산 보완
 
 - 변경: `station_stats.py`의 `facts()`에 `effective_krw`(실결제·예상금액 건별 합산)를 추가하고, `carrot-vehicle-journal.js` 지도 팝업이 이를 우선 표시하도록 수정해 실결제와 예상금액 기록이 섞인 충전소의 누적 금액 누락을 해소했다. 상세는 `vehicle-journal/CHANGELOG.md`에 기록한다.
