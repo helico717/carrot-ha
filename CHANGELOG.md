@@ -1,3 +1,11 @@
+## 2026-11-30 — 충전 기록 수정 모달 위치/힌트 누락·숨김 버튼 CSS·요약 카드 정리
+
+- 변경:
+  - `__init__.py` (`_attach_journal_charge_locations`): `v1/history?kind=charge` 응답에 차계부(`journal`)에 저장·자동 매칭된 충전 위치(`location`)를 함께 실어 `수정` 모달과 충전 행에서 기존 충전소 이름·핀이 바로 뜨도록 수정.
+  - `vehicle_journal/favorite_visit.py` (`charge_edit_position`): `carrot_ha/journal/location/edit_hint` 호출 시 대시보드가 넘기는 `payment_id`도 `expenses.payment_id`를 통해 조회되도록 보완.
+  - `carrot-charge-payment.js`: `[hidden]{display:none!important}` 규칙 추가로 `위치 지우기` 등 숨김 버튼 노출 버그 수정, `이 위치로 핀 꽂기`(`#ccdUseGps`) 버튼 제거, 요약 카드에 `충전 세션 시간`과 `충전 소요시간`만 표시하도록 정리.
+- 상태: `py_compile`, `node --check`, `test_favorite_visit.py` 18건, `charge-payment.test.mjs` 9건, `dashboard-soc-truncate.test.mjs` 3건, `git diff --check` 통과. `main` 커밋·푸시 완료(Python 변경 포함으로 사용자 HA 재시작 필요).
+
 ## 2026-11-30 — 대시보드 충전 편집 팝업 레이아웃·SOC 바 요약 개편 및 차계부 모바일 위치 미니맵 추가
 
 - 변경:

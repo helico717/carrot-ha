@@ -153,7 +153,7 @@ export function openChargePayment(card, charge, en=false) {
   const endFmt=new Intl.DateTimeFormat(en?'en-US':'ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:card._hass?.config?.time_zone});
   const durMins=Math.round((data.duration_s||0)/60);
   const durStr=durMins>=60?`${Math.floor(durMins/60)}${en?'h ':'시간 '}${durMins%60}${en?'m':'분'}`:`${durMins}${en?'m':'분'}`;
-  const timeRangeText=`${startFmt.format(new Date(data.started_at))} - ${endFmt.format(new Date(data.ended_at))} (${durStr})`;
+  const sessionTimeText=`${startFmt.format(new Date(data.started_at))} - ${endFmt.format(new Date(data.ended_at))}`;
   const startSoc=data.start_soc_percent!=null?Math.round(data.start_soc_percent):null;
   const endSoc=data.end_soc_percent!=null?Math.round(data.end_soc_percent):null;
   const hasSoc=startSoc!=null&&endSoc!=null;
@@ -171,6 +171,7 @@ export function openChargePayment(card, charge, en=false) {
       .carrot-charge-dialog[data-theme="light"]{--d-bg:#ffffff;--d-surface:#f4f6f8;--d-raised:#e9eef2;--d-border:#d6dfe2;--d-ink:#1b292f;--d-muted:#5b686e;--d-blue:#2563eb;--d-blue-soft:#dbeafe;--d-green:#187845;--d-green-soft:#dcfce7;--d-red:#b91c1c;box-shadow:0 20px 56px rgba(15,23,42,0.2)}
       .carrot-charge-dialog::backdrop{background:rgba(6,8,10,0.72);backdrop-filter:blur(4px)}
       .carrot-charge-dialog *{box-sizing:border-box}
+      .carrot-charge-dialog [hidden]{display:none!important}
       .ccd-form{display:flex;flex-direction:column;max-height:92dvh}
       .ccd-head{padding:16px 20px 12px;border-bottom:1px solid var(--d-border);display:flex;align-items:center;justify-content:space-between;gap:12px}
       .ccd-head h2{margin:0;font-size:17px;font-weight:750;letter-spacing:-0.3px}
@@ -251,9 +252,8 @@ export function openChargePayment(card, charge, en=false) {
               <div class="ccd-soc-divider" style="left:${startPct}%"></div>
             </div>`:''}
             <div class="ccd-kv-card">
-              <div class="ccd-kv-row"><span>${en?'Charge time':'충전시간'}</span><b>${esc(timeRangeText)}</b></div>
-              <div class="ccd-kv-row"><span>${en?'Battery / Est.':'배터리 / 추정'}</span><b>${numFmt(data.energy_kwh)} kWh · ${numFmt(data.estimated_cost_krw)}${en?' KRW':'원'}</b></div>
-              ${data.location?.name?`<div class="ccd-kv-row"><span>${en?'Station':'충전소'}</span><b>${esc(data.location.name)}</b></div>`:''}
+              <div class="ccd-kv-row"><span>${en?'Session time':'충전 세션 시간'}</span><b>${esc(sessionTimeText)}</b></div>
+              <div class="ccd-kv-row"><span>${en?'Duration':'충전 소요시간'}</span><b>${esc(durStr)}</b></div>
             </div>
           </div>
           <div class="ccd-grid">
@@ -288,10 +288,7 @@ export function openChargePayment(card, charge, en=false) {
           <div class="ccd-loc-box">
             <div class="ccd-loc-head">
               <strong>${en?'Charging location':'충전 위치'}</strong>
-              <div style="display:flex;gap:6px">
-                <button type="button" class="ccd-pill-btn blue" id="ccdUseGps" hidden>${en?'Pin GPS hint':'이 위치로 핀 꽂기'}</button>
-                <button type="button" class="ccd-pill-btn" id="ccdClearLoc" ${data.location?'':'hidden'}>${en?'Remove':'위치 지우기'}</button>
-              </div>
+              <button type="button" class="ccd-pill-btn" id="ccdClearLoc" ${data.location?'':'hidden'}>${en?'Remove':'위치 지우기'}</button>
             </div>
             <div class="ccd-fav-chips" id="ccdFavChips"></div>
             <div class="ccd-search-row">
@@ -334,7 +331,7 @@ export function openChargePayment(card, charge, en=false) {
   const saveBtn=$('ccdSave'), cancelBtn=$('ccdCancel'), closeBtn=$('ccdClose'), removeBtn=$('ccdDelete');
 
   let draftLoc = data.location ? {...data.location} : null;
-  let editHint = null, mapObj = null, markerObj = null, kakaoMaps = null, favorites = [], pending = false;
+  let mapObj = null, markerObj = null, kakaoMaps = null, favorites = [], pending = false;
 
   const touched = { amount: false, kwh: false, price: false };
   const formatCommaInput = el => {
@@ -411,8 +408,6 @@ export function openChargePayment(card, charge, en=false) {
   };
 
   const setLoc = place => {
-    editHint = null;
-    $('ccdUseGps').hidden = true;
     draftLoc = {...place, selection_source: 'manual'};
     locNameEl.value = place.name || '';
     if (mapObj && markerObj && kakaoMaps && place.latitude != null && place.longitude != null) {
@@ -427,13 +422,9 @@ export function openChargePayment(card, charge, en=false) {
   };
 
   $('ccdClearLoc').onclick = () => {
-    draftLoc = null; editHint = null; locNameEl.value = '';
+    draftLoc = null; locNameEl.value = '';
     if (markerObj) markerObj.setMap(null);
     syncLocUI();
-  };
-  $('ccdUseGps').onclick = () => {
-    if (!editHint) return;
-    setLoc({name: locNameEl.value.trim() || editHint.address || (en ? 'Pinned location' : '직접 지정한 위치'), address: editHint.address || '', latitude: editHint.latitude, longitude: editHint.longitude});
   };
   $('ccdFavChips').onclick = e => {
     const btn = e.target.closest('[data-fav-idx]');
@@ -467,10 +458,8 @@ export function openChargePayment(card, charge, en=false) {
         try {
           const hint = await card._hass.callWS({type:'carrot_ha/journal/location/edit_hint', entry_id:entryId, record_id:data.payment_id});
           if (hint && Number.isFinite(hint.latitude) && Number.isFinite(hint.longitude) && !draftLoc && dialog.isConnected) {
-            editHint = hint;
             const pos = new kakaoMaps.LatLng(hint.latitude, hint.longitude);
             mapObj.setCenter(pos); markerObj.setPosition(pos); markerObj.setMap(mapObj);
-            $('ccdUseGps').hidden = false;
             locHintEl.textContent = en ? 'Last vehicle GPS hint. Search or click to confirm.' : '마지막 차량 GPS 위치입니다. 충전소를 검색하거나 지도를 눌러 확정하세요.';
           }
         } catch {}

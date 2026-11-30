@@ -59,3 +59,14 @@ test('graph correction refresh follows independent live totals without cloud req
   assert(!calls[2].includes('?live=1'));
   assert(calls.every(url=>!url.includes('refresh=1')));
 });
+
+test('charge payment editor hides hidden elements, removes GPS pin button, and shows only session & duration', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../custom_components/carrot_ha/frontend/carrot-charge-payment.js', import.meta.url), 'utf8');
+  assert(src.includes('.carrot-charge-dialog [hidden]{display:none!important}'));
+  assert(!src.includes('ccdUseGps'));
+  assert(!src.includes('이 위치로 핀 꽂기'));
+  assert(src.includes('충전 세션 시간'));
+  assert(src.includes('충전 소요시간'));
+  assert(!src.includes('배터리 / 추정'));
+});

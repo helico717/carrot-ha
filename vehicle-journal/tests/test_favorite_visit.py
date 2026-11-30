@@ -201,6 +201,26 @@ class VisitTests(unittest.TestCase):
         self.assertEqual(args[3], address)
         self.assertEqual(args[7]['evidence']['basis'], 'charge_start_continuous_parking_gps')
 
+    def test_charge_edit_position_accepts_payment_id(self):
+        self.state(-60, -120)
+        jdb = sqlite3.connect(':memory:')
+        jdb.execute('CREATE TABLE records(vehicle_id,id,origin,status,kind,extra_json)')
+        jdb.execute('CREATE TABLE expenses(vehicle_id,record_id,category,payment_owner,payment_id)')
+        jdb.execute('CREATE TABLE expense_members(vehicle_id,expense_id,charge_id)')
+        jdb.execute('CREATE TABLE mobility(vehicle_id,record_id,started_at)')
+        jdb.execute("INSERT INTO records VALUES ('ev','exp-1','automatic','active','expense','{}')")
+        jdb.execute("INSERT INTO records VALUES ('ev','chg-1','automatic','active','charge','{}')")
+        jdb.execute("INSERT INTO expenses VALUES ('ev','exp-1','charging','ha_charge_payment','pay-123')")
+        jdb.execute("INSERT INTO expense_members VALUES ('ev','exp-1','chg-1')")
+        jdb.execute("INSERT INTO mobility VALUES ('ev','chg-1',?)", (self.start.isoformat(),))
+        journal = types.SimpleNamespace(device='car', vehicle='ev', connect=lambda: contextmanager(lambda: (yield jdb))())
+        try:
+            pos = visit.charge_edit_position(self.archive, journal, 'pay-123')
+            self.assertIsNotNone(pos)
+            self.assertEqual((pos['latitude'], pos['longitude']), (37.5, 127.0))
+        finally:
+            jdb.close()
+
 
 if __name__ == '__main__':
     unittest.main()
