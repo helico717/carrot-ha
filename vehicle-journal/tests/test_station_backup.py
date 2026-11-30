@@ -48,6 +48,18 @@ class FactsTests(unittest.TestCase):
         self.assertEqual(e['selected']['distance_km'],1500)
         self.assertEqual(e['selected']['fuel_liters'],90)
         self.assertAlmostEqual(e['selected']['efficiency_km_l'],1500/90,places=4)
+    def test_station_effective_krw_combines_actual_and_estimated(self):
+        loc={'name':'Home Charger','provider':'kakao','station_id':'H1','latitude':37.37,'longitude':126.97}
+        self.j.save_manual(str(uuid4()),0,{'kind':'expense','date':'2026-04-01','category':'charging','actual_krw':10000,'billed_charge_kwh':30,'location':loc})
+        r2=self.j.save_manual(str(uuid4()),0,{'kind':'expense','date':'2026-04-02','category':'charging','billed_charge_kwh':25,'location':loc})
+        with self.j.connect() as db:
+            db.execute('UPDATE expenses SET estimated_krw=8000 WHERE vehicle_id=? AND record_id=?',(self.j.vehicle,r2['id']))
+        q=self.j.query('2026-04-01','2026-04-30')
+        g=q['station_stats']['places'][0]
+        self.assertEqual(g['visits'],2)
+        self.assertEqual(g['actual_krw'],10000)
+        self.assertEqual(g['estimated_krw'],8000)
+        self.assertEqual(g['effective_krw'],18000)
     def test_snapshot_roundtrip_location_and_quantities(self):
         self.fuel('2026-01-01',1000,40);meta={'vehicle_id':self.j.vehicle,'device_id':'car','title':'Synthetic','fuel':'diesel','timezone':'Asia/Seoul'}
         self.content=export_snapshot(self.j,meta);self.assertTrue(verify(self.content)['restored'])

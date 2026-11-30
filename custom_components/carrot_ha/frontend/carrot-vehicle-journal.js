@@ -2316,7 +2316,7 @@ export class VehicleJournal extends HTMLElement {
         const lon=p.location.longitude;
         const color=this.categoryColor(p.kind||'charging');
         const placeName=p.location.name||p.location.address||(p.kind==='refueling'?'주유소':'충전소');
-        const totalKrw=(p.actual_krw!=null&&p.actual_krw>0)?p.actual_krw:(p.estimated_krw??0);
+        const totalKrw=p.effective_krw??((p.actual_krw!=null&&p.actual_krw>0)?p.actual_krw:(p.estimated_krw??0));
         const visits=p.visits||1;
         const icon=L.divIcon({
           className:'trends-map-leaflet-marker',
