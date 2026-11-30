@@ -1,3 +1,16 @@
+## 2026-11-30 — vehicle-journal: 추세 지도 장소별 누적 금액(실결제+예상금액) 합산 보완 및 집 충전 기록 정리
+
+- 제목: `vehicle-journal: sum effective_krw per station for mixed actual/estimated map totals`.
+- 요청: 추세 탭 `방문한 충전소 · 주유소` 지도에서 연도별 집 충전(`의왕반도보라빌리지2단지B 전기차충전소`) 누적 횟수·금액이 적게 표시되는 원인 점검 및 미지정·오분류 건 정리, 계산 누락 여부 확인.
+- 원인 및 점검 결과:
+  - 연도별 기간 집계(`2026-01-01`~`2026-12-31`)는 정상이나, ① 실결제(`actual_krw`)와 예상금액만 있는(`estimated_krw`) 기록이 한 장소에 섞여 있을 때 프론트엔드가 `actual_krw > 0 ? actual_krw : estimated_krw`로 처리해 예상금액 전용 기록이 지도 누적 금액에서 누락되는 버그 확인(`티스테이션 의왕시청점` 등 3곳에서 합계 22,782원 누락), ② 2026년 10월 10일 집 충전 1건(`5cafed18`)에 `provider`/`station_id`가 빠져 별도 좌표 핀으로 분리됨, ③ 2026년 11월 26일 집 완속 충전 1건(`eb19f3ab`, 52.6 kWh) 등 총 32건(19건 완속, 12건 급속, 11/26 1건)이 GPS 부재로 위치 미지정 상태임(티스테이션 의왕시청점·의왕시청·모락산현대아파트는 `source_position`이 집에서 1.5~3.4 km 떨어져 있어 실제 외부 충전으로 확인).
+- 변경:
+  - `custom_components/carrot_ha/vehicle_journal/station_stats.py`: `facts()` 각 장소 집계에 `effective_krw`(건별 `actual_krw` 우선, 없으면 `estimated_krw` 합산) 추가.
+  - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: 지도 핀 누적 금액 계산 시 `p.effective_krw`를 우선 사용하도록 수정.
+  - `vehicle-journal/tests/test_station_backup.py`: 실결제+예상금액 혼재 장소의 `effective_krw` 합산 회귀 테스트(`test_station_effective_krw_combines_actual_and_estimated`) 추가.
+- 검증: `test_station_backup.py` 12건 통과, `py_compile`, `node --check` 통과.
+- 배포 및 DB 정리 상태: 커밋 후 HA 서버 백업 및 `station_stats.py`·`carrot-vehicle-journal.js` 직접 반영, DB 백업 후 확정된 집 충전 2건(`5cafed18`, `eb19f3ab`) 위치 정리 예정.
+
 ## 2026-11-30 — vehicle-journal: 자동 충전 도로명 주소 전파 및 수정 지도 GPS 핀 복원
 
 - 제목: `vehicle-journal: propagate charging road addresses past journal_override and widen edit pin lookup`.

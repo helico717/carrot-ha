@@ -71,10 +71,10 @@ def facts(db,vehicle,start,end):
         extra=json.loads(text);data=extra.get('input') or {};location=extra.get('location',data.get('location'));fields=extra.get('import_source',{}).get('fields',{})
         identity=place_identity(location,rid)
         if not identity:unlocated+=1;continue
-        group=groups.setdefault((kind,identity),{'id':identity,'kind':kind,'location':location,'resolved':not identity.startswith('unresolved:'),'visits':0,'actual_krw':0,'estimated_krw':0,'fuel_liters':0,'billed_kwh':0,'battery_kwh':0,'fuel_priced_liters':0,'fuel_priced_cost':0,'billed_priced_kwh':0,'billed_priced_cost':0,'battery_priced_kwh':0,'battery_priced_cost':0,'unknown_quantity_count':0})
+        group=groups.setdefault((kind,identity),{'id':identity,'kind':kind,'location':location,'resolved':not identity.startswith('unresolved:'),'visits':0,'actual_krw':0,'estimated_krw':0,'effective_krw':0,'fuel_liters':0,'billed_kwh':0,'battery_kwh':0,'fuel_priced_liters':0,'fuel_priced_cost':0,'billed_priced_kwh':0,'billed_priced_cost':0,'battery_priced_kwh':0,'battery_priced_cost':0,'unknown_quantity_count':0})
         group['address_only']=identity.startswith('address:')
         members_ids=[r[0] for r in db.execute('SELECT charge_id FROM expense_members WHERE vehicle_id=? AND expense_id=?',(vehicle,rid))];accounted.update(members_ids)
-        group['visits']+=len(members_ids) or 1;group['actual_krw']+=actual or 0;group['estimated_krw']+=estimated or 0;cost=actual if actual is not None else estimated
+        group['visits']+=len(members_ids) or 1;group['actual_krw']+=actual or 0;group['estimated_krw']+=estimated or 0;cost=actual if actual is not None else estimated;group['effective_krw']+=cost or 0
         if kind=='refueling':
             qty=value(data,fields,'fuel_liters','주유량');basis='fuel'
         else:
@@ -98,7 +98,7 @@ def facts(db,vehicle,start,end):
         elif location.get('selection_source')=='automatic_address' and location.get('address') and location.get('latitude') is not None:identity='address:'+location['address']
         elif location.get('selection_source')=='favorite' and location.get('latitude') is not None:identity=place_identity(location,rid)
         else:continue
-        g=groups.setdefault(('charging',identity),{'id':identity,'kind':'charging','location':location,'resolved':True,'visits':0,'actual_krw':0,'estimated_krw':0,'fuel_liters':0,'billed_kwh':0,'battery_kwh':0,'fuel_priced_liters':0,'fuel_priced_cost':0,'billed_priced_kwh':0,'billed_priced_cost':0,'battery_priced_kwh':0,'battery_priced_cost':0,'unknown_quantity_count':0})
+        g=groups.setdefault(('charging',identity),{'id':identity,'kind':'charging','location':location,'resolved':True,'visits':0,'actual_krw':0,'estimated_krw':0,'effective_krw':0,'fuel_liters':0,'billed_kwh':0,'battery_kwh':0,'fuel_priced_liters':0,'fuel_priced_cost':0,'billed_priced_kwh':0,'billed_priced_cost':0,'battery_priced_kwh':0,'battery_priced_cost':0,'unknown_quantity_count':0})
         g['address_only']=identity.startswith('address:');g['visits']+=1
         if billed is not None:g['billed_kwh']+=billed
         elif battery is not None:g['battery_kwh']+=battery
