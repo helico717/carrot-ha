@@ -1,3 +1,11 @@
+## 2026-11-30 — 대시보드·차계부 정수 SOC 표시 반올림(Math.round) 통일
+
+- 변경:
+  - `carrot-dashboard-ko.js`, `carrot-dashboard-en.js` (`socDisplay`): 정수 SOC 표시를 기존 버림(`Math.floor`)에서 반올림(`Math.round`)으로 변경해 충전 기록 수정 모달(`carrot-charge-payment.js`)과 동일하게 `99.6%`가 `100%`로 일치하도록 통일.
+  - `carrot-vehicle-journal.js`: 차계부 상단 배터리 SOC 통계 표시도 `Math.round`로 통일.
+  - `tests/dashboard-soc-truncate.test.mjs`: 반올림 기준에 맞춰 회귀 테스트 갱신.
+- 상태: `node --check` 3개 모듈, `dashboard-soc-truncate.test.mjs` 3건·`charge-payment.test.mjs` 9건·`dashboard-calculation-regressions.test.mjs` 11건, `git diff --check` 통과. `main` 커밋·푸시 완료.
+
 ## 2026-11-30 — 충전 기록 수정 모달 위치/힌트 누락·숨김 버튼 CSS·요약 카드 정리
 
 - 변경:

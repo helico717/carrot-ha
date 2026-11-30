@@ -1,3 +1,14 @@
+## 2026-11-30 — vehicle-journal: 대시보드·차계부 정수 SOC 표시 반올림(Math.round) 통일
+
+- 제목: `vehicle-journal: unify integer SOC display rounding with Math.round across dashboard and journal`.
+- 요청: 대시보드 목록(`99%`)과 충전 기록 수정 모달(`100%`)의 SOC 퍼센트 불일치 해소를 위해 목록·배터리 표시도 `Math.round` 반올림으로 통일.
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js`: `socDisplay()`를 `Math.floor` 버림에서 `Math.round` 반올림으로 변경.
+  - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: 차계부 상단 `배터리 SOC` 통계 표시를 `Math.round`로 변경.
+  - `tests/dashboard-soc-truncate.test.mjs`: `Math.round` 반올림 일관성 검증으로 테스트 갱신.
+- 검증: `node --check` 3개 모듈, `dashboard-soc-truncate.test.mjs` 3건·`charge-payment.test.mjs` 9건·`dashboard-calculation-regressions.test.mjs` 11건, `git diff --check` 통과.
+- 배포 상태: `main` 커밋·푸시 완료. JS 변경만 포함되어 HA 반영 후 브라우저 새로고침으로 적용 가능(이전 커밋 Python 변경과 함께 반영 시 HA 재시작 필요).
+
 ## 2026-11-30 — vehicle-journal: 충전 기록 수정 모달 위치·GPS 힌트 조회 수정 및 요약·버튼 정리
 
 - 제목: `vehicle-journal: fix charge modal location/hint lookup, hidden buttons, and session summary`.
