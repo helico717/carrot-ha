@@ -1,3 +1,17 @@
+## 2026-11-30 — vehicle-journal: 대시보드 충전 탭-차계부 양방향 동기화·실시간 쉼표·자동 계산
+
+- 제목: `vehicle-journal: bidirectional sync for charge details, live commas, and auto-calculation`.
+- 요청: 대시보드 충전 탭과 차계부 간 충전금액·청구 충전량·충전단가·충전 위치 양방향 동기화, 대시보드 스타일 편집 팝업(동일 위치/지도/검색 시스템), 긴 충전소 이름 일정 속도 자동 스크롤 및 모바일 겹침 수정, 수동 수정 시 미수정 항목 자동 계산(즐겨찾기 단가 미변경), 실시간 천 단위 쉼표 포맷 적용.
+- 변경:
+  - `custom_components/carrot_ha/charge_costs.py`, `custom_components/carrot_ha/charge_ws.py`, `custom_components/carrot_ha/vehicle_journal/payment_sync.py`, `custom_components/carrot_ha/vehicle_journal/store.py`: `charge_payment_details` 저장·조회 및 양방향 동기화(`billed_charge_kwh`, `unit_price_krw`, `location`) 구현.
+  - `custom_components/carrot_ha/frontend/carrot-charge-payment.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`: 대시보드 스타일 편집 모달, 지도·영역 검색·즐겨찾기·GPS 힌트, 일정 속도(`28 px/s`) 위치 배지 마퀴, 모바일 레이아웃 겹침 수정, 실시간 쉼표·자동 계산 적용.
+  - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: `actual_krw` 실시간 쉼표 포맷 및 `recalcChargeFields()` 3-way 자동 계산 적용.
+  - `vehicle-journal/review-dashboard-charge-edit.html`: 로컬 인터랙티브 HTML 프리뷰 추가.
+  - `vehicle-journal/tests/test_payment_sync.py`: `test_bidirectional_details_sync_between_dashboard_and_journal` 회귀 테스트 추가.
+  - `AGENTS.md`, `vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`: 이모티콘 금지·벡터 SVG 필수 지침 추가.
+- 검증: `test_payment_sync.py` 12건 통과, `py_compile` 및 `node --check` 4개 모듈 통과, `review-dashboard-charge-edit.html` Chrome 헤드리스 KO/EN 콘솔 오류 0건 확인.
+- 배포 상태: 커밋·`main` 푸시 후 HA 서버(`192.168.0.140`) 백업 및 직접 반영 예정. Python 변경 포함으로 사용자 HA Core 재시작 및 브라우저 새로고침 대기.
+
 ## 2026-11-30 — vehicle-journal: 추세 탭 `일일 주행거리`를 기간/구간 합계 `주행거리`로 변경
 
 - 제목: `vehicle-journal: switch distance trend from daily average to period and bin totals`.

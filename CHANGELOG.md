@@ -1,3 +1,12 @@
+## 2026-11-30 — 대시보드 충전 탭 편집 모달·차계부 양방향 동기화(금액·충전량·단가·위치) 및 자동 계산 적용
+
+- 변경:
+  - `charge_costs.py`, `charge_ws.py`, `vehicle_journal/payment_sync.py`, `vehicle_journal/store.py`: `charge_payment_details` 테이블과 동기화 브리지를 통해 대시보드와 차계부 간 `actual_cost_krw`·`billed_charge_kwh`·`unit_price_krw`·`location` 4개 항목의 양방향 동기화 구현.
+  - `carrot-charge-payment.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`: 대시보드 다크/라이트 테마 스타일의 충전 편집 모달(카카오 지도, 지도 영역 내 검색, 즐겨찾기, GPS 힌트, 3-way 자동 계산, 실시간 천 단위 쉼표 포맷) 추가, 충전 행의 청구량/충전소 배지(일정 속도 `28 px/s` 좌우 자동 스크롤) 및 모바일 겹침 해소.
+  - `carrot-vehicle-journal.js`: `actual_krw` 실시간 쉼표 포맷 및 충전 기록 편집 시 미수정 항목 자동 계산(`recalcChargeFields`) 추가(즐겨찾기 기본 단가 미변경).
+  - `AGENTS.md`, `vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`: UI 이모지/이모티콘 금지 및 인라인 SVG 벡터 그래픽 필수 원칙 명시.
+- 상태: `test_payment_sync.py` 12건·`py_compile`·`node --check`·Chrome 헤드리스 프리뷰 검증 통과. `main` 커밋·푸시 후 HA 서버 직접 반영 진행.
+
 ## 2026-11-30 — 차계부 추세 `주행거리` 기간·월별 합계 통계 전환
 
 - 변경: `carrot-vehicle-journal.js` 추세 탭의 `일일 주행거리`(일일 평균)를 `주행거리`({total: true})로 변경해 `연도별`에서는 월별 주행거리 합계와 연간 총 주행거리를, `월별`에서는 2일 구간별 주행거리 합계와 월간 총 주행거리를 표시하도록 수정했다. 상세는 `vehicle-journal/CHANGELOG.md`에 기록한다.

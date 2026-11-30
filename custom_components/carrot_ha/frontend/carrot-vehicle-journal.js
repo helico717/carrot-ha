@@ -481,8 +481,22 @@ export class VehicleJournal extends HTMLElement {
     if(this.$('receiptCameraInput'))this.$('receiptCameraInput').onchange=e=>onReceiptSelected(e.target);
     if(this.$('receiptAlbumInput'))this.$('receiptAlbumInput').onchange=e=>onReceiptSelected(e.target);
     if(this.$('cancelOcr'))this.$('cancelOcr').onclick=()=>this.cancelReceiptOcr();
-    const formatComma=e=>{const parts=e.target.value.replace(/[^\d.]/g,'').split('.');parts[0]=parts[0]?Number(parts[0]).toLocaleString('ko-KR'):'';e.target.value=parts.length>1?`${parts[0]}.${parts.slice(1).join('').slice(0,1)}`:parts[0];};
-    for(const field of ['unit_price_krw','wash_cost_krw'])this.$('recordForm').elements[field].oninput=e=>{this.unmarkAutoFilled('unitPriceField',e.target);formatComma(e);this.estimateFuelLiters();};
+    const formatComma=e=>{
+      const el=e.target,raw=String(el.value||''),start=el.selectionStart??raw.length;
+      const digitsBefore=raw.slice(0,start).replace(/[^\d]/g,'').length;
+      const parts=raw.replace(/[^\d.]/g,'').split('.');
+      parts[0]=parts[0]?Number(parts[0]).toLocaleString('ko-KR'):'';
+      const next=parts.length>1?`${parts[0]}.${parts.slice(1).join('').slice(0,1)}`:parts[0];
+      if(el.value!==next){
+        el.value=next;
+        if(document.activeElement===el&&typeof el.setSelectionRange==='function'){
+          let seen=0,pos=next.length;
+          for(let i=0;i<next.length;i++){if(/\d/.test(next[i]))seen++;if(seen>=digitsBefore){pos=digitsBefore===0?0:i+1;break;}}
+          el.setSelectionRange(pos,pos);
+        }
+      }
+    };
+    for(const field of ['unit_price_krw','wash_cost_krw'])this.$('recordForm').elements[field].oninput=e=>{this.unmarkAutoFilled('unitPriceField',e.target);formatComma(e);this.estimateFuelLiters();if(field==='unit_price_krw'&&this.recordMode==='charging'){this.chargeTouched=this.chargeTouched||{amount:false,kwh:false,price:false};this.chargeTouched.price=e.target.value.trim()!=='';this.recalcChargeFields('price');}};
     if(this.$('recordForm').elements.odometer_km)this.$('recordForm').elements.odometer_km.oninput=formatComma;
     if(this.$('recordForm').elements.distance_km)this.$('recordForm').elements.distance_km.oninput=formatComma;
     if(this.$('recordForm').elements.category)this.$('recordForm').elements.category.onchange=()=>this.renderSelectedPhotos();
@@ -490,8 +504,8 @@ export class VehicleJournal extends HTMLElement {
     this.$('recordForm').elements.unit_price_krw.addEventListener('input',e=>{this.unmarkAutoFilled('unitPriceField',e.target);this.unitPriceEdited=true;this.unitPriceSource='manual';});
     this.$('recordForm').elements.fuel_type.onchange=e=>{this.unmarkAutoFilled('fuelTypeField',e.target);this.unitPriceEdited=false;this.refreshStationPrice();};
     this.$('recordForm').elements.date.onchange=e=>{this.unmarkAutoFilled('dateField',e.target);this.locationGeneration=(this.locationGeneration||0)+1;};
-    this.$('actualKrw').addEventListener('input',e=>{this.unmarkAutoFilled('amountField',e.target);this.estimateFuelLiters();this.estimateChargeUnitPrice();});
-    this.$('recordForm').elements.billed_charge_kwh.addEventListener('input',()=>this.estimateChargeUnitPrice());
+    this.$('actualKrw').addEventListener('input',e=>{this.unmarkAutoFilled('amountField',e.target);formatComma(e);this.estimateFuelLiters();if(this.recordMode==='charging'){this.chargeTouched=this.chargeTouched||{amount:false,kwh:false,price:false};this.chargeTouched.amount=e.target.value.trim()!=='';this.recalcChargeFields('amount');}else{this.estimateChargeUnitPrice();}});
+    this.$('recordForm').elements.billed_charge_kwh.addEventListener('input',e=>{if(this.recordMode==='charging'){this.chargeTouched=this.chargeTouched||{amount:false,kwh:false,price:false};this.chargeTouched.kwh=e.target.value.trim()!=='';this.recalcChargeFields('kwh');}else{this.estimateChargeUnitPrice();}});
     this.$('driveModeField').onchange=()=>{this.setDraftDirty(true);this.formFields();};
     const timeInput=this.$('recordForm').elements.time;for(const type of ['input','change'])timeInput.addEventListener(type,()=>this.syncTimeClear());
     this.$('clearTime').onclick=event=>{event.preventDefault();timeInput.value='';timeInput.dispatchEvent(new Event('input',{bubbles:true}));timeInput.blur();};
@@ -1942,6 +1956,21 @@ export class VehicleJournal extends HTMLElement {
   estimateFuelLiters(){if(this.recordMode!=='refueling'||this.fuelLitersEdited||this.suppressFuelEstimation)return;const f=this.$('recordForm').elements,amount=Number(f.actual_krw.value.replaceAll(',','')),price=Number(f.unit_price_krw.value.replaceAll(',',''));if(amount>0&&price>0){f.fuel_liters.value=(amount/price).toFixed(3);this.fuelQuantitySource='estimated';}}
   // Gray placeholder only: the saved record keeps no derived price, the ledger computes the same whole-won value.
   estimateChargeUnitPrice(){const f=this.$('recordForm').elements,amount=Number(f.actual_krw.value.replace(/[^\d]/g,'')),kwh=Number(f.billed_charge_kwh.value);f.unit_price_krw.placeholder=this.recordMode==='charging'&&amount>0&&kwh>0?Math.round(amount/kwh).toLocaleString('ko-KR'):'0';}
+  recalcChargeFields(source){
+    if(this.recordMode!=='charging')return;
+    const f=this.$('recordForm').elements,t=this.chargeTouched||{amount:false,kwh:false,price:false};
+    const parseVal=el=>{const r=String(el?.value||'').replace(/[^\d.]/g,'');if(!r)return null;const n=Number(r);return Number.isFinite(n)?n:null;};
+    const amt=parseVal(f.actual_krw),kwh=parseVal(f.billed_charge_kwh),price=parseVal(f.unit_price_krw);
+    if(source==='amount'||source==='kwh'){
+      if(!t.price&&amt>0&&kwh>0)f.unit_price_krw.value=Math.round(amt/kwh).toLocaleString('ko-KR');
+      else if(source==='amount'&&!t.kwh&&amt>0&&price>0)f.billed_charge_kwh.value=(amt/price).toFixed(2);
+      else if(source==='kwh'&&!t.amount&&kwh>0&&price>0)f.actual_krw.value=Math.round(kwh*price).toLocaleString('ko-KR');
+    }else if(source==='price'){
+      if(!t.amount&&kwh>0&&price>0)f.actual_krw.value=Math.round(kwh*price).toLocaleString('ko-KR');
+      else if(!t.kwh&&amt>0&&price>0)f.billed_charge_kwh.value=(amt/price).toFixed(2);
+    }
+    this.estimateChargeUnitPrice();
+  }
   markAutoFilled(labelId,inputElem){
     if(inputElem)inputElem.classList.add('auto-filled');
     const label=this.$(labelId);
@@ -2157,6 +2186,7 @@ export class VehicleJournal extends HTMLElement {
     form.elements.time.value=record?(/^\d{2}:\d{2}$/.test(record.input?.time||'')?record.input.time:record.origin==='manual'&&record.input?.started_at?recordClock({input:{started_at:record.input.started_at}},this.data?.timezone):''):'';this.syncTimeClear();
     if(!record){form.elements.kind.value=this.recordMode==='trip'?'trip':'expense';form.elements.category.value=this.recordMode==='trip'?'maintenance':this.recordMode;}
     this.chargeAutoDefaults={};
+    this.chargeTouched={amount:false,kwh:false,price:false};
     const fields=record?.import_source?.fields||{};for(const [source,target] of Object.entries({'주유량':'fuel_liters','단가':'unit_price_krw','누적주행거리':'odometer_km','충전량':'billed_charge_kwh'})){if(fields[source]!==undefined&&!form.elements[target].value){const val=String(fields[source]).replaceAll(',','');form.elements[target].value=target==='odometer_km'&&val!==''?Number(val).toLocaleString('ko-KR'):val;}}
     if(record?.input?.full_tank===false||String(fields['구분']||'').includes('부분'))form.elements.tank_mode.value='partial';
     const vehicleFuel=this.entries.find(e=>e.entry_id===this.entry)?.fuel;form.elements.fuel_type.value=record?.input?.fuel_type||(!isReceipt&&['gasoline','diesel'].includes(vehicleFuel)?vehicleFuel:'');

@@ -352,6 +352,11 @@ Home Assistant 2024.3+ serves brand images locally through its `/api/brands/inte
 > 2. **Always transparent background:** Images must have transparent alpha channels around borders so they cleanly blend into both dark and light dashboard themes.
 > 3. **`logo.png` is required for updates:** If only `icon.png` is present, HA update banners will fail to display the brand logo.
 
+### C. UI 아이콘 및 이모티콘 금지 원칙 — 2026-11-30
+
+- 대시보드, 차계부, 주행 로그, 프리뷰를 포함한 **모든 UI·팝업·배지·버튼·안내 문구에 이모지/이모티콘(예: `📍`, `★`, `🔋`, `⚡`, `🚗` 등 유니코드 그림 문자)을 절대 사용하지 않는다.**
+- 모든 아이콘은 **인라인 SVG 벡터 그래픽** 또는 `ha-icon` (`mdi:*`)을 사용한다.
+
 ---
 
 ## 8. Dashboard Freshness & Receiver Performance Contract (2026-10-27)

@@ -50,6 +50,9 @@ class ChargeCosts:
         db.execute('''CREATE TABLE IF NOT EXISTS charge_payments (
             device TEXT, id TEXT, actual INTEGER, version INTEGER NOT NULL,
             created TEXT, updated TEXT, PRIMARY KEY(device,id))''')
+        db.execute('''CREATE TABLE IF NOT EXISTS charge_payment_details (
+            device TEXT, id TEXT, body TEXT NOT NULL, updated TEXT NOT NULL,
+            PRIMARY KEY(device,id))''')
         db.execute('''CREATE TABLE IF NOT EXISTS charge_payment_parts (
             device TEXT, event_id TEXT, payment_id TEXT,
             PRIMARY KEY(device,event_id))''')
@@ -170,6 +173,7 @@ class ChargeCosts:
                 for table,column in [('events','id'),('charge_summaries','id'),('charge_payment_parts','event_id'),('charge_exclusions','event_id')]:
                     db.execute(f'DELETE FROM {table} WHERE device=? AND {column}=?',(device,key))
             db.execute('DELETE FROM charge_payments WHERE device=? AND id=?',(device,payment_id))
+            db.execute('DELETE FROM charge_payment_details WHERE device=? AND id=?',(device,payment_id))
         self.invalidate_charge_costs()
         self.revision+=1
         return dict(deleted=True)
@@ -235,6 +239,8 @@ class ChargeCosts:
             'SELECT event_id,payment_id FROM charge_payment_parts WHERE device=?', (device,))}
         payments = {key: (actual, version, created, updated) for key, actual, version, created, updated in db.execute(
             'SELECT id,actual,version,created,updated FROM charge_payments WHERE device=?', (device,))}
+        payment_details = {key: json.loads(body) for key, body in db.execute(
+            'SELECT id,body FROM charge_payment_details WHERE device=?', (device,))}
         excluded_ids = {key for key, in db.execute(
             'SELECT event_id FROM charge_exclusions WHERE device=? AND excluded=1', (device,))}
         frozen, automatic = {}, []
@@ -270,6 +276,15 @@ class ChargeCosts:
                         cost_source='estimated' if actual is None else 'actual',
                         cost_krw=estimated, merged=len(members) > 1, merge_count=len(members),
                         merge_parts=[dict(m['data'], event_id=m['event_id']) for m in members])
+            if key in payment_details:
+                detail = payment_details[key]
+                if detail.get('billed_charge_kwh') is not None:
+                    data['billed_charge_kwh'] = detail['billed_charge_kwh']
+                if detail.get('unit_price_krw') is not None:
+                    data['unit_price_krw'] = detail['unit_price_krw']
+                    data['configured_unit_price'] = detail['unit_price_krw']
+                if 'location' in detail:
+                    data['location'] = detail['location']
             if len(members) > 1:
                 data.pop('configured_unit_price', None)
                 if data['energy_kwh'] > 0 and any('configured_unit_price' in member['data'] for member in members):
@@ -336,13 +351,51 @@ class ChargeCosts:
             raise ValueError('Invalid exclusion')
         return self.set_charge_payment(device, payment_id, ids, expected_version, None, excluded)
 
-    def set_charge_payment(self, device, payment_id, ids, expected_version, actual, excluded=None):
+    @staticmethod
+    def _validate_details(details):
+        import math
+        if details is None:
+            return None
+        if not isinstance(details, dict) or set(details) - {'billed_charge_kwh', 'unit_price_krw', 'location'}:
+            raise ValueError('Invalid charge details')
+        cleaned = {}
+        if 'billed_charge_kwh' in details:
+            val = details['billed_charge_kwh']
+            if val is not None:
+                if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or not 0 <= val <= 100000:
+                    raise ValueError('Invalid billed kWh')
+                cleaned['billed_charge_kwh'] = round(float(val), 3)
+        if 'unit_price_krw' in details:
+            val = details['unit_price_krw']
+            if val is not None:
+                if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or not 0 <= val <= 1000000:
+                    raise ValueError('Invalid unit price')
+                cleaned['unit_price_krw'] = round(float(val))
+        if 'location' in details:
+            loc = details['location']
+            if loc is not None:
+                if not isinstance(loc, dict) or set(loc) - {'name', 'address', 'latitude', 'longitude', 'provider', 'station_id', 'station_type', 'selection_source'}:
+                    raise ValueError('Invalid location')
+                for k, lim in (('name', 200), ('address', 300)):
+                    if not isinstance(loc.get(k, ''), str) or len(loc.get(k, '')) > lim:
+                        raise ValueError('Invalid location text')
+                for k, lim in (('latitude', 90), ('longitude', 180)):
+                    v = loc.get(k)
+                    if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or abs(v) > lim):
+                        raise ValueError('Invalid location coordinates')
+                cleaned['location'] = dict(loc)
+            else:
+                cleaned['location'] = None
+        return cleaned
+
+    def set_charge_payment(self, device, payment_id, ids, expected_version, actual, excluded=None, details=None):
         if (not isinstance(ids, list) or not ids or len(ids) > 500
                 or any(not isinstance(key, str) for key in ids) or len(set(ids)) != len(ids)
                 or type(expected_version) is not int or expected_version < 0
                 or (excluded is not None and type(excluded) is not bool)
                 or (actual is not None and (type(actual) is not int or not 0 <= actual <= 999999999))):
             raise ValueError('Invalid payment')
+        cleaned_details = self._validate_details(details)
         now = datetime.now(timezone.utc).isoformat()
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -355,12 +408,19 @@ class ChargeCosts:
                     db.execute('''INSERT INTO charge_exclusions VALUES (?,?,?,?)
                         ON CONFLICT(device,event_id) DO UPDATE SET excluded=excluded.excluded, updated=excluded.updated''',
                         (device, key, int(excluded), now))
-            if excluded is None and actual is None and not expected_version:
+            if excluded is None and actual is None and not cleaned_details and not expected_version:
                 raise PaymentConflict('No saved payment')
             db.execute('''INSERT INTO charge_payments VALUES (?,?,?,?,?,?)
                 ON CONFLICT(device,id) DO UPDATE SET actual=excluded.actual,
                 version=excluded.version,updated=excluded.updated''',
                 (device, payment_id, actual, expected_version+1, now, now))
+            if excluded is None:
+                if actual is None and not cleaned_details:
+                    db.execute('DELETE FROM charge_payment_details WHERE device=? AND id=?', (device, payment_id))
+                elif cleaned_details is not None:
+                    db.execute('''INSERT INTO charge_payment_details VALUES (?,?,?,?)
+                        ON CONFLICT(device,id) DO UPDATE SET body=excluded.body, updated=excluded.updated''',
+                        (device, payment_id, json.dumps(cleaned_details, separators=(',', ':')), now))
             for key in ids:
                 db.execute('INSERT OR IGNORE INTO charge_payment_parts VALUES (?,?,?)', (device, key, payment_id))
         self.invalidate_charge_costs()
