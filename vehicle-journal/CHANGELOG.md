@@ -1,3 +1,13 @@
+## 2026-11-30 — vehicle-journal: 추세 탭 `일일 주행거리`를 기간/구간 합계 `주행거리`로 변경
+
+- 제목: `vehicle-journal: switch distance trend from daily average to period and bin totals`.
+- 요청: 추세 탭의 `일일 주행거리`를 일일 평균이 아닌 `주행거리` 통계로 변경하여, `연도별` 선택 시 월별(1~12월) 주행거리 합계와 연간 총 주행거리를, `월별` 선택 시 2일 구간별 주행거리 합계와 월간 총 주행거리를 확인할 수 있도록 개선.
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: `distance` 지표를 `일일 주행거리`(관측일 평균)에서 `주행거리`(`{total: true}`, `totals.distance_km` 및 구간별 `b.distance_km` 합계, 미관측 구간 `null`)로 변경.
+  - `vehicle-journal/tests/browser-check.cjs`: `distance` 기대 라벨을 `주행거리`로 갱신.
+- 검증: `node --check custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`, `git diff --check` 통과.
+- 배포 상태: 커밋·`main` 푸시 후 HA 서버 백업 및 직접 반영 예정. 사용자 HA Core 재시작 후 반영 확인 대기.
+
 ## 2026-11-30 — vehicle-journal: 추세 지도 장소별 누적 금액(실결제+예상금액) 합산 보완 및 집 충전 기록 정리
 
 - 제목: `vehicle-journal: sum effective_krw per station for mixed actual/estimated map totals`.
