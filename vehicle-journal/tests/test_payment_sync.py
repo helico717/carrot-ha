@@ -146,3 +146,29 @@ class PaymentSyncTests(unittest.TestCase):
         sync(self.archive,self.journal)
         current=self.journal.query('2026-09-01','2026-09-30')['recent_records'][0]
         self.assertEqual(current['category'],'parking');self.assertEqual(current['actual_krw'],100)
+
+    def test_bidirectional_details_sync_between_dashboard_and_journal(self):
+        row=self.record()
+        group=self.archive.charge_history('car')[0]['data']
+        loc1={'name':'이마트 성수점 충전소','address':'서울 성동구 뚝섬로 379','latitude':37.5401,'longitude':127.0562,'provider':'kakao','station_id':'st-1','selection_source':'manual'}
+        # 1. Dashboard -> Journal
+        self.archive.set_charge_payment('car',group['payment_id'],group['source_event_ids'],group['payment_version'],13000,
+                                        details={'billed_charge_kwh':40.15,'unit_price_krw':324,'location':loc1})
+        sync(self.archive,self.journal,True)
+        current=self.journal.query('2026-09-01','2026-09-30')['recent_records'][0]
+        self.assertEqual(current['actual_krw'],13000)
+        self.assertEqual(current['billed_charge_kwh'],40.15)
+        self.assertEqual(current['input']['unit_price_krw'],324)
+        self.assertEqual(current['location']['name'],'이마트 성수점 충전소')
+        # 2. Journal -> Dashboard
+        loc2={'name':'잠실 롯데타워 충전소','address':'서울 송파구 올림픽로 300','latitude':37.5125,'longitude':127.1025,'provider':'kakao','station_id':'st-2','selection_source':'manual'}
+        self.journal.save_manual(current['id'],current['version'],{
+            'kind':'expense','date':current['accounting_date'],'category':'charging',
+            'actual_krw':14850,'billed_charge_kwh':41.25,'unit_price_krw':360,'location':loc2,'memo':''
+        })
+        sync(self.archive,self.journal,True)
+        updated=self.archive.charge_history('car')[0]['data']
+        self.assertEqual(updated['actual_cost_krw'],14850)
+        self.assertEqual(updated['billed_charge_kwh'],41.25)
+        self.assertEqual(updated['unit_price_krw'],360)
+        self.assertEqual(updated['location']['name'],'잠실 롯데타워 충전소')

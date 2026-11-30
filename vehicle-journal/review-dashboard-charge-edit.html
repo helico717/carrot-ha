@@ -1,0 +1,1493 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>대시보드 충전 기록 편집 · 양방향 동기화 프리뷰</title>
+<!--
+  실제 carrot-dashboard-ko.js / carrot-dashboard-en.js 모듈을 그대로 불러오고,
+  프로덕션 파일은 수정하지 않은 상태에서 새 충전 편집 모달과 양방향 동기화 동작을 검토합니다.
+  저장소 루트에서 실행:
+    python3 -m http.server 8765
+    http://localhost:8765/vehicle-journal/review-dashboard-charge-edit.html
+-->
+<style>
+  :root {
+    --bar-bg: #0f1316;
+    --bar-border: #262b2f;
+    --bar-ink: #f3f4f4;
+    --bar-muted: #959b9e;
+    --bar-accent: #3b82f6;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #080a0c;
+    color: var(--bar-ink);
+    font-family: Inter, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  }
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 16px;
+    background: var(--bar-bg);
+    border-bottom: 1px solid var(--bar-border);
+    font-size: 12.5px;
+  }
+  .bar b {
+    color: #60a5fa;
+    font-size: 13px;
+    letter-spacing: -0.2px;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--bar-border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #161a1d;
+  }
+  .seg button {
+    background: transparent;
+    color: var(--bar-muted);
+    border: 0;
+    padding: 6px 11px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--bar-accent);
+    color: #fff;
+  }
+  .bar-btn {
+    background: #1a2024;
+    color: var(--bar-ink);
+    border: 1px solid var(--bar-border);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .bar-btn:hover {
+    border-color: var(--bar-accent);
+  }
+  .bar-btn.accent {
+    background: rgba(37, 99, 235, 0.18);
+    border-color: rgba(59, 130, 246, 0.45);
+    color: #93c5fd;
+  }
+  .bar small {
+    color: var(--bar-muted);
+    margin-left: auto;
+  }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    height: calc(100dvh - 51px);
+  }
+  .stage {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow: auto;
+    padding: 16px;
+    background: #080a0c;
+    height: 100%;
+    min-height: 540px;
+  }
+  .stage.light-bg {
+    background: #e5eaed;
+  }
+  .stage iframe {
+    border: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 520px;
+    border-radius: 18px;
+  }
+  .stage.mobile iframe {
+    width: 390px;
+    height: 844px;
+    flex: 0 0 auto;
+    border-radius: 40px;
+    border: 10px solid #1d262e;
+    box-shadow: 0 24px 64px rgba(0,0,0,.6);
+  }
+  .sync-drawer {
+    border-left: 1px solid var(--bar-border);
+    background: #0d1013;
+    padding: 16px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 12px;
+  }
+  @media (max-width: 1050px) {
+    .workspace { grid-template-columns: 1fr; height: auto; }
+    .stage { height: 72dvh; min-height: 520px; }
+    .sync-drawer { border-left: 0; border-top: 1px solid var(--bar-border); }
+  }
+  .sync-card {
+    background: #14181b;
+    border: 1px solid #252a2e;
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .sync-card h3 {
+    margin: 0 0 8px;
+    font-size: 12.5px;
+    color: #93c5fd;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sync-kv {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 5px 10px;
+    font-size: 11.5px;
+  }
+  .sync-kv span { color: var(--bar-muted); }
+  .sync-kv b { color: var(--bar-ink); text-align: right; word-break: break-all; }
+  .sync-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid #30373d;
+    background: #1c2126;
+    color: #f3f4f4;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sync-btn:hover { border-color: #60a5fa; }
+  body.embed { background: transparent; }
+  body.embed .bar, body.embed .workspace { display: none; }
+  #mount { display: none; }
+  body.embed #mount { display: block; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar">
+  <b>충전 탭 편집 · 양방향 동기화 프리뷰</b>
+  <span class="seg" id="themeSeg">
+    <button data-theme="dark">다크</button>
+    <button data-theme="light">라이트</button>
+  </span>
+  <span class="seg" id="langSeg">
+    <button data-lang="ko">한국어</button>
+    <button data-lang="en">English</button>
+  </span>
+  <span class="seg" id="deviceSeg">
+    <button data-device="desktop">데스크톱</button>
+    <button data-device="mobile">모바일 390×844</button>
+  </span>
+  <button type="button" class="bar-btn accent" id="openFirstEdit">첫 번째 충전 기록 수정 열기</button>
+  <button type="button" class="bar-btn" id="simulateJournalEdit">차계부에서 수정 시뮬레이션</button>
+  <small>합성 데이터 · 실제 HA 저장 없음</small>
+</div>
+
+<div class="workspace">
+  <div class="stage" id="stage">
+    <iframe id="frame" title="대시보드 충전 탭 미리보기"></iframe>
+  </div>
+  <aside class="sync-drawer" id="syncDrawer">
+    <div class="sync-card">
+      <h3>양방향 동기화 상태 모니터 <span id="syncRev" style="font-weight:500;color:#72df9b">v1</span></h3>
+      <p style="margin:0 0 10px;color:#959b9e;line-height:1.5">
+        대시보드 충전 탭에서 수정하거나, 아래 버튼으로 차계부 수정을 시뮬레이션하면 두 저장소가 즉시 동기화되는 흐름을 확인할 수 있습니다.
+      </p>
+      <div id="syncSummary" class="sync-kv"></div>
+      <button type="button" class="sync-btn" id="drawerJournalEdit">차계부에서 금액·충전량·단가·위치 수정 테스트</button>
+    </div>
+    <div class="sync-card">
+      <h3>검토 포인트</h3>
+      <ul style="margin:0;padding-left:16px;color:#aeb5b9;line-height:1.65">
+        <li>팝업 색상이 차계부(민트)가 아닌 대시보드(다크/라이트 + 충전 블루)와 일치하는지</li>
+        <li>충전금액 · 청구 충전량 · 충전단가 · 충전 위치 편집 및 단가 자동 계산 placeholder</li>
+        <li>카카오 지도 클릭 핀 이동, 지도 영역 내 검색, 즐겨찾기 충전소, GPS 힌트</li>
+        <li>저장 후 충전 행에 실제 금액·청구량·단가·충전소 이름이 즉시 반영되는지</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+<main id="mount"></main>
+
+<script type="module">
+const params = new URLSearchParams(location.search);
+const embed = params.has('embed');
+if (embed) document.body.classList.add('embed');
+
+// Shared simulated state across iframe reloads via window.top
+const getStore = () => {
+  if (!window.top.__chargePreviewStore) {
+    const now = Date.now();
+    const iso = (minsAgo) => new Date(now - minsAgo * 60000).toISOString();
+    const dayStr = (daysAgo) => {
+      const d = new Date(now - daysAgo * 86400000);
+      return d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    };
+    window.top.__chargePreviewStore = {
+      rev: 1,
+      favorites: [
+        {
+          id: 'fav-1',
+          location: {
+            name: '집밥 완속충전기',
+            address: '서울 송파구 올림픽로 300',
+            latitude: 37.5125,
+            longitude: 127.1025,
+            provider: 'kakao',
+            station_id: 'st-home-1'
+          }
+        },
+        {
+          id: 'fav-2',
+          location: {
+            name: '이마트 성수점 급속충전소',
+            address: '서울 성동구 뚝섬로 379',
+            latitude: 37.5401,
+            longitude: 127.0562,
+            provider: 'kakao',
+            station_id: 'st-emart-2'
+          }
+        }
+      ],
+      charges: [
+        {
+          schema: 1,
+          device_id: 'demo-device-1',
+          event_id: 'pay-001',
+          kind: 'charge',
+          observed_at: iso(180),
+          data: {
+            started_at: iso(225),
+            ended_at: iso(180),
+            duration_s: 2700,
+            can_mode: 6,
+            energy_kwh: 38.42,
+            billed_charge_kwh: 40.15,
+            start_soc_percent: 24,
+            end_soc_percent: 78,
+            soc_charged_percent: 54,
+            payment_id: 'pay-001',
+            payment_version: 2,
+            source_event_ids: ['ev-001'],
+            accounting_date: dayStr(0),
+            estimated_cost_krw: 12294,
+            actual_cost_krw: 13000,
+            effective_cost_krw: 13000,
+            cost_source: 'actual',
+            unit_price_krw: 324,
+            configured_unit_price: 324,
+            location: {
+              name: '이마트 성수점 지하 2층 E-Pit 초고속 급속충전소 (200kW 3번기)',
+              address: '서울 성동구 뚝섬로 379',
+              latitude: 37.5401,
+              longitude: 127.0562,
+              provider: 'kakao',
+              station_id: 'st-emart-2',
+              selection_source: 'manual'
+            }
+          }
+        },
+        {
+          schema: 1,
+          device_id: 'demo-device-1',
+          event_id: 'pay-002',
+          kind: 'charge',
+          observed_at: iso(1500),
+          data: {
+            started_at: iso(1740),
+            ended_at: iso(1500),
+            duration_s: 14400,
+            can_mode: 4,
+            energy_kwh: 22.8,
+            billed_charge_kwh: null,
+            start_soc_percent: 51,
+            end_soc_percent: 80,
+            soc_charged_percent: 29,
+            payment_id: 'pay-002',
+            payment_version: 0,
+            source_event_ids: ['ev-002'],
+            accounting_date: dayStr(1),
+            estimated_cost_krw: 6384,
+            actual_cost_krw: null,
+            effective_cost_krw: 6384,
+            cost_source: 'estimated',
+            unit_price_krw: 280,
+            location: null
+          }
+        },
+        {
+          schema: 1,
+          device_id: 'demo-device-1',
+          event_id: 'pay-003',
+          kind: 'charge',
+          observed_at: iso(3000),
+          data: {
+            started_at: iso(3045),
+            ended_at: iso(3000),
+            duration_s: 2700,
+            can_mode: 6,
+            energy_kwh: 31.1,
+            billed_charge_kwh: 32.5,
+            start_soc_percent: 32,
+            end_soc_percent: 72,
+            soc_charged_percent: 40,
+            payment_id: 'pay-003',
+            payment_version: 1,
+            source_event_ids: ['ev-003'],
+            accounting_date: dayStr(2),
+            estimated_cost_krw: 9952,
+            actual_cost_krw: 10560,
+            effective_cost_krw: 10560,
+            cost_source: 'actual',
+            unit_price_krw: 325,
+            configured_unit_price: 325,
+            location: {
+              name: '한강 공영주차장 충전소',
+              address: '서울 영등포구 여의동로 330',
+              latitude: 37.5263,
+              longitude: 126.9336,
+              provider: 'kakao',
+              station_id: 'st-hangang-3',
+              selection_source: 'manual'
+            }
+          }
+        }
+      ]
+    };
+  }
+  return window.top.__chargePreviewStore;
+};
+
+if (!embed) {
+  const state = {
+    theme: params.get('theme') || 'dark',
+    lang: params.get('lang') || 'ko',
+    device: params.get('device') || 'desktop'
+  };
+
+  const renderControls = () => {
+    for (const [seg, key] of [['themeSeg', 'theme'], ['langSeg', 'lang'], ['deviceSeg', 'device']]) {
+      for (const b of document.getElementById(seg).children) {
+        b.setAttribute('aria-pressed', String(b.dataset[key] === state[key]));
+      }
+    }
+    const stage = document.getElementById('stage');
+    stage.classList.toggle('mobile', state.device === 'mobile');
+    stage.classList.toggle('light-bg', state.theme === 'light');
+    document.getElementById('frame').src = `?embed=1&theme=${state.theme}&lang=${state.lang}&t=${Date.now()}`;
+  };
+
+  const renderSyncMonitor = () => {
+    const store = getStore();
+    const first = store.charges[0]?.data || {};
+    document.getElementById('syncRev').textContent = `sync #${store.rev}`;
+    const kv = document.getElementById('syncSummary');
+    const locText = first.location?.name ? `${first.location.name}` : '미지정';
+    kv.innerHTML = `
+      <span>대상 기록</span><b>${first.accounting_date || '—'} · ${first.can_mode === 6 ? '급속' : '완속'}</b>
+      <span>결제 금액</span><b>${first.actual_cost_krw != null ? Number(first.actual_cost_krw).toLocaleString('ko-KR') + '원 (실제)' : Number(first.estimated_cost_krw || 0).toLocaleString('ko-KR') + '원 (추정)'}</b>
+      <span>청구 충전량</span><b>${first.billed_charge_kwh != null ? first.billed_charge_kwh + ' kWh' : '미입력 (배터리 ' + first.energy_kwh + ' kWh)'}</b>
+      <span>충전 단가</span><b>${first.unit_price_krw != null ? Number(first.unit_price_krw).toLocaleString('ko-KR') + '원/kWh' : '—'}</b>
+      <span>충전 위치</span><b>${locText}</b>
+    `;
+  };
+
+  window.addEventListener('message', (e) => {
+    if (e.data?.type === 'sync-updated') renderSyncMonitor();
+  });
+
+  for (const [seg, key] of [['themeSeg', 'theme'], ['langSeg', 'lang'], ['deviceSeg', 'device']]) {
+    document.getElementById(seg).onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      state[key] = b.dataset[key];
+      renderControls();
+    };
+  }
+
+  document.getElementById('openFirstEdit').onclick = () => {
+    const w = document.getElementById('frame').contentWindow;
+    w?.openChargeEditPreview?.(0);
+  };
+
+  const runJournalSim = () => {
+    const store = getStore();
+    const d = store.charges[0].data;
+    d.actual_cost_krw = 14850;
+    d.effective_cost_krw = 14850;
+    d.cost_source = 'actual';
+    d.billed_charge_kwh = 41.25;
+    d.unit_price_krw = 360;
+    d.configured_unit_price = 360;
+    d.payment_version = (d.payment_version || 0) + 1;
+    d.location = {
+      name: '잠실 롯데타워 급속충전소',
+      address: '서울 송파구 올림픽로 300',
+      latitude: 37.5125,
+      longitude: 127.1025,
+      provider: 'kakao',
+      station_id: 'st-lotte-9',
+      selection_source: 'manual'
+    };
+    store.rev++;
+    renderSyncMonitor();
+    const w = document.getElementById('frame').contentWindow;
+    w?.refreshPreviewCard?.();
+  };
+
+  document.getElementById('simulateJournalEdit').onclick = runJournalSim;
+  document.getElementById('drawerJournalEdit').onclick = runJournalSim;
+
+  renderControls();
+  renderSyncMonitor();
+} else {
+  // ===== EMBEDDED IFRAME: REAL DASHBOARD + NEW DASHBOARD-STYLED CHARGE EDITOR =====
+  const theme = params.get('theme') || 'dark';
+  const lang = params.get('lang') || 'ko';
+  const en = lang === 'en';
+  document.documentElement.style.background = theme === 'light' ? '#eef2f5' : '#080a0c';
+  document.body.style.padding = '12px';
+
+  // Synthetic Kakao Maps SDK (same contract as carrot-vehicle-journal.js)
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  class LatLng {
+    constructor(lat, lng) { this.lat = Number(lat); this.lng = Number(lng); }
+    getLat() { return this.lat; }
+    getLng() { return this.lng; }
+  }
+  class LatLngBounds {
+    constructor(sw, ne) { this.sw = sw; this.ne = ne; }
+    getSouthWest() { return this.sw; }
+    getNorthEast() { return this.ne; }
+  }
+  class FakeMap {
+    constructor(el, opts) {
+      this.el = el;
+      this.listeners = {};
+      this.center = opts?.center || new LatLng(37.5401, 127.0562);
+      el.replaceChildren();
+      const root = document.createElement('div');
+      root.style.cssText = 'position:relative;width:100%;height:100%;cursor:crosshair;overflow:hidden;background-color:#dfe7e2;background-image:linear-gradient(rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(115deg,transparent 46%,#f6f1dc 46%,#f6f1dc 50%,transparent 50%),linear-gradient(25deg,transparent 60%,#fff 60%,#fff 62%,transparent 62%);background-size:32px 32px,32px 32px,100% 100%,100% 100%';
+      const badge = document.createElement('span');
+      badge.style.cssText = 'position:absolute;left:8px;top:8px;font-size:11px;color:#1e293b;background:rgba(255,255,255,.88);padding:3px 8px;border-radius:6px;font-weight:600;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.15)';
+      badge.textContent = en ? 'Synthetic Map · Click to move pin' : '합성 지도 · 눌러서 핀 이동';
+      root.append(badge);
+      el.append(root);
+      this.root = root;
+      root.addEventListener('click', (e) => {
+        const r = root.getBoundingClientRect();
+        const lat = this.center.getLat() + (0.5 - (e.clientY - r.top) / r.height) * 0.025;
+        const lng = this.center.getLng() + ((e.clientX - r.left) / r.width - 0.5) * 0.04;
+        (this.listeners.click || []).forEach(fn => fn({ latLng: new LatLng(lat, lng) }));
+      });
+    }
+    getCenter() { return this.center; }
+    setCenter(p) { this.center = p; this.marker?.draw(); }
+    getBounds() {
+      return new LatLngBounds(
+        new LatLng(this.center.getLat() - 0.05, this.center.getLng() - 0.08),
+        new LatLng(this.center.getLat() + 0.05, this.center.getLng() + 0.08)
+      );
+    }
+    relayout() {}
+  }
+  class Marker {
+    constructor(opts) { this.pos = opts.position; this.map = null; }
+    setPosition(p) { this.pos = p; this.draw(); }
+    setMap(m) { this.map = m; if (m) m.marker = this; this.draw(); }
+    draw() {
+      if (!this.map) return;
+      const root = this.map.root;
+      let pin = root.querySelector('.pin');
+      if (!pin) {
+        pin = document.createElement('div');
+        pin.className = 'pin';
+        pin.style.cssText = 'position:absolute;width:22px;height:22px;margin:-22px 0 0 -11px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#2563eb;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none';
+        root.append(pin);
+      }
+      const c = this.map.center;
+      pin.style.left = clamp(50 + (this.pos.getLng() - c.getLng()) / 0.04 * 100, 4, 96) + '%';
+      pin.style.top = clamp(50 - (this.pos.getLat() - c.getLat()) / 0.025 * 100, 8, 96) + '%';
+    }
+  }
+  const samplePlaces = [
+    { id: 'st-emart-2', place_name: '이마트 성수점 급속충전소', road_address_name: '서울 성동구 뚝섬로 379', category_name: '교통,수송 > 자동차 > 전기차충전소', x: '127.0562', y: '37.5401' },
+    { id: 'st-seongsu-3', place_name: '성수역 공영주차장 전기차충전소', road_address_name: '서울 성동구 아차산로 100', category_name: '교통,수송 > 자동차 > 전기차충전소', x: '127.0558', y: '37.5446' },
+    { id: 'st-ttukseom-4', place_name: '서울숲 주차장 전기차충전소', road_address_name: '서울 성동구 뚝섬로 273', category_name: '교통,수송 > 자동차 > 전기차충전소', x: '127.0374', y: '37.5443' },
+    { id: 'st-lotte-9', place_name: '잠실 롯데타워 급속충전소', road_address_name: '서울 송파구 올림픽로 300', category_name: '교통,수송 > 자동차 > 전기차충전소', x: '127.1025', y: '37.5125' },
+    { id: 'st-home-1', place_name: '집밥 완속충전기', road_address_name: '서울 송파구 올림픽로 300', category_name: '교통,수송 > 자동차 > 전기차충전소', x: '127.1018', y: '37.5131' },
+    { id: 'st-hangang-3', place_name: '한강 공영주차장 충전소', road_address_name: '서울 영등포구 여의동로 330', category_name: '교통,수송 > 자동차 > 전기차충전소', x: '126.9336', y: '37.5263' }
+  ];
+  class Places {
+    keywordSearch(query, cb, opts) {
+      const q = String(query || '').trim().toLowerCase();
+      const filtered = samplePlaces.filter(p =>
+        q.includes('충전') || p.place_name.toLowerCase().includes(q) || p.road_address_name.toLowerCase().includes(q)
+      );
+      setTimeout(() => {
+        if (!filtered.length) cb([], 'ZERO_RESULT', { hasNextPage: false });
+        else cb(filtered, 'OK', { hasNextPage: false });
+      }, 150);
+    }
+  }
+  class Geocoder {
+    addressSearch(query, cb) {
+      const q = String(query || '').trim();
+      setTimeout(() => {
+        if (q.includes('로') || q.includes('대로')) {
+          cb([{ address_name: q, road_address: { address_name: q, building_name: q }, x: '127.0562', y: '37.5401' }], 'OK');
+        } else {
+          cb([], 'ZERO_RESULT');
+        }
+      }, 120);
+    }
+  }
+  const fakeMaps = {
+    Map: FakeMap,
+    LatLng,
+    Marker,
+    event: { addListener: (m, ev, fn) => { m.listeners[ev] = m.listeners[ev] || []; m.listeners[ev].push(fn); } },
+    services: { Places, Geocoder, SortBy: { DISTANCE: 'distance' }, Status: { OK: 'OK', ZERO_RESULT: 'ZERO_RESULT' } }
+  };
+  window.__journalKakaoKey = 'demo';
+  window.__journalKakao = Promise.resolve(fakeMaps);
+
+  const store = getStore();
+  const computeTotals = () => {
+    let actual = 0, estimated = 0, actualCount = 0;
+    for (const c of store.charges) {
+      const d = c.data;
+      if (d.actual_cost_krw != null) { actual += d.actual_cost_krw; actualCount++; }
+      else estimated += (d.estimated_cost_krw || 0);
+    }
+    return {
+      effective_cost_krw: actual + estimated,
+      actual_cost_krw: actual,
+      estimated_cost_krw: estimated,
+      actual_count: actualCount,
+      count: store.charges.length,
+      cost_source: actualCount === store.charges.length ? 'actual' : (actualCount > 0 ? 'mixed' : 'estimated')
+    };
+  };
+
+  const makeBatteryHistory = () => {
+    const out = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86400000);
+      const key = d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+      const hours = Array.from({ length: 24 }, (_, h) => {
+        if (h === 13 || h === 14) return { soc: h === 13 ? 42 : 78, charging: true, driving: false, last_known: false };
+        if (h >= 8 && h <= 10) return { soc: Math.max(24, 68 - (h - 8) * 14), charging: false, driving: true, last_known: false };
+        return { soc: h < 8 ? 68 : 78, charging: false, driving: false, last_known: h > 15 };
+      });
+      out.push({
+        date: key,
+        used: 38 + (i % 4) * 12,
+        drive_s: 5400,
+        charge_s: 2700,
+        covered_s: 86400,
+        received_samples: 420,
+        valid_samples: 410,
+        stale_samples: 10,
+        interval_minutes: 60,
+        hours
+      });
+    }
+    return out;
+  };
+
+  const mockHass = {
+    config: { time_zone: 'Asia/Seoul' },
+    themes: { darkMode: theme === 'dark' },
+    callApi: async (method, path) => {
+      if (path.startsWith('carrot_ha/v1/devices')) {
+        return { devices: [{ entry_id: 'demo-ev-1', device_id: 'demo-device-1', title: 'ID.4 Pro' }] };
+      }
+      if (path.includes('/dashboard/')) {
+        const totals = computeTotals();
+        return {
+          values: {
+            vehicle_name: 'ID.4 Pro',
+            battery_percent: 78,
+            range_km: 342,
+            charging: false,
+            driving: false,
+            odometer_km: 42180,
+            aux_battery_v: 13.4,
+            charge_cost_totals: totals,
+            month_charge_kwh: store.charges.reduce((s, c) => s + (c.data.billed_charge_kwh ?? c.data.energy_kwh ?? 0), 0),
+            month_slow_kwh: 22.8,
+            month_fast_kwh: 69.52,
+            battery_history: makeBatteryHistory(),
+            live_checked_at: new Date().toISOString()
+          }
+        };
+      }
+      if (path.includes('kind=charge')) {
+        return { charge_costs_grouped: true, events: JSON.parse(JSON.stringify(store.charges)) };
+      }
+      if (path.includes('kind=trip')) {
+        return { events: [] };
+      }
+      return {};
+    },
+    callWS: async (msg) => {
+      const t = msg.type || '';
+      if (t === 'carrot_ha/journal/map/config') return { key: 'demo', rest_configured: true };
+      if (t === 'carrot_ha/journal/favorite/list') return JSON.parse(JSON.stringify(store.favorites));
+      if (t === 'carrot_ha/journal/favorite/save') {
+        const loc = msg.location;
+        if (loc && !store.favorites.some(f => f.location.station_id && f.location.station_id === loc.station_id)) {
+          store.favorites.push({ id: 'fav-' + Date.now(), location: loc });
+        }
+        return { ok: true };
+      }
+      if (t === 'carrot_ha/journal/favorite/delete') {
+        store.favorites = store.favorites.filter(f => f.id !== msg.favorite_id);
+        return { ok: true };
+      }
+      if (t === 'carrot_ha/journal/location/edit_hint') {
+        return {
+          latitude: 37.5401,
+          longitude: 127.0562,
+          address: '서울 성동구 뚝섬로 379',
+          measured_at: new Date(Date.now() - 180 * 60000).toISOString()
+        };
+      }
+      if (t === 'carrot_ha/charge_payment/save' || t === 'carrot_ha/charge_payment/delete') {
+        const deleting = t.endsWith('/delete');
+        const target = store.charges.find(c => c.data.payment_id === msg.payment_id);
+        if (target) {
+          const d = target.data;
+          if (deleting) {
+            d.actual_cost_krw = null;
+            d.effective_cost_krw = d.estimated_cost_krw;
+            d.cost_source = 'estimated';
+            d.billed_charge_kwh = null;
+            d.unit_price_krw = d.can_mode === 6 ? 320 : 280;
+            delete d.configured_unit_price;
+            d.location = null;
+          } else {
+            d.actual_cost_krw = msg.actual_cost_krw;
+            d.effective_cost_krw = msg.actual_cost_krw;
+            d.cost_source = 'actual';
+            if (msg.billed_charge_kwh !== undefined) d.billed_charge_kwh = msg.billed_charge_kwh;
+            if (msg.unit_price_krw !== undefined) {
+              d.unit_price_krw = msg.unit_price_krw;
+              d.configured_unit_price = msg.unit_price_krw;
+            }
+            if (msg.location !== undefined) d.location = msg.location;
+          }
+          d.payment_version = (d.payment_version || 0) + 1;
+          store.rev++;
+          window.parent.postMessage({ type: 'sync-updated' }, '*');
+        }
+        return { payment_id: msg.payment_id, payment_version: (target?.data.payment_version || 1) };
+      }
+      return {};
+    }
+  };
+
+  // Load real dashboard module
+  const tag = en ? 'carrot-ha-dashboard-en' : 'carrot-ha-dashboard';
+  const { default: DashboardCard } = await import(en ? '../custom_components/carrot_ha/frontend/carrot-dashboard-en.js' : '../custom_components/carrot_ha/frontend/carrot-dashboard-ko.js');
+  if (!customElements.get(tag)) customElements.define(tag, DashboardCard);
+  const card = document.createElement(tag);
+  card.setConfig({ device_id: 'demo-device-1' });
+  card.tab = 'charge';
+  if (theme === 'light') card.setAttribute('data-theme', 'light');
+  document.getElementById('mount').append(card);
+  card.hass = mockHass;
+  card.tab = 'charge';
+  card.render();
+
+  // ===== NEW DASHBOARD-STYLED CHARGE EDIT POPUP (PROTOTYPE) =====
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const numFmt = v => Number(v).toLocaleString(en ? 'en-US' : 'ko-KR');
+  const pinSvg = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
+  const starSvg = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true" style="flex:none"><path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.2Z"/></svg>';
+
+  function openDashboardChargeEditor(index) {
+    const charge = card.charges?.[index];
+    if (!charge?.data?.payment_id || card._previewChargeEditor) return;
+    const data = charge.data;
+    const isLight = card.getAttribute('data-theme') === 'light' || theme === 'light';
+    const dialog = document.createElement('dialog');
+    card._previewChargeEditor = dialog;
+    if (isLight) dialog.setAttribute('data-theme', 'light');
+
+    const fast = data.can_mode != null ? data.can_mode === 6 : Boolean(data.energy_kwh && data.duration_s && (data.energy_kwh / (data.duration_s / 3600) > 11));
+    const dateFmt = new Intl.DateTimeFormat(en ? 'en-US' : 'ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' });
+    const startSoc = data.start_soc_percent, endSoc = data.end_soc_percent;
+    const socStr = startSoc != null && endSoc != null ? `${startSoc}% → ${endSoc}% (+${Math.max(0, endSoc - startSoc)}%)` : '';
+
+    dialog.className = 'carrot-charge-dialog';
+    dialog.innerHTML = `
+      <style>
+        .carrot-charge-dialog {
+          --d-bg: #131618;
+          --d-surface: #181b1d;
+          --d-raised: #202528;
+          --d-border: #2b2e30;
+          --d-ink: #f3f4f4;
+          --d-muted: #959b9e;
+          --d-blue: #3b82f6;
+          --d-blue-soft: rgba(59, 130, 246, 0.16);
+          --d-green: #72df9b;
+          --d-green-soft: rgba(16, 185, 129, 0.14);
+          --d-orange: #ff8a18;
+          --d-red: #e87171;
+          box-sizing: border-box;
+          width: min(520px, calc(100vw - 24px));
+          max-height: 90dvh;
+          padding: 0;
+          border: 1px solid var(--d-border);
+          border-radius: 22px;
+          background: var(--d-bg);
+          color: var(--d-ink);
+          font-family: Inter, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+          font-size: 13.5px;
+          box-shadow: 0 24px 72px rgba(0, 0, 0, 0.65);
+          overflow: hidden;
+        }
+        .carrot-charge-dialog[data-theme="light"] {
+          --d-bg: #ffffff;
+          --d-surface: #f6f8f9;
+          --d-raised: #e9eef0;
+          --d-border: #d6dfe2;
+          --d-ink: #1b292f;
+          --d-muted: #5b686e;
+          --d-blue: #2563eb;
+          --d-blue-soft: #dbeafe;
+          --d-green: #187845;
+          --d-green-soft: #dcfce7;
+          --d-orange: #b85a00;
+          --d-red: #b91c1c;
+          box-shadow: 0 20px 56px rgba(15, 23, 42, 0.2);
+        }
+        .carrot-charge-dialog::backdrop {
+          background: rgba(6, 8, 10, 0.72);
+          backdrop-filter: blur(4px);
+        }
+        .carrot-charge-dialog * { box-sizing: border-box; }
+        .ccd-form {
+          display: flex;
+          flex-direction: column;
+          max-height: 90dvh;
+        }
+        .ccd-head {
+          padding: 18px 20px 14px;
+          border-bottom: 1px solid var(--d-border);
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .ccd-head h2 {
+          margin: 0;
+          font-size: 18px;
+          font-weight: 750;
+          letter-spacing: -0.3px;
+        }
+        .ccd-close {
+          border: 1px solid var(--d-border);
+          background: var(--d-surface);
+          color: var(--d-muted);
+          border-radius: 999px;
+          padding: 6px 12px;
+          font: inherit;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .ccd-close:hover { color: var(--d-ink); border-color: var(--d-blue); }
+        .ccd-body {
+          padding: 16px 20px;
+          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+        .ccd-summary {
+          background: var(--d-surface);
+          border: 1px solid var(--d-border);
+          border-radius: 14px;
+          padding: 12px 14px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .ccd-summary-top {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 6px;
+          font-size: 12.5px;
+          font-weight: 650;
+        }
+        .ccd-badge {
+          display: inline-flex;
+          align-items: center;
+          padding: 2px 8px;
+          border-radius: 6px;
+          font-size: 11px;
+          font-weight: 700;
+          background: var(--d-blue-soft);
+          color: var(--d-blue);
+        }
+        .ccd-badge.soc {
+          background: var(--d-green-soft);
+          color: var(--d-green);
+        }
+        .ccd-summary-sub {
+          font-size: 12px;
+          color: var(--d-muted);
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .ccd-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 10px;
+        }
+        @media (max-width: 480px) { .ccd-grid { grid-template-columns: 1fr; } }
+        .ccd-field {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .ccd-field.full { grid-column: 1 / -1; }
+        .ccd-label {
+          font-size: 12px;
+          font-weight: 650;
+          color: var(--d-muted);
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+        }
+        .ccd-label small {
+          font-weight: 500;
+          color: var(--d-muted);
+          font-size: 11px;
+        }
+        .ccd-input {
+          width: 100%;
+          padding: 10px 12px;
+          border: 1px solid var(--d-border);
+          border-radius: 11px;
+          background: var(--d-surface);
+          color: var(--d-ink);
+          font: inherit;
+          font-size: 14px;
+          font-weight: 600;
+          transition: border-color .15s;
+        }
+        .ccd-input:focus {
+          outline: none;
+          border-color: var(--d-blue);
+        }
+        .ccd-loc-box {
+          background: var(--d-surface);
+          border: 1px solid var(--d-border);
+          border-radius: 14px;
+          padding: 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .ccd-loc-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .ccd-loc-head strong {
+          font-size: 13px;
+          font-weight: 700;
+        }
+        .ccd-pill-btn {
+          border: 1px solid var(--d-border);
+          background: var(--d-raised);
+          color: var(--d-ink);
+          border-radius: 999px;
+          padding: 5px 11px;
+          font: inherit;
+          font-size: 11.5px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .ccd-pill-btn:hover { border-color: var(--d-blue); }
+        .ccd-pill-btn.blue {
+          background: var(--d-blue-soft);
+          border-color: rgba(59, 130, 246, 0.35);
+          color: var(--d-blue);
+        }
+        .ccd-search-row {
+          display: flex;
+          gap: 6px;
+        }
+        .ccd-search-row .ccd-input {
+          flex: 1;
+          padding: 8px 11px;
+          font-size: 13px;
+          font-weight: 500;
+        }
+        .ccd-map {
+          width: 100%;
+          height: 185px;
+          border-radius: 11px;
+          overflow: hidden;
+          border: 1px solid var(--d-border);
+        }
+        .ccd-hint {
+          font-size: 11.5px;
+          color: var(--d-muted);
+          line-height: 1.45;
+          margin: 0;
+        }
+        .ccd-results {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          max-height: 150px;
+          overflow-y: auto;
+        }
+        .ccd-result-item {
+          text-align: left;
+          padding: 8px 10px;
+          border-radius: 9px;
+          border: 1px solid var(--d-border);
+          background: var(--d-bg);
+          color: var(--d-ink);
+          cursor: pointer;
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+        .ccd-result-item:hover { border-color: var(--d-blue); }
+        .ccd-result-item b { font-size: 12.5px; }
+        .ccd-result-item span { font-size: 11px; color: var(--d-muted); }
+        .ccd-fav-chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .ccd-fav-check {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 12px;
+          color: var(--d-ink);
+          cursor: pointer;
+          padding-top: 4px;
+        }
+        .ccd-error {
+          color: var(--d-red);
+          font-size: 12px;
+          min-height: 16px;
+          margin: 0;
+        }
+        .ccd-foot {
+          padding: 12px 20px 16px;
+          border-top: 1px solid var(--d-border);
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .ccd-foot-right {
+          display: flex;
+          gap: 8px;
+          margin-left: auto;
+        }
+        .ccd-btn {
+          border: 1px solid var(--d-border);
+          background: var(--d-raised);
+          color: var(--d-ink);
+          border-radius: 999px;
+          padding: 9px 18px;
+          font: inherit;
+          font-size: 13px;
+          font-weight: 650;
+          cursor: pointer;
+        }
+        .ccd-btn.primary {
+          background: #2563eb;
+          border-color: #2563eb;
+          color: #fff;
+        }
+        .ccd-btn.primary:hover { background: #1d4ed8; }
+        .ccd-btn.danger {
+          color: var(--d-red);
+          background: transparent;
+        }
+      </style>
+      <form class="ccd-form">
+        <div class="ccd-head">
+          <h2>${en ? 'Edit charging record' : '충전 기록 수정'}</h2>
+          <button type="button" class="ccd-close" id="ccdClose">${en ? 'Close' : '닫기'}</button>
+        </div>
+        <div class="ccd-body">
+          <div class="ccd-summary">
+            <div class="ccd-summary-top">
+              <span class="ccd-badge">${fast ? (en ? 'Fast' : '급속') : (en ? 'Slow' : '완속')}</span>
+              <span>${esc(dateFmt.format(new Date(data.started_at)))} ~ ${esc(dateFmt.format(new Date(data.ended_at)))}</span>
+              ${socStr ? `<span class="ccd-badge soc">${esc(socStr)}</span>` : ''}
+            </div>
+            <div class="ccd-summary-sub">
+              <span>${en ? 'Battery charged' : '배터리 충전량'}: ${numFmt(data.energy_kwh)} kWh</span>
+              <span>·</span>
+              <span>${en ? 'Estimated' : '추정 금액'}: ${numFmt(data.estimated_cost_krw)}${en ? ' KRW' : '원'}</span>
+            </div>
+          </div>
+
+          <div class="ccd-grid">
+            <div class="ccd-field full">
+              <label class="ccd-label" for="ccdAmount">
+                <span>${en ? 'Paid amount (KRW)' : '충전금액 (원)'}</span>
+                <small>${en ? '0 KRW allowed' : '0원 입력 가능'}</small>
+              </label>
+              <input class="ccd-input" id="ccdAmount" type="text" inputmode="numeric" autocomplete="off"
+                value="${data.actual_cost_krw != null ? numFmt(data.actual_cost_krw) : ''}"
+                placeholder="${numFmt(data.estimated_cost_krw)}">
+            </div>
+            <div class="ccd-field">
+              <label class="ccd-label" for="ccdBilledKwh">
+                <span>${en ? 'Billed energy (kWh)' : '충전량 (kWh)'}</span>
+                <small>${en ? 'Battery' : '측정'} ${Number(data.energy_kwh).toFixed(1)}</small>
+              </label>
+              <input class="ccd-input" id="ccdBilledKwh" type="number" step="0.01" min="0"
+                value="${data.billed_charge_kwh != null ? data.billed_charge_kwh : Number(data.energy_kwh).toFixed(2)}">
+            </div>
+            <div class="ccd-field">
+              <label class="ccd-label" for="ccdUnitPrice">
+                <span>${en ? 'Unit price (KRW/kWh)' : '충전단가 (원/kWh)'}</span>
+                <small id="ccdUnitPriceState">${en ? 'Auto-calc' : '자동계산'}</small>
+              </label>
+              <input class="ccd-input" id="ccdUnitPrice" type="text" inputmode="numeric" autocomplete="off"
+                value="${data.configured_unit_price != null ? numFmt(Math.round(data.configured_unit_price)) : (data.unit_price_krw != null && data.actual_cost_krw != null ? numFmt(Math.round(data.unit_price_krw)) : '')}"
+                placeholder="0">
+            </div>
+          </div>
+          <p class="ccd-hint" style="margin:-6px 0 0">${en ? 'Editing amount or kWh auto-updates the unedited field. Favorite charger default rates are never overwritten.' : '금액·충전량을 수정하면 직접 입력하지 않은 항목이 자동 계산됩니다. 즐겨찾기 충전소 기본 단가는 변경되지 않습니다.'}</p>
+
+          <div class="ccd-loc-box">
+            <div class="ccd-loc-head">
+              <strong>${en ? 'Charging location' : '충전 위치'}</strong>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="ccd-pill-btn blue" id="ccdUseGps" hidden>${en ? 'Pin GPS hint' : '이 위치로 핀 꽂기'}</button>
+                <button type="button" class="ccd-pill-btn" id="ccdClearLoc" ${data.location ? '' : 'hidden'}>${en ? 'Remove' : '위치 지우기'}</button>
+              </div>
+            </div>
+            <div class="ccd-fav-chips" id="ccdFavChips"></div>
+            <div class="ccd-search-row">
+              <input class="ccd-input" id="ccdPlaceQuery" type="text" placeholder="${en ? 'Charger or address in map area' : '충전소 또는 상호명·주소'}">
+              <button type="button" class="ccd-pill-btn" id="ccdPlaceSearch">${en ? 'Search' : '검색'}</button>
+            </div>
+            <div id="ccdResults" class="ccd-results"></div>
+            <div id="ccdMap" class="ccd-map"></div>
+            <p id="ccdLocHint" class="ccd-hint"></p>
+            <div class="ccd-field">
+              <label class="ccd-label" for="ccdLocName">
+                <span>${en ? 'Location name' : '충전소 이름'}</span>
+                <small id="ccdLocAddr">${esc(data.location?.address || (en ? 'No address selected' : '선택된 주소 없음'))}</small>
+              </label>
+              <input class="ccd-input" id="ccdLocName" type="text" maxlength="200"
+                value="${esc(data.location?.name || '')}"
+                placeholder="${en ? 'e.g. Home slow charger' : '예: 이마트 성수점 급속충전소'}">
+            </div>
+            <label class="ccd-fav-check" id="ccdFavRow" hidden>
+              <input type="checkbox" id="ccdFavCheck">
+              <span>${en ? 'Save as favorite charger' : '자주 가는 충전소로 등록'}</span>
+            </label>
+          </div>
+          <p class="ccd-error" id="ccdError" role="alert"></p>
+        </div>
+        <div class="ccd-foot">
+          <button type="button" class="ccd-btn danger" id="ccdDelete" ${data.actual_cost_krw == null ? 'hidden' : ''}>${en ? 'Remove entry' : '입력 삭제'}</button>
+          <div class="ccd-foot-right">
+            <button type="button" class="ccd-btn" id="ccdCancel">${en ? 'Cancel' : '취소'}</button>
+            <button type="submit" class="ccd-btn primary" id="ccdSave">${en ? 'Save & Sync' : '저장 및 동기화'}</button>
+          </div>
+        </div>
+      </form>
+    `;
+
+    const $ = id => dialog.querySelector('#' + id);
+    const amountEl = $('ccdAmount'), kwhEl = $('ccdBilledKwh'), priceEl = $('ccdUnitPrice');
+    const locNameEl = $('ccdLocName'), locAddrEl = $('ccdLocAddr'), locHintEl = $('ccdLocHint');
+    const queryEl = $('ccdPlaceQuery'), resultsEl = $('ccdResults');
+
+    let draftLoc = data.location ? { ...data.location } : null;
+    let editHint = null;
+    let mapObj = null, markerObj = null, kakaoMaps = null;
+
+    const touched = { amount: false, kwh: false, price: false };
+    const parseNum = (el) => {
+      const raw = String(el.value || '').replace(/[^\d.]/g, '');
+      if (!raw) return null;
+      const val = Number(raw);
+      return Number.isFinite(val) ? val : null;
+    };
+    const recalcFields = (source) => {
+      const amt = parseNum(amountEl);
+      const kwh = parseNum(kwhEl);
+      const price = parseNum(priceEl);
+      const stateEl = $('ccdUnitPriceState');
+      if (source === 'amount' || source === 'kwh') {
+        if (!touched.price && amt != null && amt > 0 && kwh != null && kwh > 0) {
+          priceEl.value = numFmt(Math.round(amt / kwh));
+          if (stateEl) stateEl.textContent = en ? 'Auto-updated' : '자동 계산됨';
+        } else if (source === 'amount' && !touched.kwh && amt != null && amt > 0 && price != null && price > 0) {
+          kwhEl.value = (amt / price).toFixed(2);
+        } else if (source === 'kwh' && !touched.amount && kwh != null && kwh > 0 && price != null && price > 0) {
+          amountEl.value = numFmt(Math.round(kwh * price));
+        }
+      } else if (source === 'price') {
+        if (!touched.amount && kwh != null && kwh > 0 && price != null && price > 0) {
+          amountEl.value = numFmt(Math.round(kwh * price));
+        } else if (!touched.kwh && amt != null && amt > 0 && price != null && price > 0) {
+          kwhEl.value = (amt / price).toFixed(2);
+        }
+      }
+      priceEl.placeholder = amt > 0 && kwh > 0 ? numFmt(Math.round(amt / kwh)) : '0';
+    };
+    amountEl.addEventListener('input', () => { touched.amount = amountEl.value.trim() !== ''; recalcFields('amount'); });
+    kwhEl.addEventListener('input', () => { touched.kwh = kwhEl.value.trim() !== ''; recalcFields('kwh'); });
+    priceEl.addEventListener('input', () => {
+      touched.price = priceEl.value.trim() !== '';
+      const stateEl = $('ccdUnitPriceState');
+      if (stateEl) stateEl.textContent = touched.price ? (en ? 'Manual' : '직접 입력') : (en ? 'Auto-calc' : '자동계산');
+      recalcFields('price');
+    });
+    recalcFields('init');
+
+    const syncLocUI = () => {
+      $('ccdClearLoc').hidden = !(draftLoc && (draftLoc.name || draftLoc.latitude != null));
+      const placed = Boolean(draftLoc && (draftLoc.address || draftLoc.latitude != null));
+      $('ccdFavRow').hidden = !placed;
+      if (placed) {
+        const isFav = store.favorites.some(f => f.location.station_id && f.location.station_id === draftLoc.station_id);
+        $('ccdFavCheck').checked = isFav;
+      }
+      locAddrEl.textContent = draftLoc?.address || (draftLoc?.latitude != null ? (en ? 'Pinned on map' : '지도에서 직접 지정한 위치') : (en ? 'No address selected' : '선택된 주소 없음'));
+    };
+
+    const setLoc = (place) => {
+      editHint = null;
+      $('ccdUseGps').hidden = true;
+      draftLoc = { ...place, selection_source: 'manual' };
+      locNameEl.value = place.name || '';
+      if (mapObj && markerObj && kakaoMaps && place.latitude != null && place.longitude != null) {
+        const pos = new kakaoMaps.LatLng(place.latitude, place.longitude);
+        markerObj.setPosition(pos);
+        markerObj.setMap(mapObj);
+        mapObj.setCenter(pos);
+      }
+      locHintEl.textContent = en ? 'Click the map to adjust the pin.' : '핀 위치가 다르면 지도를 눌러 옮길 수 있어요.';
+      resultsEl.replaceChildren();
+      syncLocUI();
+    };
+
+    // Render favorites (vector star icon, no emoji)
+    const favChips = $('ccdFavChips');
+    favChips.innerHTML = store.favorites.map((f, idx) =>
+      `<button type="button" class="ccd-pill-btn" data-fav-idx="${idx}" style="display:inline-flex;align-items:center;gap:5px">${starSvg}<span>${esc(f.location.name)}</span></button>`
+    ).join('');
+    favChips.onclick = (e) => {
+      const btn = e.target.closest('[data-fav-idx]');
+      if (!btn) return;
+      setLoc({ ...store.favorites[Number(btn.dataset.favIdx)].location });
+    };
+
+    $('ccdClearLoc').onclick = () => {
+      draftLoc = null;
+      editHint = null;
+      locNameEl.value = '';
+      if (markerObj) markerObj.setMap(null);
+      syncLocUI();
+    };
+
+    $('ccdUseGps').onclick = () => {
+      if (!editHint) return;
+      setLoc({
+        name: locNameEl.value.trim() || editHint.address || (en ? 'Pinned location' : '직접 지정한 위치'),
+        address: editHint.address || '',
+        latitude: editHint.latitude,
+        longitude: editHint.longitude
+      });
+    };
+
+    // Init Kakao Map
+    (async () => {
+      kakaoMaps = await window.__journalKakao;
+      const lat = draftLoc?.latitude ?? 37.5401;
+      const lon = draftLoc?.longitude ?? 127.0562;
+      mapObj = new kakaoMaps.Map($('ccdMap'), { center: new kakaoMaps.LatLng(lat, lon), level: 4 });
+      markerObj = new kakaoMaps.Marker({ position: new kakaoMaps.LatLng(lat, lon) });
+      if (draftLoc?.latitude != null) {
+        markerObj.setMap(mapObj);
+        locHintEl.textContent = en ? 'Click the map to adjust the pin.' : '핀 위치가 다르면 지도를 눌러 옮길 수 있어요.';
+      } else {
+        const hint = await mockHass.callWS({ type: 'carrot_ha/journal/location/edit_hint', entry_id: 'demo-ev-1', record_id: data.payment_id });
+        editHint = hint;
+        const pos = new kakaoMaps.LatLng(hint.latitude, hint.longitude);
+        mapObj.setCenter(pos);
+        markerObj.setPosition(pos);
+        markerObj.setMap(mapObj);
+        $('ccdUseGps').hidden = false;
+        locHintEl.textContent = en ? 'Last vehicle GPS hint. Search or click to confirm.' : '마지막 차량 GPS 위치입니다. 충전소를 검색하거나 지도를 눌러 확정하세요.';
+      }
+      kakaoMaps.event.addListener(mapObj, 'click', (e) => {
+        setLoc({
+          name: locNameEl.value.trim() || (en ? 'Pinned location' : '직접 지정한 위치'),
+          address: '',
+          latitude: e.latLng.getLat(),
+          longitude: e.latLng.getLng()
+        });
+      });
+    })();
+
+    // Viewport-bounded search (same logic as carrot-vehicle-journal.js)
+    $('ccdPlaceSearch').onclick = async () => {
+      const q = queryEl.value.trim();
+      if (!q || !mapObj || !kakaoMaps) return;
+      resultsEl.innerHTML = `<span class="ccd-hint">${en ? 'Searching in map area...' : '지도 범위에서 검색 중...'}</span>`;
+      const bounds = mapObj.getBounds();
+      const sw = bounds.getSouthWest(), ne = bounds.getNorthEast();
+      const within = (lat, lon) => lat >= sw.getLat() && lat <= ne.getLat() && lon >= sw.getLng() && lon <= ne.getLng();
+      const origin = mapObj.getCenter();
+      const svc = new kakaoMaps.services.Places();
+      const [rows, status] = await new Promise(res => svc.keywordSearch(q, (...r) => res(r), { bounds, location: origin, sort: kakaoMaps.services.SortBy.DISTANCE, size: 15, page: 1 }));
+      let list = [];
+      if (status === kakaoMaps.services.Status.OK) {
+        for (const r of rows) {
+          const lat = Number(r.y), lon = Number(r.x);
+          if (!within(lat, lon)) continue;
+          list.push({ name: r.place_name, address: r.road_address_name || r.address_name, latitude: lat, longitude: lon, provider: 'kakao', station_id: r.id });
+        }
+      }
+      resultsEl.replaceChildren();
+      if (!list.length) {
+        resultsEl.innerHTML = `<span class="ccd-hint">${en ? 'No results in current map bounds.' : '현재 지도 범위에 결과가 없어요. 지도를 이동하거나 검색어를 바꿔 보세요.'}</span>`;
+        return;
+      }
+      for (const place of list) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ccd-result-item';
+        btn.innerHTML = `<b>${esc(place.name)}</b><span>${esc(place.address)}</span>`;
+        btn.onclick = () => setLoc(place);
+        resultsEl.append(btn);
+      }
+    };
+
+    const close = () => {
+      dialog.close();
+      dialog.remove();
+      card._previewChargeEditor = null;
+    };
+    $('ccdClose').onclick = close;
+    $('ccdCancel').onclick = close;
+    dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+
+    $('ccdDelete').onclick = async () => {
+      await mockHass.callWS({ type: 'carrot_ha/charge_payment/delete', entry_id: 'demo-ev-1', payment_id: data.payment_id, source_event_ids: data.source_event_ids, expected_version: data.payment_version });
+      close();
+      await refreshPreviewCard();
+    };
+
+    dialog.querySelector('form').onsubmit = async (e) => {
+      e.preventDefault();
+      const rawAmt = amountEl.value.replace(/[^\d]/g, '');
+      if (!rawAmt) {
+        $('ccdError').textContent = en ? 'Enter a valid paid amount.' : '충전금액을 입력해 주세요.';
+        amountEl.focus();
+        return;
+      }
+      const amt = Number(rawAmt);
+      const kwh = kwhEl.value !== '' ? Number(kwhEl.value) : null;
+      const rawPrice = priceEl.value.replace(/[^\d]/g, '');
+      const unitPrice = rawPrice !== '' ? Number(rawPrice) : (amt > 0 && kwh > 0 ? Math.round(amt / kwh) : null);
+      const locName = locNameEl.value.trim();
+      const finalLoc = draftLoc && (locName || draftLoc.latitude != null) ? { ...draftLoc, name: locName || draftLoc.name || '직접 지정한 위치' } : (locName ? { name: locName, address: '', selection_source: 'manual' } : null);
+
+      if ($('ccdFavCheck').checked && finalLoc?.name) {
+        await mockHass.callWS({ type: 'carrot_ha/journal/favorite/save', entry_id: 'demo-ev-1', location: finalLoc });
+      }
+      await mockHass.callWS({
+        type: 'carrot_ha/charge_payment/save',
+        entry_id: 'demo-ev-1',
+        payment_id: data.payment_id,
+        source_event_ids: data.source_event_ids,
+        expected_version: data.payment_version,
+        actual_cost_krw: amt,
+        billed_charge_kwh: kwh,
+        unit_price_krw: unitPrice,
+        location: finalLoc
+      });
+      close();
+      await refreshPreviewCard();
+    };
+
+    syncLocUI();
+    document.body.append(dialog);
+    dialog.showModal();
+    amountEl.focus();
+  }
+
+  // Intercept dashboard charge-payment clicks & enhance charge row display in preview
+  const ensurePreviewRowStyles = (root) => {
+    if (root.getElementById('previewChargeRowStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'previewChargeRowStyles';
+    style.textContent = `
+      .charge-row { gap: 10px !important; align-items: flex-start !important; }
+      .charge-meta { min-width: 0 !important; flex: 1 1 0 !important; overflow: hidden !important; }
+      .charge-meta > div { min-width: 0 !important; flex: 1 1 0 !important; overflow: hidden !important; }
+      .charge-info-sub { max-width: 100% !important; min-width: 0 !important; }
+      .charge-row .charge-soc { max-width: 100% !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+      .charge-val { flex-shrink: 0 !important; max-width: 46% !important; }
+      .preview-loc-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        font-size: 11px;
+        font-weight: 600;
+        color: #60a5fa;
+        background: rgba(59, 130, 246, 0.12);
+        border: 1px solid rgba(59, 130, 246, 0.28);
+        padding: 3px 8px;
+        border-radius: 7px;
+        line-height: 1.3;
+      }
+      :host([data-theme="light"]) .preview-loc-chip {
+        background: #dbeafe;
+        border-color: #93c5fd;
+        color: #1d4ed8;
+      }
+      .preview-loc-viewport {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      .preview-loc-text {
+        display: inline-block;
+        white-space: nowrap;
+        will-change: transform;
+      }
+    `;
+    root.append(style);
+  };
+
+  const patchDashboardChargeRows = () => {
+    const root = card.shadowRoot;
+    if (!root) return;
+    ensurePreviewRowStyles(root);
+    root.querySelectorAll('[data-charge-payment]').forEach((btn) => {
+      const idx = Number(btn.dataset.chargePayment);
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openDashboardChargeEditor(idx);
+      };
+      // Show synced location (vector pin + horizontal auto-scroll) & billed kWh preview in the row
+      const row = btn.closest('.charge-row');
+      const d = card.charges?.[idx]?.data;
+      if (row && d) {
+        const sub = row.querySelector('.charge-info-sub');
+        if (sub && d.location?.name && !sub.querySelector('.preview-loc-chip')) {
+          const chip = document.createElement('span');
+          chip.className = 'preview-loc-chip';
+          chip.title = d.location.name;
+          chip.innerHTML = `${pinSvg}<span class="preview-loc-viewport"><span class="preview-loc-text">${esc(d.location.name)}</span></span>`;
+          sub.append(chip);
+          requestAnimationFrame(() => {
+            const vp = chip.querySelector('.preview-loc-viewport');
+            const txt = chip.querySelector('.preview-loc-text');
+            if (vp && txt) {
+              txt.getAnimations?.().forEach(a => a.cancel());
+              const overflow = txt.scrollWidth - vp.clientWidth;
+              if (overflow > 2 && typeof txt.animate === 'function') {
+                const speedPxPerSec = 28;
+                const pauseMs = 1300;
+                const travelMs = Math.max(800, (overflow / speedPxPerSec) * 1000);
+                const totalMs = pauseMs * 2 + travelMs * 2;
+                const p1 = pauseMs / totalMs;
+                const p2 = (pauseMs + travelMs) / totalMs;
+                const p3 = (pauseMs * 2 + travelMs) / totalMs;
+                txt.animate([
+                  { transform: 'translateX(0px)', offset: 0 },
+                  { transform: 'translateX(0px)', offset: p1 },
+                  { transform: `translateX(-${overflow}px)`, offset: p2 },
+                  { transform: `translateX(-${overflow}px)`, offset: p3 },
+                  { transform: 'translateX(0px)', offset: 1 }
+                ], { duration: totalMs, iterations: Infinity, easing: 'linear' });
+              }
+            }
+          });
+        }
+        const val = row.querySelector('.charge-val');
+        if (val && d.billed_charge_kwh != null && !val.querySelector('.preview-billed')) {
+          const strongs = val.querySelectorAll('strong');
+          if (strongs[1]) {
+            strongs[1].innerHTML = `${numFmt(d.billed_charge_kwh)} <small>kWh (${en ? 'billed' : '청구'})</small>`;
+            strongs[1].classList.add('preview-billed');
+          }
+        }
+      }
+    });
+  };
+
+  const mo = new MutationObserver(() => patchDashboardChargeRows());
+  const attachObserver = () => {
+    if (card.shadowRoot) {
+      mo.observe(card.shadowRoot, { childList: true, subtree: true });
+      patchDashboardChargeRows();
+    } else {
+      setTimeout(attachObserver, 50);
+    }
+  };
+  attachObserver();
+
+  window.openChargeEditPreview = (idx = 0) => openDashboardChargeEditor(idx);
+  window.refreshPreviewCard = async () => {
+    const [dash, hist] = await Promise.all([
+      mockHass.callApi('GET', 'carrot_ha/v1/dashboard/demo-ev-1?live=1'),
+      mockHass.callApi('GET', 'carrot_ha/v1/history/demo-ev-1?kind=charge&limit=100&offset=0')
+    ]);
+    card.charges = hist.events;
+    card.v = { ...card.v, ...dash.values };
+    card.render();
+    patchDashboardChargeRows();
+  };
+}
+</script>
+</body>
+</html>

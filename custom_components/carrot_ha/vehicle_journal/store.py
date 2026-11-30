@@ -255,6 +255,26 @@ class Journal:
                         local=extra['input']
                         value.update(date=local.get('date',value['date']),memo=local.get('memo',''),subcategory=local.get('subcategory'))
                         local['actual_krw']=data['actual_cost_krw']
+                        if 'billed_charge_kwh' in data:local['billed_charge_kwh']=data['billed_charge_kwh']
+                        elif data['actual_cost_krw'] is None:local.pop('billed_charge_kwh',None)
+                        if 'unit_price_krw' in data and 'configured_unit_price' in data:local['unit_price_krw']=data['unit_price_krw']
+                        elif data['actual_cost_krw'] is None:local.pop('unit_price_krw',None)
+                        if 'location' in data:
+                            if data['location'] is not None:
+                                extra['location']=data['location'];local['location']=data['location'];extra['location_user_override']=True
+                            else:
+                                extra.pop('location',None);local.pop('location',None);extra['location_user_override']=True
+                        extra['input']=local
+                        db.execute('UPDATE records SET extra_json=? WHERE vehicle_id=? AND id=?',(encode(extra),self.vehicle,key))
+                    elif any(k in data for k in ('billed_charge_kwh','location')) or ('configured_unit_price' in data and 'unit_price_krw' in data):
+                        local=dict(extra.get('input') or {},kind='expense',date=value['date'],category='charging',actual_krw=data['actual_cost_krw'])
+                        if 'billed_charge_kwh' in data:local['billed_charge_kwh']=data['billed_charge_kwh']
+                        if 'unit_price_krw' in data and 'configured_unit_price' in data:local['unit_price_krw']=data['unit_price_krw']
+                        if 'location' in data:
+                            if data['location'] is not None:
+                                extra['location']=data['location'];local['location']=data['location'];extra['location_user_override']=True
+                            else:
+                                extra.pop('location',None);local.pop('location',None);extra['location_user_override']=True
                         extra['input']=local
                         db.execute('UPDATE records SET extra_json=? WHERE vehicle_id=? AND id=?',(encode(extra),self.vehicle,key))
                     self._record(db,key,'expense','automatic',value,source,

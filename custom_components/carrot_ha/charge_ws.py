@@ -5,7 +5,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from .charge_costs import PaymentConflict, refresh_runtime_costs
 
 
-async def _write(hass, connection, msg, actual, exclusion=False):
+async def _write(hass, connection, msg, actual, exclusion=False, details=None):
     if connection.user is None or not connection.user.is_admin:
         connection.send_error(msg['id'], 'unauthorized', 'Administrator access required')
         return
@@ -18,10 +18,16 @@ async def _write(hass, connection, msg, actual, exclusion=False):
             if 'journal' in runtime:
                 from .vehicle_journal.source import sync
                 await hass.async_add_executor_job(sync,runtime['archive'],runtime['journal'],True)
-            method = runtime['archive'].set_charge_excluded if exclusion else runtime['archive'].set_charge_payment
-            result = await hass.async_add_executor_job(method,
-                runtime['entry'].data['device_id'], msg['payment_id'], msg['source_event_ids'],
-                msg['expected_version'], actual)
+            if exclusion:
+                result = await hass.async_add_executor_job(
+                    runtime['archive'].set_charge_excluded,
+                    runtime['entry'].data['device_id'], msg['payment_id'], msg['source_event_ids'],
+                    msg['expected_version'], actual)
+            else:
+                result = await hass.async_add_executor_job(
+                    runtime['archive'].set_charge_payment,
+                    runtime['entry'].data['device_id'], msg['payment_id'], msg['source_event_ids'],
+                    msg['expected_version'], actual, None, details)
             if 'journal' in runtime:
                 await hass.async_add_executor_job(sync,runtime['archive'],runtime['journal'],True)
             try:
@@ -43,10 +49,14 @@ _SCHEMA = {vol.Required('entry_id'): str, vol.Required('payment_id'): str,
 
 
 @websocket_api.websocket_command({**_SCHEMA, vol.Required('type'): 'carrot_ha/charge_payment/save',
-                                 vol.Required('actual_cost_krw'): int})
+                                 vol.Required('actual_cost_krw'): int,
+                                 vol.Optional('billed_charge_kwh'): vol.Any(None, vol.Coerce(float)),
+                                 vol.Optional('unit_price_krw'): vol.Any(None, vol.Coerce(int)),
+                                 vol.Optional('location'): vol.Any(None, dict)})
 @websocket_api.async_response
 async def save(hass, connection, msg):
-    await _write(hass, connection, msg, msg['actual_cost_krw'])
+    details = {k: msg[k] for k in ('billed_charge_kwh', 'unit_price_krw', 'location') if k in msg}
+    await _write(hass, connection, msg, msg['actual_cost_krw'], details=details or None)
 
 
 @websocket_api.websocket_command({**_SCHEMA, vol.Required('type'): 'carrot_ha/charge_payment/delete'})
