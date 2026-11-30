@@ -53,8 +53,8 @@ const tripDurationKo = s => {
   if(h > 0) return `${h}시간`;
   return `${m}분`;
 };
-// Integer SOC display truncates the 0.5% CAN value (58.5 -> 58); stored values keep the decimal.
-const socDisplay = soc => typeof soc === 'number' && Number.isFinite(soc) ? Math.floor(Math.max(0, Math.min(100, soc)) + 1e-6) : null;
+// Integer SOC display rounds to nearest integer (99.6 -> 100); stored values keep the decimal.
+const socDisplay = soc => typeof soc === 'number' && Number.isFinite(soc) ? Math.round(Math.max(0, Math.min(100, soc))) : null;
 const batteryIconName = soc => {
   if(typeof soc !== 'number' || !Number.isFinite(soc)) return 'battery';
   const level = socDisplay(soc);
