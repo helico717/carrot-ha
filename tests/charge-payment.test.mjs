@@ -69,4 +69,6 @@ test('charge payment editor hides hidden elements, removes GPS pin button, and s
   assert(src.includes('충전 세션 시간'));
   assert(src.includes('충전 소요시간'));
   assert(!src.includes('배터리 / 추정'));
+  assert(src.includes('id="ccdFavBox"'));
+  assert(src.includes('ccdFavCount'));
 });

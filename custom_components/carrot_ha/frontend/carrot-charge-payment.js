@@ -219,7 +219,20 @@ export function openChargePayment(card, charge, en=false) {
       .ccd-result-item:hover{border-color:var(--d-blue)}
       .ccd-result-item b{font-size:12.5px}
       .ccd-result-item span{font-size:11px;color:var(--d-muted)}
-      .ccd-fav-chips{display:flex;flex-wrap:wrap;gap:6px}
+      .ccd-fav-dropdown{border:1px solid var(--d-border);border-radius:10px;background:var(--d-bg);overflow:hidden}
+      .ccd-fav-dropdown summary{list-style:none;display:flex;align-items:center;gap:6px;padding:7px 11px;font-size:12px;font-weight:650;color:var(--d-ink);cursor:pointer;user-select:none}
+      .ccd-fav-dropdown summary::-webkit-details-marker{display:none}
+      .ccd-fav-dropdown summary:hover{background:var(--d-raised)}
+      .ccd-fav-star{color:#f59e0b;display:inline-flex;align-items:center}
+      .ccd-fav-count{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--d-blue-soft);color:var(--d-blue)}
+      .ccd-fav-chevron{margin-left:auto;color:var(--d-muted);transition:transform .15s}
+      .ccd-fav-dropdown[open] .ccd-fav-chevron{transform:rotate(180deg)}
+      .ccd-fav-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-top:1px solid var(--d-border);max-height:120px;overflow-y:auto}
+      .ccd-fav-chip{display:inline-flex;align-items:center;border:1px solid var(--d-border);background:var(--d-raised);border-radius:999px;overflow:hidden}
+      .ccd-fav-chip:hover{border-color:var(--d-blue)}
+      .ccd-fav-pick{border:0;background:transparent;color:var(--d-ink);padding:4px 9px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+      .ccd-fav-remove{border:0;border-left:1px solid var(--d-border);background:transparent;color:var(--d-muted);padding:4px 7px;font:inherit;font-size:12px;line-height:1;cursor:pointer}
+      .ccd-fav-remove:hover{color:var(--d-red)}
       .ccd-fav-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--d-ink);cursor:pointer;padding-top:2px}
       .ccd-error{color:var(--d-red);font-size:12px;min-height:16px;margin:0;padding:0 20px}
       .ccd-foot{padding:12px 20px 15px;border-top:1px solid var(--d-border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -290,7 +303,15 @@ export function openChargePayment(card, charge, en=false) {
               <strong>${en?'Charging location':'충전 위치'}</strong>
               <button type="button" class="ccd-pill-btn" id="ccdClearLoc" ${data.location?'':'hidden'}>${en?'Remove':'위치 지우기'}</button>
             </div>
-            <div class="ccd-fav-chips" id="ccdFavChips"></div>
+            <details class="ccd-fav-dropdown" id="ccdFavBox" hidden>
+              <summary>
+                <span class="ccd-fav-star">${STAR_SVG}</span>
+                <span>${en?'Favorite chargers':'자주 가는 충전소'}</span>
+                <span class="ccd-fav-count" id="ccdFavCount">0</span>
+                <span class="ccd-fav-chevron" aria-hidden="true">⌄</span>
+              </summary>
+              <div class="ccd-fav-chips" id="ccdFavChips"></div>
+            </details>
             <div class="ccd-search-row">
               <input class="ccd-input plain" id="ccdPlaceQuery" type="text" placeholder="${en?'Charger or address in map area':'충전소 또는 상호명·주소'}">
               <button type="button" class="ccd-pill-btn" id="ccdPlaceSearch">${en?'Search':'검색'}</button>
@@ -426,9 +447,35 @@ export function openChargePayment(card, charge, en=false) {
     if (markerObj) markerObj.setMap(null);
     syncLocUI();
   };
-  $('ccdFavChips').onclick = e => {
+  const renderFavorites = () => {
+    const box = $('ccdFavBox'), chips = $('ccdFavChips'), countEl = $('ccdFavCount');
+    if (!box || !chips) return;
+    box.hidden = !favorites.length;
+    if (countEl) countEl.textContent = String(favorites.length);
+    chips.innerHTML = favorites.map((f, idx) =>
+      `<span class="ccd-fav-chip"><button type="button" class="ccd-fav-pick" data-fav-idx="${idx}">${esc(f.location.name)}</button><button type="button" class="ccd-fav-remove" data-fav-remove="${idx}" aria-label="${esc(f.location.name)} ${en?'Remove favorite':'즐겨찾기 삭제'}">×</button></span>`
+    ).join('');
+    if (!favorites.length) box.open = false;
+  };
+  $('ccdFavChips').onclick = async e => {
     const btn = e.target.closest('[data-fav-idx]');
-    if (btn) setLoc({...favorites[Number(btn.dataset.favIdx)].location});
+    if (btn) {
+      $('ccdFavBox').open = false;
+      setLoc({...favorites[Number(btn.dataset.favIdx)].location});
+      return;
+    }
+    const rm = e.target.closest('[data-fav-remove]');
+    if (!rm) return;
+    const fav = favorites[Number(rm.dataset.favRemove)];
+    if (!fav || !confirm(en ? `Remove '${fav.location.name}' from favorites?` : `'${fav.location.name}'을(를) 자주 가는 충전소에서 뺄까요? 이미 기록된 위치 이름은 그대로 둬요.`)) return;
+    try {
+      await card._hass.callWS({type:'carrot_ha/journal/favorite/delete', entry_id:entryId, favorite_id:fav.id});
+      favorites = favorites.filter(f => f.id !== fav.id);
+      renderFavorites();
+      syncLocUI();
+    } catch (err) {
+      errorEl.textContent = err?.message || (en ? 'Could not remove favorite.' : '즐겨찾기를 삭제하지 못했어요.');
+    }
   };
 
   // Load favorites and map asynchronously
@@ -436,9 +483,7 @@ export function openChargePayment(card, charge, en=false) {
     try {
       const list = await card._hass.callWS({type:'carrot_ha/journal/favorite/list', entry_id:entryId});
       favorites = Array.isArray(list) ? list : [];
-      $('ccdFavChips').innerHTML = favorites.map((f, idx) =>
-        `<button type="button" class="ccd-pill-btn" data-fav-idx="${idx}">${STAR_SVG}<span>${esc(f.location.name)}</span></button>`
-      ).join('');
+      renderFavorites();
       syncLocUI();
     } catch {}
   });
@@ -454,15 +499,36 @@ export function openChargePayment(card, charge, en=false) {
         markerObj.setMap(mapObj);
         locHintEl.textContent = en ? 'Click the map to adjust the pin.' : '핀 위치가 다르면 지도를 눌러 옮길 수 있어요.';
       } else {
-        locHintEl.textContent = en ? 'Search or click the map to pin.' : '검색하거나 지도를 눌러 핀을 꽂아 주세요.';
+        locHintEl.textContent = draftLoc?.name || draftLoc?.address
+          ? (en ? 'Name-only location. Search to add map pin.' : '장소명만 보존된 기록이에요. 검색해서 맞는 장소를 고르면 핀이 기록돼요.')
+          : (en ? 'Search or click the map to pin.' : '검색하거나 지도를 눌러 핀을 꽂아 주세요.');
+        let hinted = false;
         try {
           const hint = await card._hass.callWS({type:'carrot_ha/journal/location/edit_hint', entry_id:entryId, record_id:data.payment_id});
-          if (hint && Number.isFinite(hint.latitude) && Number.isFinite(hint.longitude) && !draftLoc && dialog.isConnected) {
+          if (hint && Number.isFinite(hint.latitude) && Number.isFinite(hint.longitude) && !draftLoc?.latitude && dialog.isConnected) {
+            hinted = true;
+            draftLoc = {
+              name: locNameEl.value.trim() || data.location?.name || '',
+              address: hint.address || data.location?.address || '',
+              latitude: hint.latitude,
+              longitude: hint.longitude,
+              selection_source: 'manual'
+            };
             const pos = new kakaoMaps.LatLng(hint.latitude, hint.longitude);
             mapObj.setCenter(pos); markerObj.setPosition(pos); markerObj.setMap(mapObj);
-            locHintEl.textContent = en ? 'Last vehicle GPS hint. Search or click to confirm.' : '마지막 차량 GPS 위치입니다. 충전소를 검색하거나 지도를 눌러 확정하세요.';
+            locHintEl.textContent = en
+              ? (hint.address ? 'Last vehicle GPS hint. Search or click to confirm.' : 'Last vehicle GPS hint (address not found).')
+              : (hint.address ? '마지막 차량 GPS 위치입니다. 충전소를 검색하거나 지도를 눌러 확정하세요.' : '마지막 차량 GPS 위치입니다. 이 좌표의 주소를 찾지 못했어요.');
+            syncLocUI();
           }
         } catch {}
+        if (!hinted && !draftLoc?.latitude && navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(pt => {
+            if (!draftLoc?.latitude && mapObj && kakaoMaps && dialog.isConnected) {
+              mapObj.setCenter(new kakaoMaps.LatLng(pt.coords.latitude, pt.coords.longitude));
+            }
+          }, () => {}, {enableHighAccuracy:false, maximumAge:300000, timeout:6000});
+        }
       }
       kakaoMaps.event.addListener(mapObj, 'click', e => {
         setLoc({name: locNameEl.value.trim() || (en ? 'Pinned location' : '직접 지정한 위치'), address: '', latitude: e.latLng.getLat(), longitude: e.latLng.getLng()});
@@ -523,7 +589,7 @@ export function openChargePayment(card, charge, en=false) {
     const unitPrice = !deleting && rawPrice !== '' ? Number(rawPrice) : (!deleting && amount > 0 && kwh > 0 ? Math.round(amount / kwh) : null);
     const locName = locNameEl.value.trim();
     const finalLoc = !deleting && (draftLoc && (locName || draftLoc.latitude != null)
-      ? {...draftLoc, name: locName || draftLoc.name || (en ? 'Pinned location' : '직접 지정한 위치')}
+      ? {...draftLoc, name: locName || draftLoc.name || draftLoc.address || (en ? 'Pinned location' : '직접 지정한 위치')}
       : (locName ? {name: locName, address: '', selection_source: 'manual'} : null));
 
     pending = true;

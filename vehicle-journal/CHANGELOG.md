@@ -1,3 +1,13 @@
+## 2026-12-02 — vehicle-journal: 대시보드 충전 수정 모달 즐겨찾기 토글·GPS 힌트 주소 표기 차계부 동일화
+
+- 제목: `vehicle-journal: match charge modal favorite toggle and GPS hint address display to journal`.
+- 요청: 내차 대시보드 충전 기록 수정 모달의 즐겨찾기 목록을 차계부와 동일한 접기/펼치기 토글로 개선해 면적을 줄이고, 차량 GPS 힌트 수신 시 핀과 주소명을 자동 표기하는 동작을 차계부와 동일하게 유지.
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-charge-payment.js`: `#ccdFavBox` `<details>` 토글·개수 배지·항목 선택 시 자동 접힘·개별 삭제(`×`) 추가, `location/edit_hint` 수신 시 `draftLoc` 및 `#ccdLocAddr` 자동 표기, 힌트 부재 시 브라우저 위치 중심 이동 보조 추가, 저장 시 주소명 폴백 반영.
+  - `tests/charge-payment.test.mjs`: 즐겨찾기 토글 UI 요소 검증 추가.
+- 검증: `node --check`, `charge-payment.test.mjs` 9건, `dashboard-soc-truncate.test.mjs` 3건, `dashboard-calculation-regressions.test.mjs` 11건, `git diff --check` 통과.
+- 배포 상태: `main` 커밋·푸시 후 `40c3461`·`679f921` 변경분과 함께 HA 서버(`192.168.0.140`) 백업·직접 반영 및 SHA-256 검증 진행.
+
 ## 2026-11-30 — vehicle-journal: 대시보드·차계부 정수 SOC 표시 반올림(Math.round) 통일
 
 - 제목: `vehicle-journal: unify integer SOC display rounding with Math.round across dashboard and journal`.

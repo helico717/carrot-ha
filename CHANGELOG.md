@@ -1,3 +1,10 @@
+## 2026-12-02 — 대시보드 충전 기록 수정 모달 즐겨찾기 토글·GPS 힌트 자동 표기 차계부 동일화
+
+- 변경:
+  - `carrot-charge-payment.js`: 즐겨찾기 충전소 목록을 차계부와 동일한 접기/펼치기 토글(`#ccdFavBox` `<details>`)과 개수 배지·삭제(`×`) 버튼으로 변경해 기본 면적을 축소. 차량 GPS 힌트(`location/edit_hint`) 수신 시 지도 핀뿐 아니라 `draftLoc`·주소명(`#ccdLocAddr`)도 자동 표기하고, 힌트·위치 미확정 시 브라우저 위치로 지도 중심만 보조 이동하도록 개선.
+  - `tests/charge-payment.test.mjs`: 즐겨찾기 토글(`#ccdFavBox`, `ccdFavCount`) 회귀 테스트 추가.
+- 상태: `node --check`, `charge-payment.test.mjs` 9건, `dashboard-soc-truncate.test.mjs` 3건, `dashboard-calculation-regressions.test.mjs` 11건, `git diff --check` 통과. `main` 커밋·푸시 후 HA 서버 직접 반영 진행.
+
 ## 2026-11-30 — 대시보드·차계부 정수 SOC 표시 반올림(Math.round) 통일
 
 - 변경:
