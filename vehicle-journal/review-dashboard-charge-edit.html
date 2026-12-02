@@ -740,7 +740,7 @@ if (!embed) {
     const endFmt = new Intl.DateTimeFormat(en ? 'en-US' : 'ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' });
     const durMins = Math.round((data.duration_s || 0) / 60);
     const durStr = durMins >= 60 ? `${Math.floor(durMins / 60)}${en ? 'h ' : '시간 '}${durMins % 60}${en ? 'm' : '분'}` : `${durMins}${en ? 'm' : '분'}`;
-    const timeRangeText = `${startFmt.format(new Date(data.started_at))} - ${endFmt.format(new Date(data.ended_at))} (${durStr})`;
+    const sessionTimeText = `${startFmt.format(new Date(data.started_at))} - ${endFmt.format(new Date(data.ended_at))}`;
     const startSoc = data.start_soc_percent != null ? Math.round(data.start_soc_percent) : null;
     const endSoc = data.end_soc_percent != null ? Math.round(data.end_soc_percent) : null;
     const hasSoc = startSoc != null && endSoc != null;
@@ -797,6 +797,7 @@ if (!embed) {
           backdrop-filter: blur(4px);
         }
         .carrot-charge-dialog * { box-sizing: border-box; }
+        .carrot-charge-dialog [hidden] { display: none !important; }
         .ccd-form {
           display: flex;
           flex-direction: column;
@@ -1095,11 +1096,20 @@ if (!embed) {
         .ccd-result-item:hover { border-color: var(--d-blue); }
         .ccd-result-item b { font-size: 12.5px; }
         .ccd-result-item span { font-size: 11px; color: var(--d-muted); }
-        .ccd-fav-chips {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
-        }
+        .ccd-fav-dropdown { border: 1px solid var(--d-border); border-radius: 10px; background: var(--d-bg); overflow: hidden; }
+        .ccd-fav-dropdown summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 7px 11px; font-size: 12px; font-weight: 650; color: var(--d-ink); cursor: pointer; user-select: none; }
+        .ccd-fav-dropdown summary::-webkit-details-marker { display: none; }
+        .ccd-fav-dropdown summary:hover { background: var(--d-raised); }
+        .ccd-fav-star { color: #f59e0b; display: inline-flex; align-items: center; }
+        .ccd-fav-count { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--d-blue-soft); color: var(--d-blue); }
+        .ccd-fav-chevron { margin-left: auto; color: var(--d-muted); transition: transform .15s; }
+        .ccd-fav-dropdown[open] .ccd-fav-chevron { transform: rotate(180deg); }
+        .ccd-fav-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--d-border); max-height: 120px; overflow-y: auto; }
+        .ccd-fav-chip { display: inline-flex; align-items: center; border: 1px solid var(--d-border); background: var(--d-raised); border-radius: 999px; overflow: hidden; }
+        .ccd-fav-chip:hover { border-color: var(--d-blue); }
+        .ccd-fav-pick { border: 0; background: transparent; color: var(--d-ink); padding: 4px 9px; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+        .ccd-fav-remove { border: 0; border-left: 1px solid var(--d-border); background: transparent; color: var(--d-muted); padding: 4px 7px; font: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
+        .ccd-fav-remove:hover { color: var(--d-red); }
         .ccd-fav-check {
           display: flex;
           align-items: center;
@@ -1175,9 +1185,8 @@ if (!embed) {
                 <div class="ccd-soc-divider" style="left:${startPct}%"></div>
               </div>` : ''}
               <div class="ccd-kv-card">
-                <div class="ccd-kv-row"><span>${en ? 'Charge time' : '충전시간'}</span><b>${esc(timeRangeText)}</b></div>
-                <div class="ccd-kv-row"><span>${en ? 'Battery / Est.' : '배터리 / 추정'}</span><b>${numFmt(data.energy_kwh)} kWh · ${numFmt(data.estimated_cost_krw)}${en ? ' KRW' : '원'}</b></div>
-                ${data.location?.name ? `<div class="ccd-kv-row"><span>${en ? 'Station' : '충전소'}</span><b>${esc(data.location.name)}</b></div>` : ''}
+                <div class="ccd-kv-row"><span>${en ? 'Session time' : '충전 세션 시간'}</span><b>${esc(sessionTimeText)}</b></div>
+                <div class="ccd-kv-row"><span>${en ? 'Duration' : '충전 소요시간'}</span><b>${esc(durStr)}</b></div>
               </div>
             </div>
 
@@ -1216,12 +1225,17 @@ if (!embed) {
             <div class="ccd-loc-box">
               <div class="ccd-loc-head">
                 <strong>${en ? 'Charging location' : '충전 위치'}</strong>
-                <div style="display:flex;gap:6px">
-                  <button type="button" class="ccd-pill-btn blue" id="ccdUseGps" hidden>${en ? 'Pin GPS hint' : '이 위치로 핀 꽂기'}</button>
-                  <button type="button" class="ccd-pill-btn" id="ccdClearLoc" ${data.location ? '' : 'hidden'}>${en ? 'Remove' : '위치 지우기'}</button>
-                </div>
+                <button type="button" class="ccd-pill-btn" id="ccdClearLoc" ${data.location ? '' : 'hidden'}>${en ? 'Remove' : '위치 지우기'}</button>
               </div>
-              <div class="ccd-fav-chips" id="ccdFavChips"></div>
+              <details class="ccd-fav-dropdown" id="ccdFavBox" hidden>
+                <summary>
+                  <span class="ccd-fav-star">${starSvg}</span>
+                  <span>${en ? 'Favorite chargers' : '자주 가는 충전소'}</span>
+                  <span class="ccd-fav-count" id="ccdFavCount">0</span>
+                  <span class="ccd-fav-chevron" aria-hidden="true">⌄</span>
+                </summary>
+                <div class="ccd-fav-chips" id="ccdFavChips"></div>
+              </details>
               <div class="ccd-search-row">
                 <input class="ccd-input plain" id="ccdPlaceQuery" type="text" placeholder="${en ? 'Charger or address in map area' : '충전소 또는 상호명·주소'}">
                 <button type="button" class="ccd-pill-btn" id="ccdPlaceSearch">${en ? 'Search' : '검색'}</button>
@@ -1262,7 +1276,6 @@ if (!embed) {
     const queryEl = $('ccdPlaceQuery'), resultsEl = $('ccdResults');
 
     let draftLoc = data.location ? { ...data.location } : null;
-    let editHint = null;
     let mapObj = null, markerObj = null, kakaoMaps = null;
 
     const touched = { amount: false, kwh: false, price: false };
@@ -1336,8 +1349,6 @@ if (!embed) {
     };
 
     const setLoc = (place) => {
-      editHint = null;
-      $('ccdUseGps').hidden = true;
       draftLoc = { ...place, selection_source: 'manual' };
       locNameEl.value = place.name || '';
       if (mapObj && markerObj && kakaoMaps && place.latitude != null && place.longitude != null) {
@@ -1351,33 +1362,38 @@ if (!embed) {
       syncLocUI();
     };
 
-    // Render favorites (vector star icon, no emoji)
-    const favChips = $('ccdFavChips');
-    favChips.innerHTML = store.favorites.map((f, idx) =>
-      `<button type="button" class="ccd-pill-btn" data-fav-idx="${idx}" style="display:inline-flex;align-items:center;gap:5px">${starSvg}<span>${esc(f.location.name)}</span></button>`
-    ).join('');
-    favChips.onclick = (e) => {
+    const renderFavorites = () => {
+      const box = $('ccdFavBox'), chips = $('ccdFavChips'), countEl = $('ccdFavCount');
+      if (!box || !chips) return;
+      box.hidden = !store.favorites.length;
+      if (countEl) countEl.textContent = String(store.favorites.length);
+      chips.innerHTML = store.favorites.map((f, idx) =>
+        `<span class="ccd-fav-chip"><button type="button" class="ccd-fav-pick" data-fav-idx="${idx}">${esc(f.location.name)}</button><button type="button" class="ccd-fav-remove" data-fav-remove="${idx}" aria-label="${esc(f.location.name)} ${en ? 'Remove favorite' : '즐겨찾기 삭제'}">×</button></span>`
+      ).join('');
+      if (!store.favorites.length) box.open = false;
+    };
+    renderFavorites();
+    $('ccdFavChips').onclick = async (e) => {
       const btn = e.target.closest('[data-fav-idx]');
-      if (!btn) return;
-      setLoc({ ...store.favorites[Number(btn.dataset.favIdx)].location });
+      if (btn) {
+        $('ccdFavBox').open = false;
+        setLoc({ ...store.favorites[Number(btn.dataset.favIdx)].location });
+        return;
+      }
+      const rm = e.target.closest('[data-fav-remove]');
+      if (!rm) return;
+      const fav = store.favorites[Number(rm.dataset.favRemove)];
+      if (!fav || !confirm(en ? `Remove '${fav.location.name}' from favorites?` : `'${fav.location.name}'을(를) 자주 가는 충전소에서 뺄까요? 이미 기록된 위치 이름은 그대로 둬요.`)) return;
+      await mockHass.callWS({ type: 'carrot_ha/journal/favorite/delete', entry_id: 'demo-ev-1', favorite_id: fav.id });
+      renderFavorites();
+      syncLocUI();
     };
 
     $('ccdClearLoc').onclick = () => {
       draftLoc = null;
-      editHint = null;
       locNameEl.value = '';
       if (markerObj) markerObj.setMap(null);
       syncLocUI();
-    };
-
-    $('ccdUseGps').onclick = () => {
-      if (!editHint) return;
-      setLoc({
-        name: locNameEl.value.trim() || editHint.address || (en ? 'Pinned location' : '직접 지정한 위치'),
-        address: editHint.address || '',
-        latitude: editHint.latitude,
-        longitude: editHint.longitude
-      });
     };
 
     // Init Kakao Map
@@ -1392,13 +1408,21 @@ if (!embed) {
         locHintEl.textContent = en ? 'Click the map to adjust the pin.' : '핀 위치가 다르면 지도를 눌러 옮길 수 있어요.';
       } else {
         const hint = await mockHass.callWS({ type: 'carrot_ha/journal/location/edit_hint', entry_id: 'demo-ev-1', record_id: data.payment_id });
-        editHint = hint;
-        const pos = new kakaoMaps.LatLng(hint.latitude, hint.longitude);
-        mapObj.setCenter(pos);
-        markerObj.setPosition(pos);
-        markerObj.setMap(mapObj);
-        $('ccdUseGps').hidden = false;
-        locHintEl.textContent = en ? 'Last vehicle GPS hint. Search or click to confirm.' : '마지막 차량 GPS 위치입니다. 충전소를 검색하거나 지도를 눌러 확정하세요.';
+        if (hint && Number.isFinite(hint.latitude) && Number.isFinite(hint.longitude)) {
+          draftLoc = {
+            name: locNameEl.value.trim() || data.location?.name || '',
+            address: hint.address || data.location?.address || '',
+            latitude: hint.latitude,
+            longitude: hint.longitude,
+            selection_source: 'manual'
+          };
+          const pos = new kakaoMaps.LatLng(hint.latitude, hint.longitude);
+          mapObj.setCenter(pos);
+          markerObj.setPosition(pos);
+          markerObj.setMap(mapObj);
+          locHintEl.textContent = en ? 'Last vehicle GPS hint. Search or click to confirm.' : '마지막 차량 GPS 위치입니다. 충전소를 검색하거나 지도를 눌러 확정하세요.';
+          syncLocUI();
+        }
       }
       kakaoMaps.event.addListener(mapObj, 'click', (e) => {
         setLoc({

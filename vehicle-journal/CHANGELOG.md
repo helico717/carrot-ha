@@ -1,3 +1,12 @@
+## 2026-12-02 — vehicle-journal: 로컬 HTML 프리뷰(`review-dashboard-charge-edit.html`) 최신 모달 동기화
+
+- 제목: `vehicle-journal: sync review-dashboard-charge-edit.html preview with updated charge modal`.
+- 요청: UI 변경 사전 검증용 로컬 인터랙티브 HTML 프리뷰(`review-dashboard-charge-edit.html`)에 최신 충전 기록 수정 모달 UI/동작을 동기화.
+- 변경:
+  - `vehicle-journal/review-dashboard-charge-edit.html`: `[hidden]{display:none!important}` 추가, `이 위치로 핀 꽂기` 제거, 요약 카드 `충전 세션 시간`·`충전 소요시간`만 표시, `#ccdFavBox` `<details>` 즐겨찾기 토글 및 `edit_hint` 주소명 자동 표기 동기화.
+- 검증: `git diff --check` 및 `http://localhost:8765/vehicle-journal/review-dashboard-charge-edit.html` 브라우저 확인.
+- 배포 상태: 프리뷰 전용 파일 업데이트, `main` 커밋·푸시 완료.
+
 ## 2026-12-02 — vehicle-journal: 대시보드 충전 수정 모달 즐겨찾기 토글·GPS 힌트 주소 표기 차계부 동일화
 
 - 제목: `vehicle-journal: match charge modal favorite toggle and GPS hint address display to journal`.
