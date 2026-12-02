@@ -1,3 +1,8 @@
+## 2026-12-02 — HA 서버 전체 반영·재시작 및 라이브 대시보드 검증 완료
+
+- 배포: `custom_components/carrot_ha/__init__.py`, `blueprint_sync.py`, `blueprints/automation/carrot_ha/ev_charging_live_activity.yaml`, `vehicle_journal/favorite_visit.py`, `frontend/{carrot-charge-payment,carrot-dashboard-ko,carrot-dashboard-en,carrot-vehicle-journal}.js`를 HA 서버(`192.168.0.140`)에 백업(`/homeassistant/carrot_ha/deployment-backups/25fe0d8/before/`) 후 반영하고 SHA-256 일치 검증 및 Home Assistant Core 재시작 완료(`/api/carrot_ha/frontend-version`: `0.9.1-671908ec567a`).
+- 라이브 확인(`https://homeassistant202604.duckdns.org/i-d4/0`): `2026-11-29` 충전 목록(`5% → 100% (+95%)`) 및 `수정` 모달에서 기존 충전소 이름·주소·지도 핀 표시, `충전 세션 시간`·`충전 소요시간` 요약, `★ 자주 가는 충전소 3 ⌄` 토글, `이 위치로 핀 꽂기` 제거 동작 모두 정상 확인.
+
 ## 2026-12-02 — 로컬 충전 편집 프리뷰(`review-dashboard-charge-edit.html`) 최신 모달 동기화
 
 - 변경: `vehicle-journal/review-dashboard-charge-edit.html`의 인라인 모달을 최신 `carrot-charge-payment.js`와 동일하게 동기화(`[hidden]` 수정, `이 위치로 핀 꽂기` 제거, `충전 세션 시간`·`충전 소요시간` 요약 카드, `#ccdFavBox` 즐겨찾기 토글, GPS 힌트 주소명 자동 표기).

@@ -1,3 +1,12 @@
+## 2026-12-02 — vehicle-journal: HA 서버 전체 반영·재시작 및 라이브 대시보드 최종 검증 완료
+
+- 제목: `docs(vehicle-journal): record HA deployment, Core restart, and live verification of eccbf56`.
+- 변경·배포: `40c3461`·`679f921`·`25fe0d8`·`eccbf56`의 모든 변경 파일(`__init__.py`, `blueprint_sync.py`, `ev_charging_live_activity.yaml`, `favorite_visit.py`, `carrot-charge-payment.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`, `carrot-vehicle-journal.js`)을 HA 서버(`192.168.0.140`)에 백업 후 반영하고 SHA-256 일치 검증 완료. Home Assistant Core 재시작 후 `/api/carrot_ha/frontend-version` `0.9.1-671908ec567a` 응답 확인.
+- 라이브 브라우저 검증(`https://homeassistant202604.duckdns.org/i-d4/0`):
+  - `11. 29.` `5% → 100% (+95%)` 충전 기록 `수정` 모달에서 기존 충전소 이름·주소·지도 핀 정상 표기 확인.
+  - `11. 29.` `3% → 21% (+18%)` 충전 기록 `수정` 모달에서도 기존 충전소 이름·주소 정상 표기 확인.
+  - `충전 세션 시간`·`충전 소요시간` 요약 카드, `★ 자주 가는 충전소 3 ⌄` 접힘 토글, `이 위치로 핀 꽂기` 제거 및 `Math.round` `100%` 표기 모두 정상 확인.
+
 ## 2026-12-02 — vehicle-journal: 로컬 HTML 프리뷰(`review-dashboard-charge-edit.html`) 최신 모달 동기화
 
 - 제목: `vehicle-journal: sync review-dashboard-charge-edit.html preview with updated charge modal`.
