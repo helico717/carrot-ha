@@ -1,3 +1,8 @@
+## 2026-12-02 — 로컬 충전 편집 프리뷰(`review-dashboard-charge-edit.html`) 최신 모달 동기화
+
+- 변경: `vehicle-journal/review-dashboard-charge-edit.html`의 인라인 모달을 최신 `carrot-charge-payment.js`와 동일하게 동기화(`[hidden]` 수정, `이 위치로 핀 꽂기` 제거, `충전 세션 시간`·`충전 소요시간` 요약 카드, `#ccdFavBox` 즐겨찾기 토글, GPS 힌트 주소명 자동 표기).
+- 상태: `git diff --check` 및 로컬 브라우저 프리뷰 확인. `main` 커밋·푸시 완료.
+
 ## 2026-12-02 — 대시보드 충전 기록 수정 모달 즐겨찾기 토글·GPS 힌트 자동 표기 차계부 동일화
 
 - 변경:
