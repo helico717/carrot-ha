@@ -2,8 +2,8 @@
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const BATTERY_LINE_CHART_CSS = `
-.battery-history{--line-charge:#46d369;--line-drive:#4da3ff;--line-park:#9ca3af;--line-last:#8e96a3;--line-low:#f59e0b;--line-crit:#ef4444;--scrub-bg:rgba(20,23,28,.95);--scrub-border:rgba(255,255,255,.14);--scrub-ink:#f8fafc;--scrub-muted:#9ca3af}
-:host([data-theme="light"]) .battery-history{--line-charge:#16a34a;--line-drive:#257ae6;--line-park:#6b7280;--line-last:#8b95a5;--line-low:#d97706;--line-crit:#dc2626;--scrub-bg:rgba(255,255,255,.97);--scrub-border:rgba(15,23,42,.12);--scrub-ink:#0f172a;--scrub-muted:#64748b}
+.battery-history{--line-charge:#46d369;--line-drive:#4da3ff;--line-park:#9ca3af;--line-low:#f59e0b;--line-crit:#ef4444;--scrub-bg:rgba(20,23,28,.95);--scrub-border:rgba(255,255,255,.14);--scrub-ink:#f8fafc;--scrub-muted:#9ca3af}
+:host([data-theme="light"]) .battery-history{--line-charge:#16a34a;--line-drive:#257ae6;--line-park:#6b7280;--line-low:#d97706;--line-crit:#dc2626;--scrub-bg:rgba(255,255,255,.97);--scrub-border:rgba(15,23,42,.12);--scrub-ink:#0f172a;--scrub-muted:#64748b}
 .battery-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:18px;margin-bottom:8px}
 .battery-chart-heading h3{margin:0;font-size:14px}
 .hours{position:relative}
@@ -20,7 +20,6 @@ export const BATTERY_LINE_CHART_CSS = `
 .hours-line-stroke.state-charge{stroke:var(--line-charge)}
 .hours-line-stroke.state-drive{stroke:var(--line-drive)}
 .hours-line-stroke.state-park{stroke:var(--line-park)}
-.hours-line-stroke.state-last{stroke:var(--line-last);stroke-width:2;stroke-dasharray:4 4;opacity:.85}
 .hours-line-stroke.state-low{stroke:var(--line-low)}
 .hours-line-stroke.state-crit{stroke:var(--line-crit)}
 .hours-iso-dot,.hours-end-dot{position:absolute;border-radius:50%;pointer-events:none;z-index:4}
@@ -43,7 +42,7 @@ export const BATTERY_LINE_CHART_CSS = `
 .line-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .line-key{display:inline-flex;align-items:center;gap:5px;font-weight:600}
 .line-key i{display:inline-block;width:14px;height:0;border-top:2.5px solid currentColor;border-radius:2px}
-.line-key.charge{color:var(--line-charge)}.line-key.drive{color:var(--line-drive)}.line-key.park{color:var(--line-park)}.line-key.last{color:var(--line-last)}.line-key.last i{border-top-style:dashed;border-top-width:2px}.line-key.low{color:var(--line-low)}.line-key.crit{color:var(--line-crit)}
+.line-key.charge{color:var(--line-charge)}.line-key.drive{color:var(--line-drive)}.line-key.park{color:var(--line-park)}.line-key.low{color:var(--line-low)}.line-key.crit{color:var(--line-crit)}
 `;
 
 const CHART_TEXT = {
@@ -52,8 +51,7 @@ const CHART_TEXT = {
     axisLabels: ['00시', '06시', '12시', '18시', '24시'],
     charge: '충전중',
     drive: '주행 중',
-    park: '주차 실측',
-    last: '마지막 확인값',
+    park: '주차중',
     low: '30% 미만',
     crit: '15% 미만',
     gaps: '빈 구간: 기록 없음',
@@ -66,7 +64,7 @@ const CHART_TEXT = {
     driveTime: '기록된 주행 시간',
     chargeTime: '기록된 충전 시간',
     footnote: (d, shortDuration) =>
-      `수신 ${d.received_samples ?? 0}건 · 유효 SOC ${d.valid_samples ?? 0}건 · 오래된 값 ${d.stale_samples ?? 0}건 · 수집된 구간 ${shortDuration(d.covered_s)} · 사용량은 기록된 SOC 감소량의 합계이며 추정값입니다. 5분 초과 공백은 계산하지 않습니다. 회색 실선은 주차 중 측정값, 회색 점선은 마지막 확인값입니다. 새 측정이 없는 시간에 유지한 값은 사용량 계산에서 제외합니다. 초록색 배경은 표시 구간에 충전 기록이 있다는 뜻이며, 구간 내내 충전했다는 뜻은 아닙니다. SOC 기록이 없으면 충전 배경만 표시합니다. 주행·충전 시간은 저장된 세션 구간 기준이며 진행 중이거나 누락된 세션은 포함되지 않습니다.`,
+      `수신 ${d.received_samples ?? 0}건 · 유효 SOC ${d.valid_samples ?? 0}건 · 오래된 값 ${d.stale_samples ?? 0}건 · 수집된 구간 ${shortDuration(d.covered_s)} · 사용량은 기록된 SOC 감소량의 합계이며 추정값입니다. 5분 초과 공백은 계산하지 않습니다. 회색 실선은 주차 중 측정값 또는 마지막 확인값입니다. 새 측정이 없는 시간에 유지한 값은 사용량 계산에서 제외합니다. 초록색 배경은 표시 구간에 충전 기록이 있다는 뜻이며, 구간 내내 충전했다는 뜻은 아닙니다. SOC 기록이 없으면 충전 배경만 표시합니다. 주행·충전 시간은 저장된 세션 구간 기준이며 진행 중이거나 누락된 세션은 포함되지 않습니다.`,
   },
   en: {
     heading: 'Battery level on selected day',
@@ -74,7 +72,6 @@ const CHART_TEXT = {
     charge: 'Charging',
     drive: 'Driving',
     park: 'Parked',
-    last: 'Last known',
     low: 'Below 30%',
     crit: 'Below 15%',
     gaps: 'Gaps: no records',
@@ -87,7 +84,7 @@ const CHART_TEXT = {
     driveTime: 'Recorded driving time',
     chargeTime: 'Recorded charging time',
     footnote: (d, shortDuration) =>
-      `Received ${d.received_samples ?? 0} samples · Valid SOC ${d.valid_samples ?? 0} samples · Stale samples ${d.stale_samples ?? 0} samples · Recorded coverage ${shortDuration(d.covered_s)} · Usage estimates sum recorded SOC decreases, excluding gaps over 5 minutes. Solid gray lines show parked readings and dashed gray lines show last known values. Carried values are excluded from consumption. Green shading means charging occurred within the interval, not throughout it. Without SOC data, only the charging background is shown. Durations use saved sessions and exclude ongoing or missing sessions.`,
+      `Received ${d.received_samples ?? 0} samples · Valid SOC ${d.valid_samples ?? 0} samples · Stale samples ${d.stale_samples ?? 0} samples · Recorded coverage ${shortDuration(d.covered_s)} · Usage estimates sum recorded SOC decreases, excluding gaps over 5 minutes. Solid gray lines show parked readings or last known values. Carried values are excluded from consumption. Green shading means charging occurred within the interval, not throughout it. Without SOC data, only the charging background is shown. Durations use saved sessions and exclude ongoing or missing sessions.`,
   },
 };
 
@@ -95,7 +92,6 @@ const STATE_COLOR_VARS = {
   charge: 'var(--line-charge)',
   drive: 'var(--line-drive)',
   park: 'var(--line-park)',
-  last: 'var(--line-last)',
   low: 'var(--line-low)',
   crit: 'var(--line-crit)',
   empty: 'var(--scrub-muted)',
@@ -105,14 +101,12 @@ const AREA_GRADS = [
   ['charge', 'var(--line-charge)', 0.30, 0.03],
   ['drive', 'var(--line-drive)', 0.26, 0.02],
   ['park', 'var(--line-park)', 0.15, 0.01],
-  ['last', 'var(--line-last)', 0.07, 0.00],
   ['low', 'var(--line-low)', 0.24, 0.02],
   ['crit', 'var(--line-crit)', 0.28, 0.03],
 ];
 
 function slotState(x, charging) {
   if (charging) return 'charge';
-  if (x?.last_known) return 'last';
   if (x?.soc < 15) return 'crit';
   if (x?.soc < 30) return 'low';
   return x?.driving ? 'drive' : 'park';
@@ -238,7 +232,6 @@ export function renderBatteryHoursSection(d, { lang = 'ko', socDisplay, shortDur
   };
   const slotLabel = (x, charging) => {
     if (charging) return t.charge;
-    if (x?.last_known) return t.last;
     if (x?.driving) return t.drive;
     return x ? t.park : t.empty;
   };
@@ -287,7 +280,7 @@ export function renderBatteryHoursSection(d, { lang = 'ko', socDisplay, shortDur
 
   const lineOverlay = buildLineOverlay(d.hours, d.charge_hours);
   const axisLabelsHtml = t.axisLabels.map(lbl => `<span>${lbl}</span>`).join('');
-  const html = `<div class="battery-chart-heading"><h3>${t.heading}</h3></div><div class="history-plot"><div class="hours ${d.interval_minutes === 15 ? 'quarter-hour' : ''} hours-line-mode">${slotsHtml}${lineOverlay}</div><div class="axis"><span>100%</span><span>50%</span><span>0%</span></div></div><div class="hours-label">${axisLabelsHtml}</div><p class="chart-key line-legend"><span class="line-key charge"><i></i>${t.charge}</span><span class="line-key drive"><i></i>${t.drive}</span><span class="line-key park"><i></i>${t.park}</span><span class="line-key last"><i></i>${t.last}</span><span class="line-key low"><i></i>${t.low}</span><span class="line-key crit"><i></i>${t.crit}</span><span>${t.gaps}</span></p><div class="usage-stats"><div>${t.driveTime}<strong>${shortDuration(d.drive_s)}</strong></div><div>${t.chargeTime}<strong>${shortDuration(d.charge_s)}</strong></div></div><p class="chart-key">${t.footnote(d, shortDuration)}</p>`;
+  const html = `<div class="battery-chart-heading"><h3>${t.heading}</h3></div><div class="history-plot"><div class="hours ${d.interval_minutes === 15 ? 'quarter-hour' : ''} hours-line-mode">${slotsHtml}${lineOverlay}</div><div class="axis"><span>100%</span><span>50%</span><span>0%</span></div></div><div class="hours-label">${axisLabelsHtml}</div><p class="chart-key line-legend"><span class="line-key charge"><i></i>${t.charge}</span><span class="line-key drive"><i></i>${t.drive}</span><span class="line-key park"><i></i>${t.park}</span><span class="line-key low"><i></i>${t.low}</span><span class="line-key crit"><i></i>${t.crit}</span><span>${t.gaps}</span></p><div class="usage-stats"><div>${t.driveTime}<strong>${shortDuration(d.drive_s)}</strong></div><div>${t.chargeTime}<strong>${shortDuration(d.charge_s)}</strong></div></div><p class="chart-key">${t.footnote(d, shortDuration)}</p>`;
   return { html, hoverSlots };
 }
 
