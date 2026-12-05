@@ -2338,7 +2338,7 @@ export const journalDesign = `:host {
 #recordDialog .favorite-dropdown summary:focus-visible{outline:2px solid var(--j-accent);outline-offset:2px}
 #recordDialog .favorite-star{color:var(--j-accent)}
 #recordDialog .favorite-count{font-size:11px;color:#c4d1d9}
-#recordDialog .favorite-chevron{margin-left:auto;display:inline-block;transition:transform .15s}
+#recordDialog .favorite-chevron{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:none;transform-origin:center;transition:transform .18s ease}
 #recordDialog .favorite-dropdown[open] .favorite-chevron{transform:rotate(180deg)}
 #recordDialog .favorite-list{position:absolute;top:calc(100% + 4px);left:0;width:min(280px,calc(100vw - 48px));max-height:min(190px,28dvh);overflow:auto;overscroll-behavior:contain;padding:3px;box-sizing:border-box;border-radius:10px;border:1px solid var(--j-border);background:#162129;box-shadow:0 10px 28px rgba(0,0,0,.35)}
 #recordDialog .favorite-chip{display:flex;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box;align-items:stretch;border:0;border-radius:8px;background:transparent}

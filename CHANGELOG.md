@@ -1,3 +1,14 @@
+## 2026-12-05 — 충전 모달 배터리 바·시작/종료 시간·지도 내 자주 가는 충전소 알약 및 화살표 정렬 개선
+
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-charge-payment.js`, `carrot-vehicle-journal.js`, `carrot-journal-design.js`:
+    - 대시보드 충전 모달과 차계부 기록 모달의 자주 가는 충전소 화살표(`⌄` U+2304)를 정중앙 대칭 인라인 SVG 셰브런(`transform-origin: center`)으로 교체해 수직 중앙 정렬 및 회전 중심 흔들림 제거.
+    - `carrot-charge-payment.js`: 자주 가는 충전소 드롭다운(`#ccdFavBox`)을 차계부와 동일하게 지도 좌상단 소형 블러 알약(`.ccd-map-wrap` + `container-type: inline-size`)으로 이동·축소하고 `user-select: none` 및 `word-break: keep-all; overflow-wrap: anywhere` 적용(지도 미표시 환경 `.no-map` 폴백 포함).
+    - `carrot-charge-payment.js`: 배터리 바(`.ccd-soc-track`) 높이를 `16px`(`border-radius: 7px`)로 키우고 시작 SOC 지점 구분선(`.ccd-soc-divider`, 폭 `3px`, 배경 여백 `2.5px`)을 바 위아래로 돌출 표시.
+    - `carrot-charge-payment.js`: 기존 `충전 세션 시간` 1행을 `충전 시작 시간`·`충전 종료 시간` 2행으로 분리하고 `~월 ~일 (요일) HH:MM` (`hourCycle: 'h23'` 24시간제) 포맷 적용.
+  - `tests/charge-payment.test.mjs`: 시작/종료 시간·배터리 바 래퍼·지도 래퍼·`⌄` 미사용 회귀 테스트 갱신.
+- 상태: `node --check` 3개 모듈, JS 회귀 38건, 헤드리스 Chrome 검증, `git diff --check` 통과. `main` 커밋·푸시 및 HA 서버 직접 반영 진행.
+
 ## 2026-12-05 — 충전 결제·차계부 저장 시 전체 아카이브 재스캔 병목 제거
 
 - 변경:

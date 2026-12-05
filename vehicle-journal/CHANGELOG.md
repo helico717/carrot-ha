@@ -1,3 +1,18 @@
+## 2026-12-05 — vehicle-journal: 충전 모달 배터리 바·시작/종료 시간·지도 내 자주 가는 충전소 알약 및 화살표 정렬 개선
+
+- 제목: `vehicle-journal: polish charge modal SOC bar, start/end timestamps, map-overlay favorites pill, and SVG chevrons`.
+- 요청:
+  1. 대시보드·차계부 자주 가는 충전소 토글 화살표(`⌄`)의 수직 치우침 및 회전 중심 흔들림 수정.
+  2. 대시보드 충전 모달의 배터리 바 두께 확대 및 시작 SOC 구분선 명확화.
+  3. 세션 시간 1행을 `충전 시작 시간`·`충전 종료 시간` 2행(`~월 ~일 (요일) HH:MM` 24시간제)으로 분리.
+  4. 자주 가는 충전소 드롭다운을 차계부처럼 지도 좌상단 소형 알약으로 이동·축소하고 모바일 넘침·선택 하이라이트·한글 어절 줄바꿈 개선(로컬 인터랙티브 프리뷰 시연 후 사용자 승인 반영).
+- 관련 파일:
+  - `custom_components/carrot_ha/frontend/carrot-charge-payment.js`: 인라인 SVG 셰브런(`.ccd-fav-chevron`), 지도 내 소형 블러 알약(`.ccd-map-wrap` `container-type: inline-size`, `min(215px, calc(100cqi - 16px))`, `word-break: keep-all; overflow-wrap: anywhere`, `user-select: none`, `.no-map` 폴백), `16px` 배터리 바(`.ccd-soc-track-wrap` + `.ccd-soc-divider`), `충전 시작 시간`/`충전 종료 시간`(`hourCycle: 'h23'`) 적용.
+  - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`, `carrot-journal-design.js`: `.favorite-chevron`을 정중앙 인라인 SVG 셰브런(`13×13` / `14×14`, `transform-origin: center`)으로 교체.
+  - `tests/charge-payment.test.mjs`: 새 UI 구조 및 `⌄` 미사용 회귀 테스트 갱신.
+- 검증: `node --check` 3개 모듈, JS 테스트 38건, 헤드리스 Chrome 검증(데스크톱/모바일, 다크/라이트, 셰브런 편차 `0.0px`, 모바일 가로 넘침 `0px`), `git diff --check` 통과.
+- 배포: `main` 커밋·푸시 후 HA 서버(`192.168.0.140`) 백업·직접 반영 진행(JS 전용 변경으로 브라우저 새로고침 적용 가능, 릴리즈·태그 미발행).
+
 ## 2026-12-05 — vehicle-journal: 충전 결제·차계부 저장 시 전체 아카이브 재스캔 병목 제거
 
 - 제목: `vehicle-journal: eliminate redundant full-archive scans during charge payment and journal saves`.

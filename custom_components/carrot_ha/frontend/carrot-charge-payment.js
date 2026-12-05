@@ -1,8 +1,9 @@
 // The editor lives outside the card tree so periodic renders preserve typing.
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PIN_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
-const STAR_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true" style="flex:none"><path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.2Z"/></svg>';
+const STAR_SVG = '<svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor" aria-hidden="true" style="flex:none"><path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.2Z"/></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><polyline points="20 6 9 17 4 12"/></svg>';
+const CHEVRON_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;flex:none"><polyline points="6 9 12 15 18 9"/></svg>';
 
 export function chargeCostLabel(totals, en=false) {
   const source=totals?.cost_source||'estimated';
@@ -150,11 +151,18 @@ export function openChargePayment(card, charge, en=false) {
   if(card.getAttribute('data-theme')==='light')dialog.setAttribute('data-theme','light');
   const numFmt=value=>Number(value).toLocaleString(en?'en-US':'ko-KR');
   const fast=data.can_mode!=null?data.can_mode===6:Boolean(data.energy_kwh&&data.duration_s&&(data.energy_kwh/(data.duration_s/3600)>11));
-  const startFmt=new Intl.DateTimeFormat(en?'en-US':'ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:card._hass?.config?.time_zone});
-  const endFmt=new Intl.DateTimeFormat(en?'en-US':'ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:card._hass?.config?.time_zone});
+  const timeFmt=new Intl.DateTimeFormat(en?'en-US':'ko-KR',{month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:card._hass?.config?.time_zone});
+  const formatChargeStamp=ts=>{
+    const d=new Date(ts);
+    if(Number.isNaN(d.getTime()))return '—';
+    if(en)return timeFmt.format(d);
+    const p=Object.fromEntries(timeFmt.formatToParts(d).map(x=>[x.type,x.value]));
+    return `${p.month}월 ${p.day}일 (${p.weekday}) ${p.hour}:${p.minute}`;
+  };
   const durMins=Math.round((data.duration_s||0)/60);
   const durStr=durMins>=60?`${Math.floor(durMins/60)}${en?'h ':'시간 '}${durMins%60}${en?'m':'분'}`:`${durMins}${en?'m':'분'}`;
-  const sessionTimeText=`${startFmt.format(new Date(data.started_at))} - ${endFmt.format(new Date(data.ended_at))}`;
+  const startTimeText=formatChargeStamp(data.started_at);
+  const endTimeText=formatChargeStamp(data.ended_at);
   const startSoc=data.start_soc_percent!=null?Math.round(data.start_soc_percent):null;
   const endSoc=data.end_soc_percent!=null?Math.round(data.end_soc_percent):null;
   const hasSoc=startSoc!=null&&endSoc!=null;
@@ -188,10 +196,12 @@ export function openChargePayment(card, charge, en=false) {
       .ccd-soc-arrow{color:var(--d-muted);font-size:15px;font-weight:600}
       .ccd-soc-delta{font-size:12px;font-weight:700;color:var(--d-green);background:var(--d-green-soft);padding:2px 7px;border-radius:6px;margin-left:2px}
       .ccd-badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:var(--d-blue-soft);color:var(--d-blue);flex-shrink:0}
-      .ccd-soc-track{position:relative;height:11px;border-radius:999px;background:var(--d-raised);overflow:hidden}
-      .ccd-soc-base{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(-45deg,rgba(59,130,246,0.32),rgba(59,130,246,0.32) 3px,rgba(59,130,246,0.12) 3px,rgba(59,130,246,0.12) 6px)}
-      .ccd-soc-added{position:absolute;top:0;bottom:0;border-radius:0 999px 999px 0;background:linear-gradient(90deg,#0ea5e9,#3b82f6)}
-      .ccd-soc-divider{position:absolute;top:-1px;bottom:-1px;width:2px;background:#38bdf8;box-shadow:0 0 4px rgba(56,189,248,0.6)}
+      .ccd-soc-track-wrap{position:relative;padding:3px 0}
+      .ccd-soc-track{position:relative;height:16px;border-radius:7px;background:var(--d-raised);overflow:hidden}
+      .ccd-soc-base{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(-45deg,rgba(59,130,246,0.34),rgba(59,130,246,0.34) 4px,rgba(59,130,246,0.12) 4px,rgba(59,130,246,0.12) 8px)}
+      .ccd-soc-added{position:absolute;top:0;bottom:0;border-radius:0 7px 7px 0;background:linear-gradient(90deg,#3b82f6,#2563eb)}
+      .ccd-soc-divider{position:absolute;top:0;bottom:0;width:3px;transform:translateX(-50%);border-radius:2px;background:#3b82f6;box-shadow:0 0 0 2.5px var(--d-bg);z-index:2;pointer-events:none}
+      .carrot-charge-dialog:not([data-theme="light"]) .ccd-soc-divider{background:#60a5fa}
       .ccd-kv-card{background:var(--d-surface);border:1px solid var(--d-border);border-radius:13px;padding:11px 14px;display:flex;flex-direction:column;gap:7px}
       .ccd-kv-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px}
       .ccd-kv-row span{color:var(--d-muted);white-space:nowrap}
@@ -216,26 +226,32 @@ export function openChargePayment(card, charge, en=false) {
       .ccd-pill-btn.blue{background:var(--d-blue-soft);border-color:rgba(59,130,246,0.35);color:var(--d-blue)}
       .ccd-search-row{display:flex;gap:6px}
       .ccd-search-row .ccd-input{flex:1;padding:8px 11px;font-size:13px;font-weight:500}
-      .ccd-map{width:100%;height:185px;border-radius:11px;overflow:hidden;border:1px solid var(--d-border);background:var(--d-raised)}
+      .ccd-map-wrap{position:relative;container-type:inline-size}
+      .ccd-map{width:100%;height:195px;border-radius:11px;overflow:hidden;border:1px solid var(--d-border);background:var(--d-raised)}
+      .ccd-map-wrap.no-map .ccd-fav-dropdown{position:static;max-width:100%}
+      .ccd-map-wrap.no-map .ccd-fav-chips{position:static;margin-top:6px;width:100%}
       .ccd-hint{font-size:11px;color:var(--d-muted);line-height:1.45;margin:0}
       .ccd-results{display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto}
       .ccd-result-item{text-align:left;padding:8px 10px;border-radius:9px;border:1px solid var(--d-border);background:var(--d-bg);color:var(--d-ink);cursor:pointer;display:flex;flex-direction:column;gap:2px}
       .ccd-result-item:hover{border-color:var(--d-blue)}
       .ccd-result-item b{font-size:12.5px}
       .ccd-result-item span{font-size:11px;color:var(--d-muted)}
-      .ccd-fav-dropdown{border:1px solid var(--d-border);border-radius:10px;background:var(--d-bg);overflow:hidden}
-      .ccd-fav-dropdown summary{list-style:none;display:flex;align-items:center;gap:6px;padding:7px 11px;font-size:12px;font-weight:650;color:var(--d-ink);cursor:pointer;user-select:none}
+      .ccd-fav-dropdown{position:absolute;top:8px;left:8px;z-index:5;width:max-content;max-width:calc(100% - 16px);user-select:none;-webkit-user-select:none}
+      .ccd-fav-dropdown summary{list-style:none;display:flex;align-items:center;gap:4.5px;padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);background:rgba(19,22,24,0.8);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:11px;line-height:1.35;font-weight:700;color:#f3f4f4;cursor:pointer;user-select:none;-webkit-user-select:none;box-shadow:0 3px 10px rgba(0,0,0,0.3)}
+      .carrot-charge-dialog[data-theme="light"] .ccd-fav-dropdown summary{background:rgba(255,255,255,0.9);color:#1b292f;border-color:rgba(15,23,42,0.12);box-shadow:0 3px 10px rgba(15,23,42,0.14)}
       .ccd-fav-dropdown summary::-webkit-details-marker{display:none}
-      .ccd-fav-dropdown summary:hover{background:var(--d-raised)}
+      .ccd-fav-dropdown summary:focus-visible{outline:2px solid var(--d-blue);outline-offset:2px}
       .ccd-fav-star{color:#f59e0b;display:inline-flex;align-items:center}
-      .ccd-fav-count{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--d-blue-soft);color:var(--d-blue)}
-      .ccd-fav-chevron{margin-left:auto;color:var(--d-muted);transition:transform .15s}
+      .ccd-fav-count{font-size:10px;font-weight:700;padding:0 4.5px;border-radius:999px;background:var(--d-blue-soft);color:var(--d-blue)}
+      .ccd-fav-chevron{margin-left:auto;color:var(--d-muted);display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;flex:none;transform-origin:center;transition:transform .18s ease}
       .ccd-fav-dropdown[open] .ccd-fav-chevron{transform:rotate(180deg)}
-      .ccd-fav-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-top:1px solid var(--d-border);max-height:120px;overflow-y:auto}
-      .ccd-fav-chip{display:inline-flex;align-items:center;border:1px solid var(--d-border);background:var(--d-raised);border-radius:999px;overflow:hidden}
-      .ccd-fav-chip:hover{border-color:var(--d-blue)}
-      .ccd-fav-pick{border:0;background:transparent;color:var(--d-ink);padding:4px 9px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
-      .ccd-fav-remove{border:0;border-left:1px solid var(--d-border);background:transparent;color:var(--d-muted);padding:4px 7px;font:inherit;font-size:12px;line-height:1;cursor:pointer}
+      .ccd-fav-chips{position:absolute;top:calc(100% + 4px);left:0;width:min(215px,calc(100cqi - 16px));max-height:128px;overflow-y:auto;overscroll-behavior:contain;padding:3px;border-radius:10px;border:1px solid var(--d-border);background:var(--d-bg);box-shadow:0 8px 24px rgba(0,0,0,0.38)}
+      .carrot-charge-dialog[data-theme="light"] .ccd-fav-chips{box-shadow:0 8px 24px rgba(15,23,42,0.18)}
+      .ccd-fav-chip{display:flex;align-items:stretch;width:100%;border-radius:7px;overflow:hidden}
+      .ccd-fav-chip+.ccd-fav-chip{border-top:1px solid var(--d-border);border-radius:0}
+      .ccd-fav-chip:hover{background:var(--d-raised)}
+      .ccd-fav-pick{flex:1;min-width:0;border:0;background:transparent;color:var(--d-ink);padding:5px 8px;font:inherit;font-size:11.5px;font-weight:600;line-height:1.35;text-align:left;word-break:keep-all;overflow-wrap:anywhere;cursor:pointer;user-select:none;-webkit-user-select:none}
+      .ccd-fav-remove{flex:0 0 26px;border:0;border-left:1px solid var(--d-border);background:transparent;color:var(--d-muted);padding:3px;font:inherit;font-size:13px;line-height:1;cursor:pointer;user-select:none;-webkit-user-select:none}
       .ccd-fav-remove:hover{color:var(--d-red)}
       .ccd-fav-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--d-ink);cursor:pointer;padding-top:2px}
       .ccd-error{color:var(--d-red);font-size:12px;min-height:16px;margin:0;padding:0 20px}
@@ -282,13 +298,16 @@ export function openChargePayment(card, charge, en=false) {
               <span class="ccd-badge">${fast?(en?'Fast':'급속'):(en?'Slow':'완속')}</span>
             </div>
             ${hasSoc?`
-            <div class="ccd-soc-track" aria-hidden="true">
-              <div class="ccd-soc-base" style="width:${startPct}%"></div>
-              <div class="ccd-soc-added" style="left:${startPct}%;width:${Math.max(2,endPct-startPct)}%"></div>
-              <div class="ccd-soc-divider" style="left:${startPct}%"></div>
+            <div class="ccd-soc-track-wrap" aria-hidden="true">
+              <div class="ccd-soc-track">
+                <div class="ccd-soc-base" style="width:${startPct}%"></div>
+                <div class="ccd-soc-added" style="left:${startPct}%;width:${Math.max(2,endPct-startPct)}%${startPct===0?';border-radius:7px':''}"></div>
+              </div>
+              ${startPct>0&&startPct<100?`<div class="ccd-soc-divider" style="left:${startPct}%"></div>`:''}
             </div>`:''}
             <div class="ccd-kv-card">
-              <div class="ccd-kv-row"><span>${en?'Session time':'충전 세션 시간'}</span><b>${esc(sessionTimeText)}</b></div>
+              <div class="ccd-kv-row"><span>${en?'Charge start':'충전 시작 시간'}</span><b>${esc(startTimeText)}</b></div>
+              <div class="ccd-kv-row"><span>${en?'Charge end':'충전 종료 시간'}</span><b>${esc(endTimeText)}</b></div>
               <div class="ccd-kv-row"><span>${en?'Duration':'충전 소요시간'}</span><b>${esc(durStr)}</b></div>
             </div>
           </div>
@@ -326,21 +345,23 @@ export function openChargePayment(card, charge, en=false) {
               <strong>${en?'Charging location':'충전 위치'}</strong>
               <button type="button" class="ccd-pill-btn" id="ccdClearLoc" ${data.location?'':'hidden'}>${en?'Remove':'위치 지우기'}</button>
             </div>
-            <details class="ccd-fav-dropdown" id="ccdFavBox" hidden>
-              <summary>
-                <span class="ccd-fav-star">${STAR_SVG}</span>
-                <span>${en?'Favorite chargers':'자주 가는 충전소'}</span>
-                <span class="ccd-fav-count" id="ccdFavCount">0</span>
-                <span class="ccd-fav-chevron" aria-hidden="true">⌄</span>
-              </summary>
-              <div class="ccd-fav-chips" id="ccdFavChips"></div>
-            </details>
             <div class="ccd-search-row">
               <input class="ccd-input plain" id="ccdPlaceQuery" type="text" placeholder="${en?'Charger or address in map area':'충전소 또는 상호명·주소'}">
               <button type="button" class="ccd-pill-btn" id="ccdPlaceSearch">${en?'Search':'검색'}</button>
             </div>
             <div id="ccdResults" class="ccd-results"></div>
-            <div id="ccdMap" class="ccd-map"></div>
+            <div class="ccd-map-wrap" id="ccdMapWrap">
+              <div id="ccdMap" class="ccd-map"></div>
+              <details class="ccd-fav-dropdown" id="ccdFavBox" hidden>
+                <summary>
+                  <span class="ccd-fav-star">${STAR_SVG}</span>
+                  <span>${en?'Favorite chargers':'자주 가는 충전소'}</span>
+                  <span class="ccd-fav-count" id="ccdFavCount">0</span>
+                  <span class="ccd-fav-chevron" aria-hidden="true">${CHEVRON_SVG}</span>
+                </summary>
+                <div class="ccd-fav-chips" id="ccdFavChips"></div>
+              </details>
+            </div>
             <p id="ccdLocHint" class="ccd-hint"></p>
             <div class="ccd-field">
               <label class="ccd-label" for="ccdLocName">
@@ -575,6 +596,7 @@ export function openChargePayment(card, charge, en=false) {
       });
     } catch (err) {
       $('ccdMap').style.display = 'none';
+      $('ccdMapWrap')?.classList.add('no-map');
       locHintEl.textContent = err?.message || (en ? 'Map unavailable.' : '지도를 표시할 수 없습니다.');
     }
   });
@@ -611,6 +633,19 @@ export function openChargePayment(card, charge, en=false) {
     dialog.close(); dialog.remove(); card._chargePaymentEditor = null;
     card.shadowRoot.querySelector(`[data-charge-payment="${card.charges.findIndex(e=>e.data?.payment_id===data.payment_id)}"]`)?.focus({preventScroll:true});
   };
+  dialog.addEventListener('click', e => {
+    const box = $('ccdFavBox');
+    if (box?.open && !box.contains(e.target)) box.open = false;
+  });
+  dialog.addEventListener('keydown', e => {
+    const box = $('ccdFavBox');
+    if (e.key === 'Escape' && box?.open) {
+      e.preventDefault(); e.stopPropagation();
+      box.open = false;
+      box.querySelector('summary')?.focus();
+    }
+  }, true);
+  $('ccdFavBox').querySelector('summary').onclick = e => { if (pending) e.preventDefault(); };
   dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
   cancelBtn.onclick = close; closeBtn.onclick = close;
 
