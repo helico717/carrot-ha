@@ -793,25 +793,43 @@ class Archive(ChargeCosts):
         can_sample_times = []
         if parsed:
             from datetime import timedelta
-            min_time = (min(parsed) - timedelta(minutes=5)).isoformat()
-            max_time = (max(parsed) + timedelta(minutes=5)).isoformat()
+            pad = timedelta(minutes=6)
 
             with self.connect() as db:
                 from .state_projection import samples as state_samples
-                # Preserve the old julianday boundary semantics (millisecond
-                # rounding) while bounding the indexed UTC text range first.
-                lower = (min(parsed)-timedelta(minutes=5, seconds=1)).isoformat()
-                upper = (max(parsed)+timedelta(minutes=5, seconds=1)).isoformat()
+                span = db.execute(
+                    'SELECT MIN(observed), MAX(observed) FROM events_state_projection WHERE device=?',
+                    (device,),
+                ).fetchone()
                 rows = []
-                for observed, event in state_samples(db, device, lower, upper, (min_time,max_time)):
-                    v=event['data']; measured=v['field_measured_at']; wh=v.get('battery_wh'); soc=v.get('soc_percent')
-                    candidate=v.get(display_soc.KEY)
-                    if soc is None and wh is None and candidate is None:
-                        continue
-                    ts=(measured.get('battery_wh') if wh is not None else measured.get('soc_percent'))
-                    ts=ts if ts is not None else v.get('measured_at')
-                    ts=ts if ts is not None else observed
-                    rows.append((ts,soc,wh,candidate,measured.get(display_soc.KEY),observed))
+                if span and span[0] and span[1]:
+                    try:
+                        span_lo = _parse_ts(span[0]) - pad
+                        span_hi = _parse_ts(span[1]) + pad
+                    except (ValueError, TypeError):
+                        span_lo = span_hi = None
+                    intervals = sorted(
+                        (t - pad, t + pad)
+                        for t in parsed
+                        if span_lo is None or (t + pad >= span_lo and t - pad <= span_hi)
+                    )
+                    merged = []
+                    for lo, hi in intervals:
+                        if merged and lo <= merged[-1][1]:
+                            merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+                        else:
+                            merged.append((lo, hi))
+                    for lo, hi in merged:
+                        lo_s, hi_s = lo.isoformat(), hi.isoformat()
+                        for observed, event in state_samples(db, device, lo_s, hi_s, (lo_s, hi_s)):
+                            v=event['data']; measured=v['field_measured_at']; wh=v.get('battery_wh'); soc=v.get('soc_percent')
+                            candidate=v.get(display_soc.KEY)
+                            if soc is None and wh is None and candidate is None:
+                                continue
+                            ts=(measured.get('battery_wh') if wh is not None else measured.get('soc_percent'))
+                            ts=ts if ts is not None else v.get('measured_at')
+                            ts=ts if ts is not None else observed
+                            rows.append((ts,soc,wh,candidate,measured.get(display_soc.KEY),observed))
 
             for ts_str, soc, wh, candidate, candidate_at, observed in rows:
                 if soc is None and wh is None and candidate is None:

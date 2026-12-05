@@ -141,5 +141,18 @@ class TestChargeSocEnrichment(unittest.TestCase):
         self.assertEqual(data['start_soc_percent'], 20)
         self.assertEqual(data['end_soc_percent'], 30)
 
+    def test_enrich_ignores_distant_gap_states_across_multi_month_charges(self):
+        # Old charge 60 days ago (expired states) + today charge + unrelated gap states 10 days ago
+        self.archive.put(self._make_state('gap_mid', -86400 * 10, 55.0))
+        self.archive.put(self._make_state('s_now_1', -15, 25.0))
+        self.archive.put(self._make_state('s_now_2', 3615, 75.0))
+        old_charge = self._make_charge('c_old', -86400 * 60, -86400 * 60 + 3600, 15.6, 3600)
+        now_charge = self._make_charge('c_now', 0, 3600, 39.0, 3600)
+        enriched = self.archive.enrich_charges_soc(self.device, [old_charge, now_charge], capacity_kwh=78.0)
+        self.assertTrue(enriched[0]['data'].get('soc_retroactive_estimated'))
+        self.assertEqual(enriched[1]['data'].get('start_soc_percent'), 25.0)
+        self.assertEqual(enriched[1]['data'].get('end_soc_percent'), 75.0)
+        self.assertFalse(enriched[1]['data'].get('soc_retroactive_estimated'))
+
 if __name__ == '__main__':
     unittest.main()

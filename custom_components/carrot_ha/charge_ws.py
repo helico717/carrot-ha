@@ -16,8 +16,8 @@ async def _write(hass, connection, msg, actual, exclusion=False, details=None):
     try:
         async with runtime['lock']:
             if 'journal' in runtime:
-                from .vehicle_journal.source import sync
-                await hass.async_add_executor_job(sync,runtime['archive'],runtime['journal'],True)
+                from .vehicle_journal.source import sync, sync_payment_group
+                await hass.async_add_executor_job(sync, runtime['archive'], runtime['journal'])
             if exclusion:
                 result = await hass.async_add_executor_job(
                     runtime['archive'].set_charge_excluded,
@@ -29,7 +29,8 @@ async def _write(hass, connection, msg, actual, exclusion=False, details=None):
                     runtime['entry'].data['device_id'], msg['payment_id'], msg['source_event_ids'],
                     msg['expected_version'], actual, None, details)
             if 'journal' in runtime:
-                await hass.async_add_executor_job(sync,runtime['archive'],runtime['journal'],True)
+                await hass.async_add_executor_job(
+                    sync_payment_group, runtime['archive'], runtime['journal'], msg['payment_id'])
             try:
                 await refresh_runtime_costs(hass, runtime)
             except Exception:

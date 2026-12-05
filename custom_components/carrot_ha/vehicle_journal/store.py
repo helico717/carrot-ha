@@ -220,6 +220,80 @@ class Journal:
              data.get('actual_krw'),data.get('estimated_krw'),owner,payment,version,data.get('memo','')))
         self._dirty(db,[data['date']])
 
+    def _project_charge_group(self, db, group):
+        data = group['data']; source = group['event_id']; key = self.identity('expense',source)
+        override = db.execute('SELECT extra_json,status FROM records WHERE vehicle_id=? AND id=?',(self.vehicle,key)).fetchone()
+        extra=json.loads(override[0]) if override else {}
+        if extra.get('journal_override') and not extra.get('payment_linked'):
+            return key
+        value = dict(date=data['accounting_date'],category='charging',actual_krw=data['actual_cost_krw'],
+                     estimated_krw=data['estimated_cost_krw'])
+        if extra.get('payment_linked') and extra.get('input'):
+            local=extra['input']
+            value.update(date=local.get('date',value['date']),memo=local.get('memo',''),subcategory=local.get('subcategory'))
+            local['actual_krw']=data['actual_cost_krw']
+            if 'billed_charge_kwh' in data:local['billed_charge_kwh']=data['billed_charge_kwh']
+            elif data['actual_cost_krw'] is None:local.pop('billed_charge_kwh',None)
+            if 'unit_price_krw' in data and 'configured_unit_price' in data:local['unit_price_krw']=data['unit_price_krw']
+            elif data['actual_cost_krw'] is None:local.pop('unit_price_krw',None)
+            if 'location' in data:
+                if data['location'] is not None:
+                    extra['location']=data['location'];local['location']=data['location'];extra['location_user_override']=True
+                else:
+                    extra.pop('location',None);local.pop('location',None);extra['location_user_override']=True
+            extra['input']=local
+            db.execute('UPDATE records SET extra_json=? WHERE vehicle_id=? AND id=?',(encode(extra),self.vehicle,key))
+        elif any(k in data for k in ('billed_charge_kwh','location')) or ('configured_unit_price' in data and 'unit_price_krw' in data):
+            local=dict(extra.get('input') or {},kind='expense',date=value['date'],category='charging',actual_krw=data['actual_cost_krw'])
+            if 'billed_charge_kwh' in data:local['billed_charge_kwh']=data['billed_charge_kwh']
+            if 'unit_price_krw' in data and 'configured_unit_price' in data:local['unit_price_krw']=data['unit_price_krw']
+            if 'location' in data:
+                if data['location'] is not None:
+                    extra['location']=data['location'];local['location']=data['location'];extra['location_user_override']=True
+                else:
+                    extra.pop('location',None);local.pop('location',None);extra['location_user_override']=True
+            extra['input']=local
+            db.execute('UPDATE records SET extra_json=? WHERE vehicle_id=? AND id=?',(encode(extra),self.vehicle,key))
+        self._record(db,key,'expense','automatic',value,source,
+                     override[1] if override and extra.get('journal_override') and override[1]=='deleted' else ('excluded' if data.get('excluded') else 'active'),{'origin':'automatic','cost_source':data['cost_source']})
+        extra.update(payment_linked=True,payment_source_ids=data['source_event_ids'])
+        if 'configured_unit_price' in data:
+            extra['configured_unit_price'] = data['configured_unit_price']
+        else:
+            extra.pop('configured_unit_price', None)
+        db.execute('UPDATE records SET extra_json=? WHERE vehicle_id=? AND id=?',(encode(extra),self.vehicle,key))
+        self._expense(db,key,value,'ha_charge_payment',source,data['payment_version'])
+        db.execute('DELETE FROM expense_members WHERE vehicle_id=? AND expense_id=?',(self.vehicle,key))
+        for member in data['source_event_ids']:
+            charge_key=self.identity('charge',member)
+            if db.execute('SELECT 1 FROM mobility WHERE vehicle_id=? AND record_id=?',(self.vehicle,charge_key)).fetchone():
+                db.execute('INSERT INTO expense_members VALUES (?,?,?)',(self.vehicle,key,charge_key))
+        return key
+
+    def project_payment_group(self, group, generation=None):
+        """Project a single charge payment edit without re-importing all historical trips."""
+        with self.lock:
+            with self.connect() as db:
+                key = self.identity('expense', group['event_id'])
+                old_days = [r[0] for r in db.execute(
+                    'SELECT accounting_date FROM expenses WHERE vehicle_id=? AND record_id=?',
+                    (self.vehicle, key))]
+                self._project_charge_group(db, group)
+                self._dirty(db, old_days)
+            self.aggregate()
+            if generation is not None:
+                with self.connect() as db:
+                    basis = getattr(self, 'soc_capacity_kwh', None)
+                    db.execute('''INSERT INTO sync_state VALUES (?,?,?,'complete',NULL,?)
+                        ON CONFLICT(vehicle_id,source_kind) DO UPDATE SET cursor_json=excluded.cursor_json,
+                        phase='complete',last_error=NULL,updated_at=excluded.updated_at''',
+                        (self.vehicle, 'archive', encode({
+                            'generation': generation,
+                            'soc_capacity_kwh': basis,
+                            'display_soc_version': DISPLAY_SOC_VERSION,
+                            'charge_edit_version': 1,
+                        }), now()))
+
     def import_snapshot(self, trips, charges, groups, deleted, generation):
         """Consume a consistent local source snapshot. Raw retention is not deletion."""
         with self.lock:
@@ -241,56 +315,7 @@ class Journal:
             with self.connect() as db:
                 old_days = [r[0] for r in db.execute('''SELECT accounting_date FROM expenses
                     WHERE vehicle_id=? AND payment_owner='ha_charge_payment' ''',(self.vehicle,))]
-                live_group_ids=[]
-                for group in groups:
-                    data = group['data']; source = group['event_id']; key = self.identity('expense',source)
-                    live_group_ids.append(key)
-                    override = db.execute('SELECT extra_json,status FROM records WHERE vehicle_id=? AND id=?',(self.vehicle,key)).fetchone()
-                    extra=json.loads(override[0]) if override else {}
-                    if extra.get('journal_override') and not extra.get('payment_linked'):
-                        continue
-                    value = dict(date=data['accounting_date'],category='charging',actual_krw=data['actual_cost_krw'],
-                                 estimated_krw=data['estimated_cost_krw'])
-                    if extra.get('payment_linked') and extra.get('input'):
-                        local=extra['input']
-                        value.update(date=local.get('date',value['date']),memo=local.get('memo',''),subcategory=local.get('subcategory'))
-                        local['actual_krw']=data['actual_cost_krw']
-                        if 'billed_charge_kwh' in data:local['billed_charge_kwh']=data['billed_charge_kwh']
-                        elif data['actual_cost_krw'] is None:local.pop('billed_charge_kwh',None)
-                        if 'unit_price_krw' in data and 'configured_unit_price' in data:local['unit_price_krw']=data['unit_price_krw']
-                        elif data['actual_cost_krw'] is None:local.pop('unit_price_krw',None)
-                        if 'location' in data:
-                            if data['location'] is not None:
-                                extra['location']=data['location'];local['location']=data['location'];extra['location_user_override']=True
-                            else:
-                                extra.pop('location',None);local.pop('location',None);extra['location_user_override']=True
-                        extra['input']=local
-                        db.execute('UPDATE records SET extra_json=? WHERE vehicle_id=? AND id=?',(encode(extra),self.vehicle,key))
-                    elif any(k in data for k in ('billed_charge_kwh','location')) or ('configured_unit_price' in data and 'unit_price_krw' in data):
-                        local=dict(extra.get('input') or {},kind='expense',date=value['date'],category='charging',actual_krw=data['actual_cost_krw'])
-                        if 'billed_charge_kwh' in data:local['billed_charge_kwh']=data['billed_charge_kwh']
-                        if 'unit_price_krw' in data and 'configured_unit_price' in data:local['unit_price_krw']=data['unit_price_krw']
-                        if 'location' in data:
-                            if data['location'] is not None:
-                                extra['location']=data['location'];local['location']=data['location'];extra['location_user_override']=True
-                            else:
-                                extra.pop('location',None);local.pop('location',None);extra['location_user_override']=True
-                        extra['input']=local
-                        db.execute('UPDATE records SET extra_json=? WHERE vehicle_id=? AND id=?',(encode(extra),self.vehicle,key))
-                    self._record(db,key,'expense','automatic',value,source,
-                                 override[1] if override and extra.get('journal_override') and override[1]=='deleted' else ('excluded' if data.get('excluded') else 'active'),{'origin':'automatic','cost_source':data['cost_source']})
-                    extra.update(payment_linked=True,payment_source_ids=data['source_event_ids'])
-                    if 'configured_unit_price' in data:
-                        extra['configured_unit_price'] = data['configured_unit_price']
-                    else:
-                        extra.pop('configured_unit_price', None)
-                    db.execute('UPDATE records SET extra_json=? WHERE vehicle_id=? AND id=?',(encode(extra),self.vehicle,key))
-                    self._expense(db,key,value,'ha_charge_payment',source,data['payment_version'])
-                    db.execute('DELETE FROM expense_members WHERE vehicle_id=? AND expense_id=?',(self.vehicle,key))
-                    for member in data['source_event_ids']:
-                        charge_key=self.identity('charge',member)
-                        if db.execute('SELECT 1 FROM mobility WHERE vehicle_id=? AND record_id=?',(self.vehicle,charge_key)).fetchone():
-                            db.execute('INSERT INTO expense_members VALUES (?,?,?)',(self.vehicle,key,charge_key))
+                live_group_ids = [self._project_charge_group(db, group) for group in groups]
                 for (old_key,) in db.execute("SELECT id FROM records WHERE vehicle_id=? AND kind='expense' AND origin='automatic' AND status!='superseded'",(self.vehicle,)).fetchall():
                     if old_key not in live_group_ids:
                         db.execute("UPDATE records SET status='superseded',version=version+1 WHERE vehicle_id=? AND id=?",(self.vehicle,old_key))
