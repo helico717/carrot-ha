@@ -1,3 +1,14 @@
+## 2026-12-05 — 대시보드 일일 배터리 잔량 선+영역 그래프 전환 및 호버/터치 스크러버 추가
+
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-battery-chart.js` (신규), `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`:
+    - `충전` 탭의 `선택한 날짜의 배터리 잔량`(15분/96슬롯 및 레거시 24슬롯, 상단 7일 사용량 막대는 유지)을 Fritsch-Carlson 단조 3차 보간 SVG 선+영역 그래프로 전환.
+    - 상태별 스타일 구분 적용: 충전중(기존 초록 밴드·번개 유지 + 초록 실선/채움), 주행 중(파랑 실선), 주차 실측(회색 실선), 마지막 확인값(회색 점선·연한 채움), `30% 미만`(주황)·`15% 미만`(빨강), 기록 없는 공백 구간 분리 및 단독/종료 지점 도트 표시.
+    - 마우스/터치 포인터 스크러버(`.hours-scrubber`)를 추가해 시간대·상태·정수 반올림 SOC(`socDisplay`) 플로팅 툴팁 표시(좌우 끝 클램핑 포함).
+    - 한국어/영어 대시보드 중복을 없애기 위해 공용 모듈(`carrot-battery-chart.js`)로 CSS·SVG 빌더·스크러버 바인딩을 분리.
+  - `tests/dashboard-battery-intervals.test.mjs`: `ko`/`en` SVG 선+영역 경로·상태 클래스·공백·스크러버 슬롯 메타데이터 회귀 테스트 2건 추가.
+- 상태: `node --check` 3개 모듈, Node 회귀 테스트 28건(기존 `trip-ui.test.mjs`는 기존 실패 1건으로 이번 변경 외), 헤드리스 Chrome 프로덕션 모듈 검증(`ko`/`en`, `desktop`/`mobile` 390px, `dark`/`light`, 스크러버 툴팁·가로 넘침 0px), `git diff --check` 통과. `main` 커밋·푸시 및 HA 서버 직접 반영 진행.
+
 ## 2026-12-05 — 충전 모달 배터리 바·시작/종료 시간·지도 내 자주 가는 충전소 알약 및 화살표 정렬 개선
 
 - 변경:
