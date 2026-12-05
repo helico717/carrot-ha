@@ -16,7 +16,7 @@ export const BATTERY_LINE_CHART_CSS = `
 .hours.hours-line-mode .hour.charging:before{display:none}
 .hours.hours-line-mode .charge-run-wrap>em{z-index:4}
 .hours-line-svg{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
-.hours-line-stroke{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.hours-line-stroke{fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .hours-line-stroke.state-charge{stroke:var(--line-charge)}
 .hours-line-stroke.state-drive{stroke:var(--line-drive)}
 .hours-line-stroke.state-park{stroke:var(--line-park)}
@@ -41,7 +41,7 @@ export const BATTERY_LINE_CHART_CSS = `
 .hours-scrub-tip .tip-soc{font-weight:700;font-variant-numeric:tabular-nums}
 .line-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .line-key{display:inline-flex;align-items:center;gap:5px;font-weight:600}
-.line-key i{display:inline-block;width:14px;height:0;border-top:2.5px solid currentColor;border-radius:2px}
+.line-key i{display:inline-block;width:14px;height:0;border-top:3px solid currentColor;border-radius:2px}
 .line-key.charge{color:var(--line-charge)}.line-key.drive{color:var(--line-drive)}.line-key.park{color:var(--line-park)}.line-key.low{color:var(--line-low)}.line-key.crit{color:var(--line-crit)}
 `;
 

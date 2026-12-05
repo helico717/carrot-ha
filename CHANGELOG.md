@@ -1,3 +1,9 @@
+## 2026-12-05 — 일일 배터리 잔량 선 그래프 선 굵기 상향 조정
+
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-battery-chart.js`: `.hours-line-stroke` 선 굵기를 `2.4px` → `3.2px`로, 범례 선 아이콘(`.line-key i`)을 `2.5px` → `3px`로 살짝 두껍게 조정해 가독성 개선.
+- 상태: `node --check`, JS 회귀 28건, 헤드리스 Chrome 검증, `git diff --check` 통과. `main` 커밋·푸시 및 HA 서버 직접 반영 완료.
+
 ## 2026-12-05 — 일일 배터리 잔량 그래프 '주차 실측·마지막 확인값' → '주차중' 단일 회색 실선 통합
 
 - 변경:
