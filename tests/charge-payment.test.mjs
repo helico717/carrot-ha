@@ -60,17 +60,22 @@ test('graph correction refresh follows independent live totals without cloud req
   assert(calls.every(url=>!url.includes('refresh=1')));
 });
 
-test('charge payment editor hides hidden elements, removes GPS pin button, and shows only session & duration', async () => {
+test('charge payment editor hides hidden elements, removes GPS pin button, and shows start/end & duration', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../custom_components/carrot_ha/frontend/carrot-charge-payment.js', import.meta.url), 'utf8');
   assert(src.includes('.carrot-charge-dialog [hidden]{display:none!important}'));
   assert(!src.includes('ccdUseGps'));
   assert(!src.includes('이 위치로 핀 꽂기'));
-  assert(src.includes('충전 세션 시간'));
+  assert(src.includes('충전 시작 시간'));
+  assert(src.includes('충전 종료 시간'));
   assert(src.includes('충전 소요시간'));
+  assert(!src.includes('충전 세션 시간'));
   assert(!src.includes('배터리 / 추정'));
+  assert(src.includes('ccd-soc-track-wrap'));
+  assert(src.includes('ccd-map-wrap'));
   assert(src.includes('id="ccdFavBox"'));
   assert(src.includes('ccdFavCount'));
+  assert(!src.includes('⌄'));
 });
 
 test('charge payment editor provides save/delete progress states without emojis', async () => {
