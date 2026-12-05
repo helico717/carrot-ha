@@ -6,7 +6,7 @@
   - `custom_components/carrot_ha/frontend/carrot-charge-payment.js`: `#ccdSave`·`#ccdDelete` 버튼에 `.ccd-btn-progress`·`.ccd-progress-fill`·`.ccd-spinner`·`.ccd-check-icon`(인라인 SVG) 추가. 단계별 상태(`즐겨찾기 저장 중...` → `기록 저장 중...` → `저장 완료`, `삭제 중...` → `삭제 완료`)와 진행 중 입력·닫기·취소·지도/즐겨찾기 클릭 잠금, 실패 시 원복 처리, 다크/라이트·영문(`Saving favorite...` / `Saving record...` / `Saved`) 지원. `confirmChargeDeletion` 확인 버튼에도 `삭제 중...` 상태 추가.
   - `tests/charge-payment.test.mjs`: 진행 상태 요소·문구·오버플로 클리핑·이모지 미사용 회귀 테스트 추가.
 - 검증: `node --check`, JS 테스트 38건(`charge-payment.test.mjs` 10건 포함), Python 테스트 56건(`PYTHONPATH=tests`; 로컬 Python 환경에 `aiohttp` 미설치로 `test_direct_receiver.py` 제외), 헤드리스 Chrome 검증, `git diff --check` 통과.
-- 배포: `main` 커밋·푸시 후 HA 서버(`192.168.0.140`) 백업·직접 반영 예정(JS 전용 변경으로 브라우저 새로고침 적용 가능, 릴리즈·태그 미발행).
+- 배포: `main`(`5ddad14`) 푸시 완료 후 HA 서버(`192.168.0.140`) 기존 파일 백업(`/config/carrot_ha/deployment-backups/5ddad14af8ef9e44e818794c0cba47cf44da1174/carrot-charge-payment.js`) 및 반영 완료(`SHA-256 d9b788ce590882da59d9cd75933aa6a71d37cae1656024d607875636c01b45d0` 일치, `/api/carrot_ha/frontend-version` `0.9.1-7cd9ab18b570` 확인). JS 전용 변경으로 HA 재시작 없이 브라우저 새로고침으로 적용되며, 실사용 브라우저 동작 확인은 대기 중(릴리즈·태그 미발행).
 
 ## 2026-12-02 — vehicle-journal: HA 서버 전체 반영·재시작 및 라이브 대시보드 최종 검증 완료
 
