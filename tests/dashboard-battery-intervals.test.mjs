@@ -27,14 +27,19 @@ for(const lang of ['ko','en']){
   const html=c.batteryHistory();
   assert.match(html,/class="hours quarter-hour hours-line-mode"/);
   assert.match(html,/class="hours-line-svg"/);
+  assert.match(html,/hours-line-stroke state-park/);
   assert.match(html,/hours-line-stroke state-drive/);
   assert.match(html,/hours-line-stroke state-low/);
   assert.match(html,/hours-line-stroke state-crit/);
   assert.match(html,/hours-line-stroke state-charge/);
+  assert.doesNotMatch(html,/state-last|line-key last/);
+  assert.match(html,lang==='ko'?/주차중/:/>Parked</);
   assert.match(html,/class="hours-end-dot"/);
   assert.match(html,/class="hours-iso-dot"/);
   assert.match(html,/class="hours-scrubber"/);
   assert.equal(c._batteryHoverSlots.length,96);
+  assert.equal(c._batteryHoverSlots[0].state,'park');
+  assert.equal(c._batteryHoverSlots[0].label,lang==='ko'?'주차중':'Parked');
   assert.equal(c._batteryHoverSlots[6].soc,null);
  });
 }

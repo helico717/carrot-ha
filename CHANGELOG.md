@@ -1,3 +1,10 @@
+## 2026-12-05 — 일일 배터리 잔량 그래프 '주차 실측·마지막 확인값' → '주차중' 단일 회색 실선 통합
+
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-battery-chart.js`: `last_known` 구간 점선(`.state-last`) 및 별도 범례(`마지막 확인값` / `Last known`)를 제거하고 주차 측정값과 동일하게 `주차중`(EN: `Parked`) 회색 실선·단일 범례로 통합(호버 툴팁 레이블 및 안내 문구 포함).
+  - `tests/dashboard-battery-intervals.test.mjs`: `last_known` 슬롯이 `state-park` 실선 및 `주차중`/`Parked` 레이블로 합쳐지는지 검증 추가.
+- 상태: `node --check`, JS 회귀 28건, 헤드리스 Chrome 검증, `git diff --check` 통과. `main` 커밋·푸시 및 HA 서버 직접 반영 완료.
+
 ## 2026-12-05 — 대시보드 일일 배터리 잔량 선+영역 그래프 전환 및 호버/터치 스크러버 추가
 
 - 변경:
