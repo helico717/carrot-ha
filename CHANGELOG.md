@@ -1,3 +1,12 @@
+## 2026-12-05 — 충전 결제·차계부 저장 시 전체 아카이브 재스캔 병목 제거
+
+- 변경:
+  - `custom_components/carrot_ha/charge_ws.py` (`_write`): 저장 전 `sync(..., force=True)`를 `force=False`로, 저장 후 `sync(..., force=True)`를 단일 결제 그룹 증분 동기화(`sync_payment_group`)로 교체해 매 저장마다 404 MB 아카이브 전체 주행·상태를 2회 재스캔하던 병목 제거.
+  - `custom_components/carrot_ha/vehicle_journal/store.py`, `source.py`: `_project_charge_group` 공통 헬퍼 추출, `project_payment_group` 및 `sync_payment_group` 추가(메타 불일치·그룹 미발견 시 전체 `sync` 자동 폴백). `snapshot()`의 주행 조회에서 비압축 주행 행에 대한 불필요한 `carrot_unpack` Python UDF 호출 생략(`CASE WHEN instr(body,'_carrot_archive_v1')>0`). `sqlite3.connect`에 `contextlib.closing` 적용해 연결 누수 방지.
+  - `custom_components/carrot_ha/storage.py` (`enrich_charges_soc`): 전체 충전 기간(`min~max`)의 `events_state_projection` 일괄 스캔(HA 실측 22,049행 / 743 ms) 대신, 실제 `state` 보유 구간과 겹치는 충전 경계 ±6분 병합 구간만 인덱스 조회(HA 실측 439행 / 25.4 ms)하도록 최적화.
+  - `vehicle-journal/tests/test_save_latency.py`, `tests/test_charge_soc_enrichment.py`: 단일 결제 증분 동기화(`snapshot.call_count == 0`) 및 다개월 공백 `state` 제외 회귀 테스트 추가.
+- 상태: `py_compile`, `test_save_latency.py`·`test_charge_soc_enrichment.py`·`test_charge_payments.py`·`test_charge_payment_api.py` 59건, `test_payment_sync.py` 12건, `test_cloud_live.py`·`test_incremental_sync.py`·`test_history_cache.py`·`test_trip_energy.py` 25건, JS 회귀 38건, `git diff --check` 통과. `main` 커밋·푸시 후 HA 서버 직접 반영 진행(Python 변경 포함으로 HA 재시작 필요).
+
 ## 2026-12-05 — 대시보드 충전 기록 수정 모달 저장·삭제 진행 상태 표시 추가
 
 - 변경:

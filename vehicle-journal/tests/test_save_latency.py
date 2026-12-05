@@ -98,6 +98,23 @@ class SaveTests(unittest.TestCase):
             self.assertEqual(snapshot.call_count, 1)
         self.assertEqual(self.journal.synced_soc_basis(), 70)
 
+    def test_dashboard_payment_group_sync_skips_full_snapshot(self):
+        group = self.archive.charge_history('car')[0]['data']
+        loc = {'name': '테스트 충전소', 'address': '서울시 중구', 'latitude': 37.56, 'longitude': 126.97, 'provider': 'kakao', 'selection_source': 'manual'}
+        self.archive.set_charge_payment(
+            'car', group['payment_id'], group['source_event_ids'], group['payment_version'],
+            9876, details={'billed_charge_kwh': 31.5, 'unit_price_krw': 314, 'location': loc}
+        )
+        with patch.object(source, 'snapshot', wraps=source.snapshot) as snapshot:
+            self.assertTrue(source.sync_payment_group(self.archive, self.journal, group['payment_id']))
+            self.assertEqual(snapshot.call_count, 0)
+        row = next(r for r in self.journal.query('2026-09-01', '2026-09-30')['records'] if r['id'] == self.key)
+        self.assertEqual(row['actual_krw'], 9876)
+        self.assertEqual(row['billed_charge_kwh'], 31.5)
+        self.assertEqual(row['location']['name'], '테스트 충전소')
+        self.assertEqual(self.journal.query('2026-09-01', '2026-09-01')['totals']['categories']['charging']['actual_krw'], 9876)
+        self.assertFalse(source.sync(self.archive, self.journal))
+
 
 class TimingPrivacyTests(unittest.TestCase):
     def test_slow_save_logs_only_stage_durations(self):

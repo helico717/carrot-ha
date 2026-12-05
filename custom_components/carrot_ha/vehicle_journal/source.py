@@ -23,7 +23,9 @@ def snapshot(archive, journal):
         generation=generation[0] if generation else 0
         derived={key:json.loads(body) for key,body in db.execute('SELECT id,body FROM trip_derivations WHERE device=?',(journal.device,))}
         energy={key:(distance,kwh) for key,distance,kwh in db.execute('SELECT id,distance_km,energy_kwh FROM trip_energy WHERE device=?',(journal.device,))}
-        rows=db.execute('''SELECT id,json_remove(carrot_unpack(body),'$.data.route','$.data.cloud_raw_trip.route')
+        rows=db.execute('''SELECT id,json_remove(
+                CASE WHEN instr(body,'_carrot_archive_v1')>0 THEN carrot_unpack(body) ELSE body END,
+                '$.data.route','$.data.cloud_raw_trip.route')
             FROM events WHERE device=? AND kind='trip' ORDER BY observed,id''',(journal.device,))
         for source,body in rows:
             event=json.loads(body);data=event['data']
@@ -103,8 +105,34 @@ def sync(archive, journal, force=False):
         facts=snapshot(archive,journal)
         journal.import_snapshot(*facts)
         # Bypass Archive.connect tracking for queue acknowledgement itself.
+        from contextlib import closing
         import sqlite3
-        with sqlite3.connect(archive.path,timeout=15) as db:
+        with closing(sqlite3.connect(archive.path,timeout=15)) as db, db:
             db.execute('UPDATE journal_outbox SET acknowledged=? WHERE device=? AND generation=?',
                        (facts[-1],journal.device,facts[-1]))
+        return True
+
+
+def sync_payment_group(archive, journal, payment_id):
+    """Project one updated payment group without rescanning all historical trips."""
+    with journal.lock:
+        from .payment_sync import reconcile
+        reconcile(archive, journal)
+        with archive.connect() as db:
+            row = db.execute('SELECT generation,acknowledged FROM journal_outbox WHERE device=?',
+                             (journal.device,)).fetchone()
+            generation = row[0] if row else 0
+            groups = archive._charge_groups(db, journal.device)
+        group = next((g for g in groups if g['event_id'] == payment_id), None)
+        if (group is None
+                or journal.synced_soc_basis() != soc_basis(journal)
+                or journal.synced_display_soc_version() != display_soc.VERSION
+                or journal.synced_charge_edit_version() != 1):
+            return sync(archive, journal, True)
+        journal.project_payment_group(group, generation)
+        from contextlib import closing
+        import sqlite3
+        with closing(sqlite3.connect(archive.path, timeout=15)) as db, db:
+            db.execute('UPDATE journal_outbox SET acknowledged=? WHERE device=? AND generation=?',
+                       (generation, journal.device, generation))
         return True

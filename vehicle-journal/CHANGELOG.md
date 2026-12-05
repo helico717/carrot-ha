@@ -1,3 +1,15 @@
+## 2026-12-05 — vehicle-journal: 충전 결제·차계부 저장 시 전체 아카이브 재스캔 병목 제거
+
+- 제목: `vehicle-journal: eliminate redundant full-archive scans during charge payment and journal saves`.
+- 요청: 대시보드 충전 기록 수정 및 차계부 저장 속도가 1초를 넘겨 느리게 느껴지는 원인 조사 및 최적화 요청(사용자 프리뷰 생략 승인).
+- 관련 파일:
+  - `custom_components/carrot_ha/charge_ws.py`: `_write`에서 저장 전·후 `sync(..., True)` 2회 강제 스캔을 `sync(...)`(저장 전) + `sync_payment_group(...)`(저장 후 해당 `payment_id` 1건만 차계부·일별 요약에 증분 투영)로 변경.
+  - `custom_components/carrot_ha/vehicle_journal/store.py`, `source.py`: `_project_charge_group` 공용화, `project_payment_group` 및 `sync_payment_group` 추가, `snapshot()`의 비압축 `trip` 행 `carrot_unpack` 우회, `closing(sqlite3.connect(...))` 적용.
+  - `custom_components/carrot_ha/storage.py`: `enrich_charges_soc()`를 `events_state_projection` 실제 보유 범위와 겹치는 충전 경계 ±6분 병합 구간만 조회하도록 최적화(HA DB 실측 `state_samples`: 22,049행 743.1 ms → 병합 구간 439행 25.4 ms).
+  - `vehicle-journal/tests/test_save_latency.py`, `tests/test_charge_soc_enrichment.py`: `sync_payment_group`의 `snapshot.call_count == 0` 검증 및 공백 구간 `state` 무시 검증 추가.
+- 검증: `py_compile`, `test_save_latency.py`·`test_charge_soc_enrichment.py`·`test_charge_payments.py`·`test_charge_payment_api.py` 59건, `test_payment_sync.py` 12건, `test_cloud_live.py`·`test_incremental_sync.py`·`test_history_cache.py`·`test_trip_energy.py` 25건, JS 회귀 38건, `git diff --check` 통과(`test_journal.py`는 Windows `tearDown` 임시파일 잠금 1건 제외 나머지 통과, `test_direct_receiver.py`는 `aiohttp` 미설치로 제외).
+- 배포: `main` 커밋·푸시 후 HA 서버(`192.168.0.140`) 백업·직접 반영 진행(Python 변경으로 사용자 HA Core 재시작 필요, 릴리즈·태그 미발행).
+
 ## 2026-12-05 — vehicle-journal: 대시보드 충전 기록 수정 모달 저장·삭제 진행 상태 표시 추가
 
 - 제목: `vehicle-journal: add progress spinner and status feedback to charge modal save/delete buttons`.
