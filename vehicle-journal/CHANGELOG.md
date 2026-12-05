@@ -1,3 +1,13 @@
+## 2026-12-05 — vehicle-journal: 대시보드 충전 기록 수정 모달 저장·삭제 진행 상태 표시 추가
+
+- 제목: `vehicle-journal: add progress spinner and status feedback to charge modal save/delete buttons`.
+- 요청: 대시보드 충전 기록 수정 모달에서 `저장` 버튼을 눌렀을 때 눌렸는지·무엇을 처리 중인지 알 수 있도록 차계부와 유사한 진행 상태 표시 추가(로컬 인터랙티브 프리뷰 시연 후 사용자 승인 반영).
+- 관련 파일:
+  - `custom_components/carrot_ha/frontend/carrot-charge-payment.js`: `#ccdSave`·`#ccdDelete` 버튼에 `.ccd-btn-progress`·`.ccd-progress-fill`·`.ccd-spinner`·`.ccd-check-icon`(인라인 SVG) 추가. 단계별 상태(`즐겨찾기 저장 중...` → `기록 저장 중...` → `저장 완료`, `삭제 중...` → `삭제 완료`)와 진행 중 입력·닫기·취소·지도/즐겨찾기 클릭 잠금, 실패 시 원복 처리, 다크/라이트·영문(`Saving favorite...` / `Saving record...` / `Saved`) 지원. `confirmChargeDeletion` 확인 버튼에도 `삭제 중...` 상태 추가.
+  - `tests/charge-payment.test.mjs`: 진행 상태 요소·문구·오버플로 클리핑·이모지 미사용 회귀 테스트 추가.
+- 검증: `node --check`, JS 테스트 38건(`charge-payment.test.mjs` 10건 포함), Python 테스트 56건(`PYTHONPATH=tests`; 로컬 Python 환경에 `aiohttp` 미설치로 `test_direct_receiver.py` 제외), 헤드리스 Chrome 검증, `git diff --check` 통과.
+- 배포: `main` 커밋·푸시 후 HA 서버(`192.168.0.140`) 백업·직접 반영 예정(JS 전용 변경으로 브라우저 새로고침 적용 가능, 릴리즈·태그 미발행).
+
 ## 2026-12-02 — vehicle-journal: HA 서버 전체 반영·재시작 및 라이브 대시보드 최종 검증 완료
 
 - 제목: `docs(vehicle-journal): record HA deployment, Core restart, and live verification of eccbf56`.
