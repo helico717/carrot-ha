@@ -72,3 +72,19 @@ test('charge payment editor hides hidden elements, removes GPS pin button, and s
   assert(src.includes('id="ccdFavBox"'));
   assert(src.includes('ccdFavCount'));
 });
+
+test('charge payment editor provides save/delete progress states without emojis', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../custom_components/carrot_ha/frontend/carrot-charge-payment.js', import.meta.url), 'utf8');
+  assert(src.includes('ccd-btn-progress'));
+  assert(src.includes('ccd-progress-fill'));
+  assert(src.includes('ccd-spinner'));
+  assert(src.includes('ccd-check-icon'));
+  assert(src.includes('즐겨찾기 저장 중...'));
+  assert(src.includes('기록 저장 중...'));
+  assert(src.includes('저장 완료'));
+  assert(src.includes('삭제 중...'));
+  assert(src.includes('삭제 완료'));
+  assert(src.includes('overflow:hidden'));
+  assert(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(src));
+});

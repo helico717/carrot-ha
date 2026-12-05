@@ -2,6 +2,7 @@
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PIN_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
 const STAR_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true" style="flex:none"><path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.2Z"/></svg>';
+const CHECK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><polyline points="20 6 9 17 4 12"/></svg>';
 
 export function chargeCostLabel(totals, en=false) {
   const source=totals?.cost_source||'estimated';
@@ -175,8 +176,9 @@ export function openChargePayment(card, charge, en=false) {
       .ccd-form{display:flex;flex-direction:column;max-height:92dvh}
       .ccd-head{padding:16px 20px 12px;border-bottom:1px solid var(--d-border);display:flex;align-items:center;justify-content:space-between;gap:12px}
       .ccd-head h2{margin:0;font-size:17px;font-weight:750;letter-spacing:-0.3px}
-      .ccd-close{border:1px solid var(--d-border);background:var(--d-surface);color:var(--d-muted);border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
-      .ccd-close:hover{color:var(--d-ink);border-color:var(--d-blue)}
+      .ccd-close{border:1px solid var(--d-border);background:var(--d-surface);color:var(--d-muted);border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:color .15s,border-color .15s,opacity .15s}
+      .ccd-close:hover:not(:disabled){color:var(--d-ink);border-color:var(--d-blue)}
+      .ccd-close:disabled{opacity:.45;cursor:not-allowed}
       .ccd-body{padding:16px 20px;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
       @media(max-width:759px){.ccd-body{grid-template-columns:1fr;gap:12px;padding:14px 16px}}
       .ccd-col{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -204,11 +206,13 @@ export function openChargePayment(card, charge, en=false) {
       .ccd-unit{position:absolute;right:8px;font-size:11px;color:var(--d-muted);pointer-events:none}
       @media(max-width:440px){.ccd-grid{gap:6px}.ccd-label{font-size:11px}.ccd-label small{display:none}.ccd-input{padding:8px 22px 8px 8px;font-size:12.5px}.ccd-unit{right:6px;font-size:10px}}
       .ccd-input:focus{outline:none;border-color:var(--d-blue)}
+      .ccd-input:disabled{opacity:.65;cursor:not-allowed}
       .ccd-loc-box{background:var(--d-surface);border:1px solid var(--d-border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:9px}
       .ccd-loc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
       .ccd-loc-head strong{font-size:13px;font-weight:700}
-      .ccd-pill-btn{border:1px solid var(--d-border);background:var(--d-raised);color:var(--d-ink);border-radius:999px;padding:5px 10px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
-      .ccd-pill-btn:hover{border-color:var(--d-blue)}
+      .ccd-pill-btn{border:1px solid var(--d-border);background:var(--d-raised);color:var(--d-ink);border-radius:999px;padding:5px 10px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:border-color .15s,opacity .15s}
+      .ccd-pill-btn:hover:not(:disabled){border-color:var(--d-blue)}
+      .ccd-pill-btn:disabled{opacity:.45;cursor:not-allowed}
       .ccd-pill-btn.blue{background:var(--d-blue-soft);border-color:rgba(59,130,246,0.35);color:var(--d-blue)}
       .ccd-search-row{display:flex;gap:6px}
       .ccd-search-row .ccd-input{flex:1;padding:8px 11px;font-size:13px;font-weight:500}
@@ -237,10 +241,29 @@ export function openChargePayment(card, charge, en=false) {
       .ccd-error{color:var(--d-red);font-size:12px;min-height:16px;margin:0;padding:0 20px}
       .ccd-foot{padding:12px 20px 15px;border-top:1px solid var(--d-border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
       .ccd-foot-right{display:flex;gap:8px;margin-left:auto}
-      .ccd-btn{border:1px solid var(--d-border);background:var(--d-raised);color:var(--d-ink);border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+      .ccd-btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--d-border);background:var(--d-raised);color:var(--d-ink);border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;font-weight:650;cursor:pointer;transition:background .15s,border-color .15s,color .15s,opacity .15s}
+      .ccd-btn:disabled:not(.loading):not(.done){opacity:.45;cursor:not-allowed}
       .ccd-btn.primary{background:#2563eb;border-color:#2563eb;color:#fff}
-      .ccd-btn.primary:hover{background:#1d4ed8}
+      .ccd-btn.primary:hover:not(:disabled){background:#1d4ed8}
+      .ccd-btn.primary.loading{background:rgba(37,99,235,0.16);border-color:rgba(59,130,246,0.55);color:#93c5fd;cursor:wait;opacity:1}
+      .carrot-charge-dialog[data-theme="light"] .ccd-btn.primary.loading{background:#eff6ff;border-color:rgba(37,99,235,0.45);color:#1d4ed8}
+      .ccd-btn.primary.done{background:rgba(16,185,129,0.16);border-color:rgba(114,223,155,0.55);color:var(--d-green);cursor:wait;opacity:1}
+      .carrot-charge-dialog[data-theme="light"] .ccd-btn.primary.done{background:var(--d-green-soft);border-color:rgba(24,120,69,0.45);color:var(--d-green)}
       .ccd-btn.danger{color:var(--d-red);background:transparent}
+      .ccd-btn.danger.loading{background:rgba(232,113,113,0.12);border-color:rgba(232,113,113,0.5);color:var(--d-red);cursor:wait;opacity:1}
+      .ccd-btn.danger.done{background:rgba(16,185,129,0.16);border-color:rgba(114,223,155,0.55);color:var(--d-green);cursor:wait;opacity:1}
+      .ccd-progress-fill{position:absolute;top:0;left:0;bottom:0;width:0%;background:linear-gradient(90deg,rgba(59,130,246,0.22),rgba(59,130,246,0.46));transition:width .25s ease-out;pointer-events:none}
+      .carrot-charge-dialog[data-theme="light"] .ccd-progress-fill{background:linear-gradient(90deg,rgba(37,99,235,0.14),rgba(37,99,235,0.28))}
+      .ccd-btn.primary.done .ccd-progress-fill,.ccd-btn.danger.done .ccd-progress-fill{background:linear-gradient(90deg,rgba(16,185,129,0.18),rgba(16,185,129,0.34))}
+      .ccd-btn.danger.loading .ccd-progress-fill{background:linear-gradient(90deg,rgba(232,113,113,0.16),rgba(232,113,113,0.34))}
+      .ccd-btn-content{position:relative;z-index:2;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+      .ccd-spinner{display:none;width:13px;height:13px;border:2px solid rgba(147,197,253,0.3);border-top-color:currentColor;border-radius:50%;animation:ccd-spin .75s linear infinite;flex:none}
+      .carrot-charge-dialog[data-theme="light"] .ccd-spinner{border-color:rgba(37,99,235,0.25);border-top-color:currentColor}
+      .ccd-btn.danger .ccd-spinner{border-color:rgba(232,113,113,0.28);border-top-color:currentColor}
+      .ccd-btn-progress.loading .ccd-spinner{display:inline-block}
+      .ccd-check-icon{display:none;align-items:center;justify-content:center;flex:none}
+      .ccd-btn-progress.done .ccd-check-icon{display:inline-flex}
+      @keyframes ccd-spin{100%{transform:rotate(360deg)}}
     </style>
     <form class="ccd-form">
       <div class="ccd-head">
@@ -336,10 +359,24 @@ export function openChargePayment(card, charge, en=false) {
       </div>
       <p class="ccd-error" id="ccdError" role="alert"></p>
       <div class="ccd-foot">
-        <button type="button" class="ccd-btn danger" id="ccdDelete" ${data.actual_cost_krw==null?'hidden':''}>${en?'Remove entry':'입력 삭제'}</button>
+        <button type="button" class="ccd-btn danger ccd-btn-progress" id="ccdDelete" ${data.actual_cost_krw==null?'hidden':''}>
+          <span class="ccd-progress-fill" aria-hidden="true"></span>
+          <span class="ccd-btn-content">
+            <span class="ccd-spinner" aria-hidden="true"></span>
+            <span class="ccd-check-icon">${CHECK_SVG}</span>
+            <span class="ccd-btn-label">${en?'Remove entry':'입력 삭제'}</span>
+          </span>
+        </button>
         <div class="ccd-foot-right">
           <button type="button" class="ccd-btn" id="ccdCancel">${en?'Cancel':'취소'}</button>
-          <button type="submit" class="ccd-btn primary" id="ccdSave">${en?'Save':'저장'}</button>
+          <button type="submit" class="ccd-btn primary ccd-btn-progress" id="ccdSave">
+            <span class="ccd-progress-fill" aria-hidden="true"></span>
+            <span class="ccd-btn-content">
+              <span class="ccd-spinner" aria-hidden="true"></span>
+              <span class="ccd-check-icon">${CHECK_SVG}</span>
+              <span class="ccd-btn-label" aria-live="polite">${en?'Save':'저장'}</span>
+            </span>
+          </button>
         </div>
       </div>
     </form>
@@ -443,6 +480,7 @@ export function openChargePayment(card, charge, en=false) {
   };
 
   $('ccdClearLoc').onclick = () => {
+    if (pending) return;
     draftLoc = null; locNameEl.value = '';
     if (markerObj) markerObj.setMap(null);
     syncLocUI();
@@ -458,6 +496,7 @@ export function openChargePayment(card, charge, en=false) {
     if (!favorites.length) box.open = false;
   };
   $('ccdFavChips').onclick = async e => {
+    if (pending) return;
     const btn = e.target.closest('[data-fav-idx]');
     if (btn) {
       $('ccdFavBox').open = false;
@@ -531,6 +570,7 @@ export function openChargePayment(card, charge, en=false) {
         }
       }
       kakaoMaps.event.addListener(mapObj, 'click', e => {
+        if (pending) return;
         setLoc({name: locNameEl.value.trim() || (en ? 'Pinned location' : '직접 지정한 위치'), address: '', latitude: e.latLng.getLat(), longitude: e.latLng.getLng()});
       });
     } catch (err) {
@@ -540,6 +580,7 @@ export function openChargePayment(card, charge, en=false) {
   });
 
   const doSearch = async () => {
+    if (pending) return;
     const q = queryEl.value.trim();
     if (!q || !mapObj || !kakaoMaps) return;
     resultsEl.innerHTML = `<span class="ccd-hint">${en ? 'Searching in map area...' : '지도 범위에서 검색 중...'}</span>`;
@@ -573,6 +614,24 @@ export function openChargePayment(card, charge, en=false) {
   dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
   cancelBtn.onclick = close; closeBtn.onclick = close;
 
+  const defaultSaveText = en ? 'Save' : '저장';
+  const defaultDeleteText = en ? 'Remove entry' : '입력 삭제';
+  const setBtnProgress = (btn, mode, text, pct) => {
+    if (!btn) return;
+    btn.classList.toggle('loading', mode === 'loading');
+    btn.classList.toggle('done', mode === 'done');
+    if (mode === 'loading') btn.setAttribute('aria-busy', 'true');
+    else btn.removeAttribute('aria-busy');
+    const fill = btn.querySelector('.ccd-progress-fill');
+    const lbl = btn.querySelector('.ccd-btn-label');
+    if (fill) fill.style.width = `${pct}%`;
+    if (lbl) lbl.textContent = text;
+  };
+  const resetButtons = () => {
+    setBtnProgress(saveBtn, 'idle', defaultSaveText, 0);
+    setBtnProgress(removeBtn, 'idle', defaultDeleteText, 0);
+  };
+
   const submit = async deleting => {
     if (pending) return;
     let amount;
@@ -592,13 +651,21 @@ export function openChargePayment(card, charge, en=false) {
       ? {...draftLoc, name: locName || draftLoc.name || draftLoc.address || (en ? 'Pinned location' : '직접 지정한 위치')}
       : (locName ? {name: locName, address: '', selection_source: 'manual'} : null));
 
+    const activeBtn = deleting ? removeBtn : saveBtn;
+    const lockedControls = [saveBtn, cancelBtn, closeBtn, removeBtn, $('ccdPlaceSearch'), $('ccdClearLoc'), amountEl, kwhEl, priceEl, locNameEl, queryEl, $('ccdFavCheck')];
     pending = true;
-    for (const b of [saveBtn, cancelBtn, closeBtn, removeBtn]) b.disabled = true;
-    amountEl.disabled = kwhEl.disabled = priceEl.disabled = true;
+    for (const el of lockedControls) if (el) el.disabled = true;
     errorEl.textContent = '';
     try {
-      if (!deleting && $('ccdFavCheck').checked && finalLoc?.name && (finalLoc.address || finalLoc.latitude != null)) {
-        try { await card._hass.callWS({type:'carrot_ha/journal/favorite/save', entry_id:entryId, location:finalLoc}); } catch {}
+      if (!deleting) {
+        const willSaveFav = $('ccdFavCheck').checked && finalLoc?.name && (finalLoc.address || finalLoc.latitude != null);
+        if (willSaveFav) {
+          setBtnProgress(saveBtn, 'loading', en ? 'Saving favorite...' : '즐겨찾기 저장 중...', 35);
+          try { await card._hass.callWS({type:'carrot_ha/journal/favorite/save', entry_id:entryId, location:finalLoc}); } catch {}
+        }
+        setBtnProgress(saveBtn, 'loading', en ? 'Saving record...' : '기록 저장 중...', willSaveFav ? 75 : 65);
+      } else {
+        setBtnProgress(removeBtn, 'loading', en ? 'Removing...' : '삭제 중...', 65);
       }
       await card._hass.callWS({
         type: `carrot_ha/charge_payment/${deleting?'delete':'save'}`,
@@ -624,17 +691,20 @@ export function openChargePayment(card, charge, en=false) {
         data.location = finalLoc;
       }
       data.payment_version++;
+      setBtnProgress(activeBtn, 'done', deleting ? (en ? 'Removed' : '삭제 완료') : (en ? 'Saved' : '저장 완료'), 100);
+      await new Promise(r => setTimeout(r, 340));
       pending = false; close();
       try { await refreshChargeCosts(card); }
       catch { card.error = en ? 'Saved. Refresh to update totals.' : '저장되었습니다. 합계 갱신을 위해 새로고침하세요.'; card.render(); }
     } catch (failure) {
+      resetButtons();
       errorEl.textContent = failure?.code === 'conflict'
         ? (en ? 'Record changed. Cancel, refresh and try again.' : '기록이 변경되었습니다. 취소 후 새로고침하고 다시 입력하세요.')
         : (en ? 'Could not save. Your input is preserved; please retry.' : '저장하지 못했습니다. 입력값을 유지했습니다. 다시 시도하세요.');
     } finally {
       pending = false;
-      for (const b of [saveBtn, cancelBtn, closeBtn, removeBtn]) b.disabled = false;
-      amountEl.disabled = kwhEl.disabled = priceEl.disabled = false;
+      for (const el of lockedControls) if (el) el.disabled = false;
+      if (dialog.isConnected) resetButtons();
     }
   };
   dialog.querySelector('form').onsubmit = e => { e.preventDefault(); submit(false); };
@@ -680,7 +750,7 @@ export function confirmChargeDeletion(card,charge,en=false) {
   const close=()=>{if(pending)return;dialog.close();dialog.remove();card._chargeDeleteDialog=null;};
   cancel.onclick=close;dialog.oncancel=e=>{e.preventDefault();close();};
   confirm.onclick=async()=>{
-    if(pending)return;pending=true;cancel.disabled=confirm.disabled=true;error.textContent='';
+    if(pending)return;pending=true;cancel.disabled=confirm.disabled=true;confirm.textContent=en?'Deleting...':'삭제 중...';error.textContent='';
     try{
       await card._hass.callWS({type:'carrot_ha/charge_record/delete',entry_id:card.device.entry_id,
         payment_id:data.payment_id,source_event_ids:data.source_event_ids,expected_version:data.payment_version});
@@ -688,7 +758,7 @@ export function confirmChargeDeletion(card,charge,en=false) {
       pending=false;close();card.saveCache();card.render();
       try{await refreshChargeCosts(card,true);}catch{card.error=en?'Deleted. Refresh to update graphs and totals.':'삭제되었습니다. 그래프·합계 갱신을 위해 새로고침하세요.';card.render();}
     }catch(failure){error.textContent=failure?.code==='conflict'?(en?'Record changed. Refresh before deleting.':'기록이 변경되었습니다. 새로고침 후 삭제하세요.'):(en?'Deletion failed. Please retry.':'삭제하지 못했습니다. 다시 시도하세요.');}
-    finally{pending=false;cancel.disabled=confirm.disabled=false;}
+    finally{pending=false;cancel.disabled=confirm.disabled=false;if(dialog.isConnected)confirm.textContent=en?'Confirm deletion':'삭제 확인';}
   };
   document.body.appendChild(dialog);dialog.showModal();cancel.focus();
 }
