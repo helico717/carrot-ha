@@ -1,3 +1,11 @@
+## 2026-12-07 — 정식 v0.9.2 릴리즈 발행 준비 및 태그 발행
+
+- 변경:
+  - `custom_components/carrot_ha/manifest.json`: 통합 버전을 `0.9.1` → `0.9.2`로 갱신.
+  - `.github/release-notes/v0.9.2.md`: `v0.9.1` 이후 기능 기준 커밋 `2db3a23`(35개 커밋 누적) 전체 변경 내역(일일 배터리 선+영역 그래프·스크러버, HA `callApi` 오류 파싱 및 일시 오류 자동 재시도, 대시보드-차계부 충전 양방향 동기화·편집 모달·저장 병목 제거, 차계부 추세·자동 주소·입력 모달 개선, EV 충전 라이브 액티비티 블루프린트, HA 백그라운드 타이머 수정)을 포함한 정식 릴리즈 노트 작성.
+  - `tests/dashboard-dependency-version.test.mjs`: `carrot-battery-chart.js` 추가에 맞춰 `ko`/`en` 대시보드 의존 모듈 수 기대값을 `6` → `7`로 갱신하고 `./carrot-battery-chart.js` 포함 검증 추가.
+- 참고: 기존 로컬 미커밋 변경인 `driving-logs/CHANGELOG.md`는 이번 릴리즈 커밋에 섞지 않고 별도 보존.
+
 ## 2026-12-07 — 대시보드 HA 조회 오류 메시지 정확화 및 일시 오류 자동 재시도
 
 - 변경:
