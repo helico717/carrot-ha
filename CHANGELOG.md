@@ -5,7 +5,7 @@
   - `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js` (`load`, `loadLive`, `disconnectedCallback`): 일시적 HA/네트워크 오류(`401`, `404`, `408`, `429`, `5xx`, 네트워크/abort 오류) 발생 시 경고 배너를 즉시 띄우지 않고 짧은 백오프(`1.5s`, `3s`)로 자동 재시도한 뒤 모두 실패할 때만 정확한 상태 코드·원인을 표시하도록 개선(`403` 등 비일시적 오류는 재시도 없이 즉시 표시, 부분 실패 시 실패한 리소스만 재시도, 카드 언마운트 시 대기 타이머 즉시 취소).
   - `tests/dashboard-live-loading.test.mjs`: `ko`/`en` 일시 오류 자동 재시도, `403` 즉시 표시, `502` 상태 코드 표시, `loadLive` `[object Object]` 방지, `disconnectedCallback` 타이머 취소 및 `formatApiError`/`isTransientApiError` 단위 테스트 11건 추가.
 - 검증: `node --check` 3개 모듈, `tests/dashboard-live-loading.test.mjs`·`dashboard-view-state.test.mjs`·`dashboard-battery-intervals.test.mjs`·`dashboard-calculation-regressions.test.mjs`·`dashboard-soc-truncate.test.mjs` 42건, `tests/dashboard-lazy-runtime.test.mjs`, `python -m unittest tests/test_frontend_revision.py`, `git diff --check` 통과(`tests/dashboard-dependency-version.test.mjs`는 이전 `carrot-battery-chart.js` 추가 시 의존성 수 `6` 미갱신으로 인한 기존 실패 2건).
-- 배포: `main` 커밋·푸시 후 HA 서버(`192.168.0.140`) 기존 파일 백업·직접 반영·SHA-256 검증 진행.
+- 배포: `main` 커밋(`4144b2e`) 푸시 및 HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/4144b2e/before/`)·직접 반영 완료(`carrot-view-state.js` `1dbd067792e9a45a5c62df3a7054fea270bef9ded026e8b3ec38f29879813974`, `carrot-dashboard-ko.js` `dd981e4e37e246cc187d79d7975238f8e7768ac7703faa2e5a9d07045c243f0f`, `carrot-dashboard-en.js` `a3db6eb895eb345882c2014772818b4aa2318645bd5d2ee158224e99845f4edb`, `/api/carrot_ha/frontend-version`: `0.9.1-5c1346261811`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 즉시 적용.
 
 ## 2026-12-05 — 일일 배터리 잔량 선 그래프 선 굵기 상향 조정
 
