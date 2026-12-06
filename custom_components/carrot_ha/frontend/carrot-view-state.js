@@ -61,3 +61,133 @@ export function updateView(root, html) {
   };
   sync(root,template.content);
 }
+
+const TRANSIENT_ERROR_RE=/failed to fetch|load failed|networkerror|network request failed|abort|timed? ?out|econnreset|socket/i;
+
+/** Parse Home Assistant callApi rejections (Error instances, plain objects, or primitives). */
+export function parseApiError(err) {
+  if (err instanceof Error) {
+    const rawStatus = err.status_code ?? err.status;
+    const status = Number.isInteger(rawStatus) ? rawStatus : null;
+    return { status, message: (err.message || err.name || '').trim(), isErrorInstance: true };
+  }
+  if (err && typeof err === 'object') {
+    const rawStatus = err.status_code ?? err.status ?? err.response?.status;
+    const status = Number.isInteger(rawStatus) ? rawStatus : (typeof rawStatus === 'string' && /^\d{3}$/.test(rawStatus) ? Number(rawStatus) : null);
+    let bodyMessage = '';
+    if (typeof err.body === 'string' && err.body.trim()) {
+      const trimmed = err.body.trim();
+      try {
+        const parsed = JSON.parse(trimmed);
+        bodyMessage = String(parsed?.message || parsed?.error || '').trim();
+      } catch {
+        if (!/^<!doctype|^<html/i.test(trimmed)) bodyMessage = trimmed;
+      }
+    } else if (err.body && typeof err.body === 'object') {
+      bodyMessage = String(err.body.message || err.body.error || '').trim();
+    }
+    const rawMsg = err.message || (typeof err.error === 'string' ? err.error : err.error?.message) || bodyMessage || '';
+    const message = String(rawMsg).trim();
+    return { status, message: message === '[object Object]' ? '' : message, isErrorInstance: false };
+  }
+  const text = err == null ? '' : String(err).trim();
+  return { status: null, message: text === '[object Object]' ? '' : text, isErrorInstance: false };
+}
+
+/** Return true for transient HA/network/startup errors that benefit from a short retry. */
+export function isTransientApiError(err) {
+  const { status, message, isErrorInstance } = parseApiError(err);
+  if (status === 401 || status === 404 || status === 408 || status === 429 || (status != null && status >= 500 && status <= 599)) return true;
+  if (status != null) return false;
+  if (isErrorInstance) {
+    const name = err?.name || '';
+    return TRANSIENT_ERROR_RE.test(`${name} ${message}`);
+  }
+  return Boolean(err && typeof err === 'object');
+}
+
+/** Format an HA API error into an accurate, status-aware user message. */
+export function formatApiError(err, lang = 'ko') {
+  const isKo = lang !== 'en';
+  const { status, message, isErrorInstance } = parseApiError(err);
+  if (status === 403) {
+    return isKo
+      ? '관리자 계정이 아닙니다. Home Assistant 관리자 계정으로 로그인했는지 확인하세요. (HTTP 403)'
+      : 'Administrator account required. Sign in with a Home Assistant admin account. (HTTP 403)';
+  }
+  if (status === 401) {
+    return isKo
+      ? 'Home Assistant 인증이 만료되었거나 갱신 중입니다. 잠시 후 다시 시도하거나 페이지를 새로고침하세요. (HTTP 401)'
+      : 'Home Assistant authentication expired or refreshing. Wait a moment or reload the page. (HTTP 401)';
+  }
+  if (status === 404) {
+    return isKo
+      ? 'Carrot HA 통합 엔트리 또는 API 경로를 찾지 못했습니다. 통합 로딩 중이거나 업데이트 후 HA 재시작이 필요할 수 있습니다. (HTTP 404)'
+      : 'Carrot HA integration entry or API endpoint not found. HA may still be starting or need a restart after updating. (HTTP 404)';
+  }
+  if (status != null && status >= 500 && status <= 599) {
+    return isKo
+      ? `HA 서버 또는 프록시 연결에 일시적 오류가 발생했습니다. 잠시 후 자동으로 다시 조회합니다. (HTTP ${status})`
+      : `Temporary Home Assistant server or proxy error (HTTP ${status}). Retrying automatically.`;
+  }
+  if (status != null) {
+    const detail = message && !/^response error:\s*\d+$/i.test(message) ? ` - ${message}` : '';
+    return isKo ? `HA 조회 실패 (HTTP ${status})${detail}` : `HA request failed (HTTP ${status})${detail}`;
+  }
+  if (isErrorInstance && message) {
+    if (isTransientApiError(err)) {
+      return isKo
+        ? 'HA 서버와 일시적으로 연결하지 못했습니다. 네트워크나 리버스 프록시 상태를 확인해 주세요.'
+        : 'Temporarily unable to reach Home Assistant. Check your network or reverse proxy connection.';
+    }
+    return message;
+  }
+  if (message) return message;
+  return isKo
+    ? 'HA 서버와 일시적으로 연결하지 못했습니다. 잠시 후 다시 조회합니다.'
+    : 'Temporarily unable to reach Home Assistant. Retrying shortly.';
+}
+
+/** Retry a single async call when it fails with a transient HA/network error. */
+export async function retryTransient(fn, { delays = [1500, 3000], wait } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt >= delays.length || !isTransientApiError(err)) throw err;
+      if (wait && !(await wait(delays[attempt]))) throw err;
+    }
+  }
+}
+
+/** Run independent tasks in parallel, retrying only tasks that failed transiently. */
+export async function settleWithRetry(tasks, { delays = [1500, 3000], wait } = {}) {
+  let pending = tasks.map((fn, idx) => ({ fn, idx }));
+  const errors = new Array(tasks.length);
+  for (let attempt = 0; ; attempt++) {
+    const settled = await Promise.allSettled(pending.map(item => item.fn()));
+    const nextPending = [];
+    let hasNonTransient = false;
+    settled.forEach((res, i) => {
+      const item = pending[i];
+      if (res.status === 'rejected') {
+        errors[item.idx] = res.reason;
+        if (isTransientApiError(res.reason)) nextPending.push(item);
+        else hasNonTransient = true;
+      } else {
+        errors[item.idx] = undefined;
+      }
+    });
+    if (!nextPending.length || hasNonTransient || attempt >= delays.length) {
+      const firstErr = errors.find(e => e !== undefined);
+      if (firstErr !== undefined) throw firstErr;
+      return;
+    }
+    if (wait && !(await wait(delays[attempt]))) {
+      const firstErr = errors.find(e => e !== undefined);
+      if (firstErr !== undefined) throw firstErr;
+      return;
+    }
+    pending = nextPending;
+  }
+}

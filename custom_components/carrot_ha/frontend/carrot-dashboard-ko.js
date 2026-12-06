@@ -8,7 +8,7 @@ const dependencyURL = name => {
 };
 const [
   {bindChargePayments, chargeCostLabel},
-  {preserveView, updateView},
+  {preserveView, updateView, formatApiError, retryTransient, settleWithRetry},
   {assistPanelHtml, ensureAssist, bindAssist, animateAssist},
   {tripDisplayEnergyWh, tripDisplayEfficiency, tripDisplayEstimated, tripEnergyWh, tripEfficiency, tripEnergyLabel, tripSoc, DEFAULT_SOC_CAPACITY_KWH, tripDays, tripDateKey, loadRecentTrips, mergeConsecutiveCharges, mergeConsecutiveTrips, tripTimeline},
   {BATTERY_LINE_CHART_CSS, renderBatteryHoursSection, bindBatteryHoursScrubber},
@@ -93,7 +93,7 @@ function leaflet() {
 }
 
 class CarrotDashboard extends HTMLElement {
-  constructor(){super();this.attachShadow({mode:'open'});this.tab='overview';this.trips=[];this.charges=[];this.v={};this.offset=0;this.busy=false;this.isFromCache=false;this.selected=null;this.tripDay=null;this.chargeDay=null;this.batteryDay=null;this.batteryPage=0;this._mergeTripsEnabled=true;this._tripPage=1;this._maxTripPages=1;this._rawTrips=[];this._mergedTrips=[];this.cameraModal=null;}
+  constructor(){super();this.attachShadow({mode:'open'});this.tab='overview';this.trips=[];this.charges=[];this.v={};this.offset=0;this.busy=false;this.isFromCache=false;this.selected=null;this.tripDay=null;this.chargeDay=null;this.batteryDay=null;this.batteryPage=0;this._mergeTripsEnabled=true;this._tripPage=1;this._maxTripPages=1;this._rawTrips=[];this._mergedTrips=[];this.cameraModal=null;this._disposed=false;this._retryWaiters=new Set();}
   get viewKey(){return 'carrot-view-'+(globalThis.location?.pathname||'')+'-'+JSON.stringify([this.config?.device_id||'default',this.config?.entity||'',this.config?.title||'']);}
   saveViewState(){
     try{sessionStorage.setItem(this.viewKey,JSON.stringify({tab:this.tab,chargeDay:this.chargeDay,tripDay:this.tripDay,batteryPage:this.batteryPage}));}catch{}
@@ -146,6 +146,7 @@ class CarrotDashboard extends HTMLElement {
   }
   set hass(hass){const oldCharging=this._hass?.states?.[this.config?.charging_entity||this.v?.entity_ids?.charging]?.state;const previous=this._hass?.states?.[this.config?.online_entity||this.v?.entity_ids?.comma_online]?.state;this._hass=hass;this.applyTheme();if(!this.initialized){this.initialized=true;if(!this.v||!Object.keys(this.v).length)this.loadCache();this.load();}else if(oldCharging!==hass.states?.[this.config?.charging_entity||this.v?.entity_ids?.charging]?.state||previous!==hass.states?.[this.config?.online_entity||this.v?.entity_ids?.comma_online]?.state){this.render();}}
   connectedCallback(){
+    this._disposed=false;
     clearInterval(this.timer);clearInterval(this.liveTimer);
     this.timer=setInterval(()=>{if(this._hass&&!document.hidden&&this.getClientRects?.().length!==0)this.load(true);},60000);
     this.liveTimer=setInterval(()=>{if(this._hass&&!document.hidden&&this.getClientRects?.().length!==0)this.loadLive();},15000);
@@ -154,7 +155,7 @@ class CarrotDashboard extends HTMLElement {
     if(this.initialized)this._onVisible();
     this.setupTabsObserver();
   }
-  disconnectedCallback(){this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}}
+  disconnectedCallback(){this._disposed=true;if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}}
   setupTabsObserver(){
     this._tabsObserver?.disconnect();
     this._tabsObserver=null;
@@ -181,6 +182,15 @@ class CarrotDashboard extends HTMLElement {
   }
   getCardSize(){return 8;}
   getGridOptions(){return {columns:36,rows:"auto",min_columns:6};}
+  _waitRetry(ms){
+    if(this._disposed)return Promise.resolve(false);
+    if(!ms||ms<=0)return Promise.resolve(!this._disposed);
+    return new Promise(resolve=>{
+      const cancel=()=>{clearTimeout(timer);this._retryWaiters?.delete(cancel);resolve(false);};
+      const timer=setTimeout(()=>{this._retryWaiters?.delete(cancel);resolve(!this._disposed);},ms);
+      (this._retryWaiters=this._retryWaiters||new Set()).add(cancel);
+    });
+  }
   async loadLive(){
     if(this.liveBusy||!this.device)return;
     this.liveBusy=true;
@@ -199,12 +209,14 @@ class CarrotDashboard extends HTMLElement {
     };
     try{
       // Publish HA's in-memory state before waiting on the cloud network.
-      if(!this._liveLoaded){
-        apply(await this._hass.callApi('GET',`carrot_ha/v1/dashboard/${id}?live=1`));
-        this._liveLoaded=true;
-      }
-      apply(await this._hass.callApi('GET',`carrot_ha/v1/dashboard/${id}?live=1&refresh=1`));
-    }catch(e){this.liveError=e instanceof Error?e.message:String(e);this.render();}
+      await retryTransient(async()=>{
+        if(!this._liveLoaded){
+          apply(await this._hass.callApi('GET',`carrot_ha/v1/dashboard/${id}?live=1`));
+          this._liveLoaded=true;
+        }
+        apply(await this._hass.callApi('GET',`carrot_ha/v1/dashboard/${id}?live=1&refresh=1`));
+      },{delays:this._retryDelays??[1500],wait:ms=>this._waitRetry(ms)});
+    }catch(e){this.liveError=formatApiError(e,'ko');this.render();}
     finally{this.liveBusy=false;if(this.tab==='trips')ensureAssist(this);}
   }
   async load(quiet=false){
@@ -215,7 +227,9 @@ class CarrotDashboard extends HTMLElement {
         this.loadCache();
         if(!this.v||!Object.keys(this.v).length)this.render();
       }
-      const devices=await this._hass.callApi('GET','carrot_ha/v1/devices');
+      const delays=this._retryDelays??[1500,3000];
+      const wait=ms=>this._waitRetry(ms);
+      const devices=await retryTransient(()=>this._hass.callApi('GET','carrot_ha/v1/devices'),{delays,wait});
       const requested=this.config?.device_id;
       this.device=devices.devices.find(d=>d.device_id===requested)||(!requested?devices.devices[0]:null);
       if(!this.device)throw Error('Carrot HA 장치를 찾지 못했습니다. 카드의 device_id를 확인하세요.');
@@ -225,12 +239,12 @@ class CarrotDashboard extends HTMLElement {
       // Publish each independent resource immediately, including on a cold start.
       // Settle every request before releasing busy so retries cannot overlap history.
       const publish=()=>{this.saveCache();this.render();};
-      const results=await Promise.allSettled([
-        this._hass.callApi('GET',`carrot_ha/v1/dashboard/${id}`).then(dash=>{
+      await settleWithRetry([
+        ()=>this._hass.callApi('GET',`carrot_ha/v1/dashboard/${id}`).then(dash=>{
           this.v={...this.v,battery_history:dash.values.battery_history,...(costEpoch===(this._chargeCostEpoch||0)?{charge_cost_totals:dash.values.charge_cost_totals}:{})};
           publish();
         }),
-        loadRecentTrips(this._hass.callApi.bind(this._hass),id).then(tripsRes=>{
+        ()=>loadRecentTrips(this._hass.callApi.bind(this._hass),id).then(tripsRes=>{
           const selectedStart=this.selected!==null?this.trips[this.selected]?.data?.started_at:null;
           this._rawTrips=tripsRes.events||[];this._tripsLoaded=true;
           this._mergedTrips=mergeConsecutiveTrips(this._rawTrips,this._hass?.config?.time_zone,1800);
@@ -244,16 +258,14 @@ class CarrotDashboard extends HTMLElement {
           }
           publish();
         }),
-        this._hass.callApi('GET',`carrot_ha/v1/history/${id}?kind=charge&limit=100&offset=0`).then(chargesRes=>{
+        ()=>this._hass.callApi('GET',`carrot_ha/v1/history/${id}?kind=charge&limit=100&offset=0`).then(chargesRes=>{
           if(costEpoch===(this._chargeCostEpoch||0)){
             this.charges=chargesRes.charge_costs_grouped?chargesRes.events:mergeConsecutiveCharges(chargesRes.events);
             publish();
           }
         })
-      ]);
-      const failure=results.find(result=>result.status==='rejected');
-      if(failure)throw failure.reason;
-    }catch(e){this.error=e instanceof Error?e.message:'HA 조회 실패. 관리자 계정과 통합 업데이트를 확인하세요.';}
+      ],{delays,wait});
+    }catch(e){this.error=formatApiError(e,'ko');}
     finally{this._initialDataSettled=true;this.busy=false;if(this.removeAttribute)this.removeAttribute('data-loading');this.render();}
   }
   clearMiniMaps(dispose=true){

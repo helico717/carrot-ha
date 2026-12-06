@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {formatApiError, isTransientApiError} from '../custom_components/carrot_ha/frontend/carrot-view-state.js';
 globalThis.HTMLElement=class {attachShadow(){return {querySelector:()=>null};}};
 const classes=await Promise.all(['ko','en'].map(async lang=>(await import(`../custom_components/carrot_ha/frontend/carrot-dashboard-${lang}.js`)).default));
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
@@ -96,4 +97,88 @@ for(const [index,Card] of classes.entries()){
       card.disconnectedCallback();assert.equal(intervals.size,0);assert.equal(removed,callback);
     }finally{globalThis.setInterval=oldSet;globalThis.clearInterval=oldClear;delete globalThis.document;}
   });
+  test(`${index}: transient failure retries silently and succeeds without showing error`,async()=>{
+    const card=new Card();card.config={};card.render=()=>{};card.saveCache=()=>{};card.loadCache=()=>false;
+    card._retryDelays=[0,0];
+    let deviceAttempts=0,tripAttempts=0,dashboardAttempts=0,chargeAttempts=0;
+    card._hass={callApi:async(method,path)=>{
+      if(path.endsWith('/devices')){
+        deviceAttempts++;
+        if(deviceAttempts===1)throw {status_code:502,error:'Bad Gateway'};
+        return {devices:[{entry_id:'test'}]};
+      }
+      if(path.includes('live=1'))return {values:{soc_percent:77}};
+      if(path.includes('/dashboard/')){dashboardAttempts++;return {values:{battery_history:[]}};}
+      if(path.includes('kind=trip')){
+        tripAttempts++;
+        if(tripAttempts===1)throw {status_code:401,body:'{"message":"Token expired"}'};
+        return {events:[{event_id:'trip',data:{started_at:'2026-11-09T00:00:00Z'}}]};
+      }
+      chargeAttempts++;return {events:[]};
+    }};
+    await card.load();await tick();
+    assert.equal(deviceAttempts,2);
+    assert.equal(tripAttempts,2);
+    assert.equal(dashboardAttempts,1,'already-succeeded dashboard request is not re-run');
+    assert.equal(chargeAttempts,1,'already-succeeded charge request is not re-run');
+    assert.equal(card.error,'');
+    assert.equal(card.trips[0].event_id,'trip');
+  });
+  test(`${index}: 403 admin error does not retry and shows accurate permission message`,async()=>{
+    const card=new Card();card.config={};card.render=()=>{};card.saveCache=()=>{};card.loadCache=()=>false;
+    card._retryDelays=[0,0];
+    let attempts=0;
+    card._hass={callApi:async()=>{attempts++;throw {status_code:403,body:''};}};
+    await card.load();
+    assert.equal(attempts,1);
+    assert.match(card.error,/403/);
+    assert.match(card.error,index===0?/관리자 계정/:/Administrator account/);
+  });
+  test(`${index}: persistent 502 error reports HTTP 502 instead of admin/update message`,async()=>{
+    const card=new Card();card.config={};card.render=()=>{};card.saveCache=()=>{};card.loadCache=()=>false;
+    card._retryDelays=[0,0];
+    let attempts=0;
+    card._hass={callApi:async()=>{attempts++;throw {status_code:502,body:'<html>502 Bad Gateway</html>'};}};
+    await card.load();
+    assert.equal(attempts,3);
+    assert.match(card.error,/HTTP 502/);
+    assert.doesNotMatch(card.error,/관리자 계정|administrator account/i);
+  });
+  test(`${index}: loadLive formats plain callApi rejections cleanly instead of [object Object]`,async()=>{
+    const card=new Card();card.config={};card.render=()=>{};card.saveCache=()=>{};
+    card._retryDelays=[0];
+    card.device={entry_id:'test'};
+    card._hass={callApi:async()=>{throw {status_code:503,error:'Service Unavailable'};}};
+    await card.loadLive();
+    assert.match(card.liveError,/HTTP 503/);
+    assert.doesNotMatch(card.liveError,/\[object Object\]/);
+  });
+  test(`${index}: disconnect cancels pending retry timer immediately`,async()=>{
+    const oldDoc=globalThis.document;
+    globalThis.document={removeEventListener:()=>{}};
+    try{
+      const card=new Card();card.config={};card.render=()=>{};card.saveCache=()=>{};card.loadCache=()=>false;
+      card.clearMiniMaps=()=>{};
+      card._retryDelays=[60000];
+      let attempts=0;
+      card._hass={callApi:async()=>{attempts++;throw {status_code:502};}};
+      const loading=card.load();await tick();
+      card.disconnectedCallback();
+      await loading;
+      assert.equal(attempts,1);
+      assert.equal(card.busy,false);
+    }finally{if(oldDoc===undefined)delete globalThis.document;else globalThis.document=oldDoc;}
+  });
 }
+
+test('formatApiError and isTransientApiError classify HA callApi error shapes',()=>{
+  assert.equal(isTransientApiError({status_code:403}),false);
+  assert.equal(isTransientApiError({status_code:401}),true);
+  assert.equal(isTransientApiError({status_code:404}),true);
+  assert.equal(isTransientApiError({status_code:504}),true);
+  assert.equal(isTransientApiError(new TypeError('Failed to fetch')),true);
+  assert.equal(isTransientApiError(Error('history unavailable')),false);
+  assert.match(formatApiError({status_code:404},'ko'),/HTTP 404/);
+  assert.match(formatApiError({status_code:401},'en'),/HTTP 401/);
+  assert.doesNotMatch(formatApiError({},'ko'),/\[object Object\]/);
+});
