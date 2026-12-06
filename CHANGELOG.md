@@ -1,3 +1,12 @@
+## 2026-12-07 — 대시보드 HA 조회 오류 메시지 정확화 및 일시 오류 자동 재시도
+
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-view-state.js`: `parseApiError`, `isTransientApiError`, `formatApiError`, `retryTransient`, `settleWithRetry` 공용 헬퍼 추가. HA `callApi`가 `Error` 인스턴스가 아닌 일반 객체(`{ status_code, body, error }`)로 reject 될 때도 상태 코드·오류 내용을 파싱해 `403`(관리자 권한 필요), `401`(인증 만료/갱신), `404`(통합 로딩 중/경로 미발견), `5xx`(서버/프록시 일시 오류), 네트워크 단절을 정확히 구분 표시하도록 개선(`[object Object]` 방지 포함).
+  - `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js` (`load`, `loadLive`, `disconnectedCallback`): 일시적 HA/네트워크 오류(`401`, `404`, `408`, `429`, `5xx`, 네트워크/abort 오류) 발생 시 경고 배너를 즉시 띄우지 않고 짧은 백오프(`1.5s`, `3s`)로 자동 재시도한 뒤 모두 실패할 때만 정확한 상태 코드·원인을 표시하도록 개선(`403` 등 비일시적 오류는 재시도 없이 즉시 표시, 부분 실패 시 실패한 리소스만 재시도, 카드 언마운트 시 대기 타이머 즉시 취소).
+  - `tests/dashboard-live-loading.test.mjs`: `ko`/`en` 일시 오류 자동 재시도, `403` 즉시 표시, `502` 상태 코드 표시, `loadLive` `[object Object]` 방지, `disconnectedCallback` 타이머 취소 및 `formatApiError`/`isTransientApiError` 단위 테스트 11건 추가.
+- 검증: `node --check` 3개 모듈, `tests/dashboard-live-loading.test.mjs`·`dashboard-view-state.test.mjs`·`dashboard-battery-intervals.test.mjs`·`dashboard-calculation-regressions.test.mjs`·`dashboard-soc-truncate.test.mjs` 42건, `tests/dashboard-lazy-runtime.test.mjs`, `python -m unittest tests/test_frontend_revision.py`, `git diff --check` 통과(`tests/dashboard-dependency-version.test.mjs`는 이전 `carrot-battery-chart.js` 추가 시 의존성 수 `6` 미갱신으로 인한 기존 실패 2건).
+- 배포: `main` 커밋·푸시 후 HA 서버(`192.168.0.140`) 기존 파일 백업·직접 반영·SHA-256 검증 진행.
+
 ## 2026-12-05 — 일일 배터리 잔량 선 그래프 선 굵기 상향 조정
 
 - 변경:
