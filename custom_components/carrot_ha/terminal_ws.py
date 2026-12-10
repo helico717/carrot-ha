@@ -99,7 +99,11 @@ def async_register(hass):
     websocket_api.async_register_command(hass, git_status)
 
 
-@websocket_api.websocket_command({vol.Required('type'): 'carrot_ha/terminal/git_status', vol.Required('device_id'): str})
+@websocket_api.websocket_command({
+    vol.Required('type'): 'carrot_ha/terminal/git_status',
+    vol.Required('device_id'): str,
+    vol.Optional('force_actions_sync', default=False): bool,
+})
 @websocket_api.async_response
 async def git_status(hass, connection, msg):
     if not _require_admin(connection, msg):
@@ -122,5 +126,8 @@ async def git_status(hass, connection, msg):
     data = (runtime.get('latest') or {}).get('data') or {}
     result = await checker.get(data, fetch)
     if monitor := runtime.get('github_actions_monitor'):
-        result['actions_sync'] = monitor.snapshot()
+        if msg.get('force_actions_sync'):
+            result['actions_sync'] = await monitor.refresh()
+        else:
+            result['actions_sync'] = monitor.snapshot()
     connection.send_result(msg['id'], result)

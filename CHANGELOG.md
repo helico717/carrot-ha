@@ -1,3 +1,14 @@
+## 2026-12-10 — 터미널 카드 '원본 자동 동기화' 수동 다시 확인 버튼 추가
+
+- 변경:
+  - `custom_components/carrot_ha/github_actions.py`: `ActionsHealth.due(force=False)` 및 `check(fetch, force=False)`에 수동 강제 재점검 옵션 추가(6시간 정기 캐시를 우회하되 연타 방지를 위해 30초 `MIN_MANUAL_INTERVAL` 쿨다운 적용).
+  - `custom_components/carrot_ha/github_actions_runtime.py`: `Monitor.tick(force=False)` 및 `Monitor.refresh()` 추가(강제 재점검 후 저장소 영속화 및 최신 스냅샷 반환).
+  - `custom_components/carrot_ha/terminal_ws.py`: `carrot_ha/terminal/git_status` WebSocket 명령에 선택 파라미터 `force_actions_sync` 추가(관리자 권한 유지).
+  - `custom_components/carrot_ha/frontend/carrot-terminal-card.js`: `원본 자동 동기화` 헤더 우측(`GitHub에서 보기 ↗` 옆)에 `다시 확인` 버튼 추가 및 클릭 시 중복 요청 방지·`확인 중…` 상태 표시·강제 재점검 호출 구현.
+  - `tests/test_github_actions.py`, `tests/terminal-git-status.test.mjs`: 수동 강제 재점검 쿨다운·영속화·버튼 상태 전환 단위 테스트 추가.
+- 검증: `python -m unittest tests/test_github_actions.py` 14건, `node --test tests/terminal-git-status.test.mjs` 8건, `node --check custom_components/carrot_ha/frontend/carrot-terminal-card.js`, `git diff --check` 통과.
+- 배포: `main` 커밋·푸시 완료. (HA 서버 반영 상태는 아래 커밋 및 검증 결과 기준)
+
 ## 2026-12-07 — 정식 v0.9.2 릴리즈 발행 준비 및 태그 발행
 
 - 변경:

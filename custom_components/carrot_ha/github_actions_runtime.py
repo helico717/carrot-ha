@@ -44,14 +44,18 @@ class Monitor:
             await asyncio.gather(self.task, return_exceptions=True)
             self.task = None
 
-    async def tick(self):
-        if await self.health.check(self.fetch):
+    async def tick(self, force=False):
+        if await self.health.check(self.fetch, force=force):
             try:
                 await self.store.async_save(self.health.saved)
                 self.storage_error = False
             except Exception:
                 self.storage_error = True
                 _LOGGER.warning('GitHub sync observations could not be persisted')
+
+    async def refresh(self):
+        await self.tick(force=True)
+        return self.snapshot()
 
     async def run(self):
         while True:

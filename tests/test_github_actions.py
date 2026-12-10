@@ -161,6 +161,19 @@ class ActionsTests(unittest.IsolatedAsyncioTestCase):
         f.now = NOW - 10
         self.assertTrue(f.health.due())
 
+    async def test_manual_force_check_bypasses_six_hour_cache_with_cooldown(self):
+        f = Fixture()
+        await f.health.check(f.fetch)
+        self.assertEqual(len(f.calls), 4)
+        f.now += core.MIN_MANUAL_INTERVAL - 1
+        self.assertFalse(await f.health.check(f.fetch, force=True))
+        self.assertEqual(len(f.calls), 4)
+        f.now += 1
+        f.comparison['ahead_by'] = 0
+        self.assertTrue(await f.health.check(f.fetch, force=True))
+        self.assertEqual(len(f.calls), 8)
+        self.assertEqual(f.health.snapshot()['state'], 'healthy')
+
 
 class Store:
     def __init__(self, saved=None):
@@ -210,6 +223,19 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(restored.snapshot()['last_success_at'], service.snapshot()['last_success_at'])
         finally:
             await restored.stop()
+
+    async def test_monitor_refresh_forces_recheck_and_persists(self):
+        f = Fixture(); store = Store()
+        f.comparison['ahead_by'] = 26
+        service = runtime.Monitor(store, f.fetch, lambda coro, name: asyncio.create_task(coro), lambda: f.now)
+        await service.tick()
+        self.assertEqual(service.snapshot()['comparison']['upstream_pending'], 26)
+        f.now += core.MIN_MANUAL_INTERVAL
+        f.comparison['ahead_by'] = 0
+        refreshed = await service.refresh()
+        self.assertEqual(refreshed['comparison']['upstream_pending'], 0)
+        self.assertEqual(store.saves, 2)
+        self.assertEqual(len(f.calls), 8)
 
 
 if __name__ == '__main__':
