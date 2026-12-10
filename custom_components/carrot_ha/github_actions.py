@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from urllib.parse import quote
 
 INTERVAL = 6 * 60 * 60
+MIN_MANUAL_INTERVAL = 30
 SCHEDULE_TIMEOUT = 12 * 60 * 60
 REPOSITORY = 'helico717/openpilot'
 BRANCH = 'carrot-wip-model_selector-ha'
@@ -48,14 +49,15 @@ class ActionsHealth:
         self.lock = asyncio.Lock()
         self.saved = deepcopy(saved) if isinstance(saved, dict) and saved.get('version') == 1 else {'version': 1}
 
-    def due(self):
+    def due(self, force=False):
         attempted = timestamp(self.saved.get('last_attempt_at'))
+        interval = MIN_MANUAL_INTERVAL if force else INTERVAL
         # A future timestamp must not suppress checks after a host clock correction.
-        return attempted is None or self.now() < attempted or self.now() - attempted >= INTERVAL
+        return attempted is None or self.now() < attempted or self.now() - attempted >= interval
 
-    async def check(self, fetch):
+    async def check(self, fetch, force=False):
         async with self.lock:
-            if not self.due():
+            if not self.due(force=force):
                 return False
             checked_at = iso(self.now())
             paths = {

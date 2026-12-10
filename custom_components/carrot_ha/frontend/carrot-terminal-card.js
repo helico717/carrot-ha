@@ -118,12 +118,14 @@ class CarrotTerminalCard extends HTMLElement {
     }
   }
 
-  async _refreshGitStatus() {
+  async _refreshGitStatus({ forceActionsSync = false } = {}) {
     clearTimeout(this._gitTimer);
     if (!this.isConnected || !this._hass || !this._config?.device_id || document.hidden) return;
     const request = ++this._gitRequest;
+    const payload = {type: 'carrot_ha/terminal/git_status', device_id: this._config.device_id};
+    if (forceActionsSync) payload.force_actions_sync = true;
     try {
-      const result = await this._hass.callWS({type: 'carrot_ha/terminal/git_status', device_id: this._config.device_id});
+      const result = await this._hass.callWS(payload);
       if (request !== this._gitRequest || !this.isConnected) return;
       this._gitStatus = result;
     } catch (_) {
@@ -132,6 +134,25 @@ class CarrotTerminalCard extends HTMLElement {
     }
     this._paintGitStatus();
     this._gitTimer = setTimeout(() => this._refreshGitStatus(), 30000);
+  }
+
+  async _refreshActionsSync() {
+    if (this._actionsRefreshing || !this.isConnected || !this._hass || !this._config?.device_id) return;
+    const btn = this.shadowRoot?.getElementById('actions-refresh');
+    this._actionsRefreshing = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '확인 중…';
+    }
+    try {
+      await this._refreshGitStatus({ forceActionsSync: true });
+    } finally {
+      this._actionsRefreshing = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '다시 확인';
+      }
+    }
   }
 
   _paintGitStatus() {
@@ -459,7 +480,11 @@ class CarrotTerminalCard extends HTMLElement {
         .actions-sync:is([data-state="pending"],[data-state="overdue"],[data-state="no_schedule"],[data-state="unconfirmed"]) .sync-state { color:var(--warning-color,#be8a21); }
         .actions-sync:is([data-state="failed"],[data-state="disabled"]) .sync-state { color:var(--error-color,#e36161); }
         .actions-sync[data-state="running"] .sync-state { color:var(--primary-color,#2196f3); }
-        .sync-heading a { margin-left:auto; color:var(--primary-color,#2196f3); font-size:11px; text-decoration:none; padding:3px 0; }
+        .sync-heading-actions { margin-left:auto; display:inline-flex; align-items:center; gap:10px; }
+        .sync-refresh-btn { border:1px solid var(--divider-color, rgba(127,127,127,0.28)); border-radius:7px; background:color-mix(in srgb, var(--primary-text-color, #fff) 6%, var(--card-background-color, #20232c)); color:var(--primary-text-color, #e8eaf0); padding:3px 9px; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; transition:background 0.15s ease, border-color 0.15s ease; }
+        .sync-refresh-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--primary-text-color, #fff) 14%, var(--card-background-color, #20232c)); }
+        .sync-refresh-btn:disabled { opacity:0.5; cursor:not-allowed; }
+        .sync-heading a { color:var(--primary-color,#2196f3); font-size:11px; text-decoration:none; padding:3px 0; }
         .sync-heading a:hover { text-decoration:underline; }
         .sync-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 18px; margin:13px 0 0; }
         .sync-grid div { min-width:0; }
@@ -680,7 +705,7 @@ class CarrotTerminalCard extends HTMLElement {
 
 
         <section id="actions-sync" class="actions-sync" aria-label="원본 자동 동기화" role="status" aria-live="polite">
-          <div class="sync-heading"><strong>원본 자동 동기화</strong><span id="actions-state" class="sync-state">첫 확인 중</span><a id="actions-run-link" target="_blank" rel="noopener noreferrer" href="https://github.com/helico717/openpilot/actions/workflows/sync_upstream_model_selector.yml">GitHub에서 보기 ↗</a></div>
+          <div class="sync-heading"><strong>원본 자동 동기화</strong><span id="actions-state" class="sync-state">첫 확인 중</span><div class="sync-heading-actions"><button id="actions-refresh" type="button" class="sync-refresh-btn">다시 확인</button><a id="actions-run-link" target="_blank" rel="noopener noreferrer" href="https://github.com/helico717/openpilot/actions/workflows/sync_upstream_model_selector.yml">GitHub에서 보기 ↗</a></div></div>
           <dl class="sync-grid">
             <div><dt>최근 실행</dt><dd id="actions-latest">미확인</dd></div>
             <div><dt>최근 예약 실행</dt><dd id="actions-scheduled">미확인</dd></div>
@@ -713,6 +738,10 @@ class CarrotTerminalCard extends HTMLElement {
 
     this.shadowRoot.getElementById('connect').onclick = () => this._connect();
     this.shadowRoot.getElementById('disconnect').onclick = () => this._release();
+    const actionsRefreshBtn = this.shadowRoot.getElementById('actions-refresh');
+    if (actionsRefreshBtn) {
+      actionsRefreshBtn.onclick = () => this._refreshActionsSync();
+    }
 
     // Workflows: Check, Pull, Reboot
     this.shadowRoot.getElementById('btn-check').onclick = () => {

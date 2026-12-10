@@ -5,8 +5,8 @@ import vm from 'node:vm';
 
 function fixture() {
   const ids = ['git-status','git-message','git-info','actions-state','actions-latest','actions-scheduled',
-    'actions-pending','actions-checked','actions-note','actions-run-link'];
-  const nodes = Object.fromEntries(ids.map(id=>[id,{textContent:'',title:''}]));
+    'actions-pending','actions-checked','actions-note','actions-run-link','actions-refresh'];
+  const nodes = Object.fromEntries(ids.map(id=>[id,{textContent:'',title:'',disabled:false}]));
   nodes['actions-sync']={dataset:{},querySelector:id=>nodes[id.slice(1)]};
   let Card;
   const document={hidden:false,addEventListener(){},removeEventListener(){}};
@@ -93,4 +93,24 @@ test('untrusted API event fields cannot create links or inject HTML',()=>{
   assert.match(nodes['actions-run-link'].href,/^https:\/\/github.com\/helico717\/openpilot\/actions\/workflows\//);
   assert.equal(nodes['actions-latest'].textContent,'기타 · 확인 필요 · 미확인');
   assert.equal(nodes['actions-pending'].textContent,'확인 불가');
+});
+
+test('manual actions refresh sends force_actions_sync and toggles button state',async()=>{
+  const {card,nodes}=fixture();
+  const calls=[];
+  let resolveCall;
+  card._config={device_id:'vehicle'};
+  card._hass={callWS:payload=>{calls.push(payload);return new Promise(r=>resolveCall=r);}};
+  const pending=card._refreshActionsSync();
+  assert.equal(nodes['actions-refresh'].disabled,true);
+  assert.equal(nodes['actions-refresh'].textContent,'확인 중…');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[{type:'carrot_ha/terminal/git_status',device_id:'vehicle',force_actions_sync:true}]);
+  // Concurrent click is ignored while in-flight
+  await card._refreshActionsSync();
+  assert.equal(calls.length,1);
+  resolveCall({actions_sync:{state:'healthy',comparison:{upstream_pending:0},last_attempt_at:'2026-12-10T11:45:00Z'}});
+  await pending;
+  assert.equal(nodes['actions-refresh'].disabled,false);
+  assert.equal(nodes['actions-refresh'].textContent,'다시 확인');
+  assert.equal(nodes['actions-pending'].textContent,'0개 · 최신 반영');
 });
