@@ -1,3 +1,16 @@
+## 2026-12-16 — 파라미터 카드 `설정 조회 오류: [object Object]` 수정
+
+- 증상: 파라미터 카드가 `설정 조회 오류: [object Object]`를 표시하고 로딩 상태에 머묾.
+- 원인:
+  - HA `callApi`는 실패 시 `Error`가 아닌 일반 객체(`{error, status_code, body}`)로 reject한다. 카드가 `err.message || String(err)`로 처리해 `[object Object]`가 되었고, `404`/`settings_not_found`(첫 스냅샷 대기) 판별도 실패했다.
+  - 카드 설정에 `device_id`가 없으면 `devices[0]`을 사용하는데, 이 순서는 HA 재시작마다 바뀔 수 있는 엔트리 로딩 순서다. 운영 HA에는 `test-id4`(수신기 `200`, 값 217개) 외에 `bench-arteon`·`arteon-offline-test`(수신기 `404 settings_not_found`)가 함께 등록되어 있어, 스냅샷이 없는 장치가 선택될 수 있었다(2026-12-16 HA 호스트에서 수신기 `/api/settings` 읽기 전용 조회로 상태 코드 확인).
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-parameter-tuning-card.js`: `apiErrorInfo`·`apiErrorMessage` 추가. 일반 객체 오류에서 HTTP 상태·수신기 오류 코드·본문 메시지를 추출해 `404`/`settings_not_found`는 동기화 대기 화면으로, 그 외에는 실제 원인과 `HTTP 상태`를 표시. 파라미터 변경 실패 메시지도 같은 방식으로 표시.
+  - 같은 파일 `_resolveDevice`: `device_id` 미지정이고 장치가 여러 개면 설정 스냅샷이 실제로 있는 첫 장치를 선택(카드 최초 연결 시 1회, 장치 수만큼의 조회).
+  - `tests/params-card.test.mjs`: 일반 객체 오류 파싱, 스냅샷 없는 장치 건너뛰기, 동기화 대기, `502` 원인 표시 회귀 테스트 추가.
+- 검증: `node tests/params-card.test.mjs` 통과, `node --test tests/dashboard-live-loading.test.mjs` 21건 통과, `node --check` 통과. Playwright 기반 `tests/params-port-browser.cjs`·`params-write-recovery-browser.cjs`는 이 Windows PC에 `playwright`가 없어 실행하지 못함.
+- 배포: `main` 커밋·푸시 후 HA 직접 반영 예정(아래 기록으로 갱신). 릴리즈 발행 없음.
+
 ## 2026-12-10 — 터미널 카드 '원본 자동 동기화' 수동 다시 확인 버튼 추가
 
 - 변경:
