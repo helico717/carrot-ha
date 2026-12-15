@@ -9,7 +9,8 @@ const context = vm.createContext({
   setTimeout,
   clearTimeout,
   setInterval,
-  clearInterval
+  clearInterval,
+  URLSearchParams
 });
 vm.runInContext(source.replace('export default CarrotParamsCard;', 'globalThis.Card = CarrotParamsCard;'), context);
 const card = Object.create(context.Card.prototype);
@@ -67,3 +68,46 @@ for (const event of [
 ]) guarded._handleWindowMessage({...event, data: {type: 'carrot:param_set', requestId: '1', name: 'Test', value: 1}});
 assert.equal(mutations, 0);
 console.log('Parameter card: rejects foreign origin and sibling iframe');
+
+// HA callApi rejects with plain objects; the card must never show "[object Object]".
+{
+  const notFound = {error: 'Response error: 404', status_code: 404, body: '{"error":"settings_not_found"}'};
+  const badGateway = {error: 'Response error: 502', status_code: 502, body: '{"ok":false,"error":"Cannot connect to host"}'};
+  assert.equal(context.apiErrorInfo(notFound).code, 'settings_not_found');
+  assert.equal(context.apiErrorMessage(badGateway), 'Cannot connect to host (HTTP 502)');
+  assert.doesNotMatch(context.apiErrorMessage({}), /object Object/);
+  assert.doesNotMatch(context.apiErrorMessage({status_code: 500}), /object Object/);
+
+  context.document = {hidden: false};
+  const makeCard = (responses) => {
+    const c = Object.create(context.Card.prototype);
+    Object.assign(c, {_config: {}, _pending: new Map(), _renderHeaderStatus() {}, _render() {}, getClientRects: () => [1]});
+    c._hass = {callApi: async (_m, path) => {
+      if (path === 'carrot_ha/v1/devices') return {devices: [
+        {entry_id: 'bench', device_id: 'bench-arteon'}, {entry_id: 'id4', device_id: 'test-id4'}]};
+      const key = path.split('/')[3].split('?')[0];
+      const r = responses[key];
+      if (r instanceof Promise || (r && r.reject)) throw r.reject;
+      return r;
+    }};
+    return c;
+  };
+  const ok = {ok: true, catalog: {}, values: {A: 1}, updated_at: 't1', device_id: 'test-id4'};
+  // Unconfigured card skips a device without a snapshot.
+  const c1 = makeCard({bench: {reject: notFound}, id4: ok});
+  await c1._loadData();
+  assert.equal(c1._deviceId, 'test-id4');
+  assert.equal(c1._error, null);
+  assert.equal(c1._values.A, 1);
+  // A device still waiting for its first snapshot is not an error.
+  const c2 = makeCard({bench: {reject: notFound}, id4: {reject: notFound}});
+  await c2._loadData();
+  assert.equal(c2._waitingForSync, true);
+  assert.equal(c2._error, null);
+  // Other failures show the real reason.
+  const c3 = makeCard({bench: {reject: badGateway}, id4: {reject: badGateway}});
+  await c3._loadData();
+  assert.match(c3._error, /Cannot connect to host \(HTTP 502\)/);
+  assert.doesNotMatch(c3._error, /object Object/);
+  console.log('Parameter card: plain-object API errors and device fallback');
+}

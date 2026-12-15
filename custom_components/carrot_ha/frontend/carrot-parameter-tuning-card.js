@@ -6,6 +6,40 @@
  * communicating with Home Assistant and Vehicle receiver Relay.
  */
 
+/**
+ * HA callApi rejects with a plain object ({error, status_code, body}), not an Error.
+ * Extract the HTTP status, the receiver error code and a readable message.
+ */
+function apiErrorInfo(err) {
+  if (err instanceof Error) {
+    const status = Number.isInteger(err.status_code) ? err.status_code : null;
+    return {status, code: '', message: (err.message || '').trim()};
+  }
+  if (err && typeof err === 'object') {
+    const raw = err.status_code ?? err.status;
+    const status = Number.isInteger(raw) ? raw : (/^\d{3}$/.test(String(raw ?? '')) ? Number(raw) : null);
+    let body = err.body;
+    if (typeof body === 'string') {
+      try { body = JSON.parse(body); } catch { body = /^\s*</.test(body) ? null : {message: body.trim()}; }
+    }
+    const code = typeof body?.error === 'string' ? body.error : '';
+    const bodyMessage = String(body?.message || code || '').trim();
+    const top = typeof err.message === 'string' ? err.message : (typeof err.error === 'string' ? err.error : '');
+    const message = (/^response error:\s*\d+$/i.test(top.trim()) || !top.trim()) ? bodyMessage : top.trim();
+    return {status, code, message};
+  }
+  const text = err == null ? '' : String(err).trim();
+  return {status: null, code: '', message: text === '[object Object]' ? '' : text};
+}
+
+function apiErrorMessage(err, fallback = 'HA 요청에 실패했습니다.') {
+  const {status, message} = apiErrorInfo(err);
+  if (status === 403) return '관리자 계정이 필요합니다. (HTTP 403)';
+  if (status === 401) return 'HA 인증이 만료되었거나 갱신 중입니다. 새로고침하세요. (HTTP 401)';
+  if (status != null) return `${message || fallback} (HTTP ${status})`;
+  return message || fallback;
+}
+
 class CarrotParamsCard extends HTMLElement {
   constructor() {
     super();
@@ -136,9 +170,10 @@ class CarrotParamsCard extends HTMLElement {
       this._setParam(msg.name, msg.value).then(
         value => source.postMessage({type: 'carrot:response', requestId: msg.requestId, ok: true, name: msg.name, value}, window.location.origin),
         error => {
-          this._applyStatus = {tone: 'error', text: error.uncertain ? '적용 여부 미확인 · 차량 값 재확인 중' : '변경 실패 · 마지막 확인값 복원', detail: error.message};
+          const detail = apiErrorMessage(error, '변경 요청에 실패했습니다.');
+          this._applyStatus = {tone: 'error', text: error?.uncertain ? '적용 여부 미확인 · 차량 값 재확인 중' : '변경 실패 · 마지막 확인값 복원', detail};
           this._renderHeaderStatus();
-          source.postMessage({type: 'carrot:response', requestId: msg.requestId, ok: false, error: error.message, uncertain: !!error.uncertain}, window.location.origin);
+          source.postMessage({type: 'carrot:response', requestId: msg.requestId, ok: false, error: detail, uncertain: !!error?.uncertain}, window.location.origin);
         }
       );
     } else if (msg.type === 'carrot:resize' && typeof msg.height === 'number') {
@@ -168,7 +203,17 @@ class CarrotParamsCard extends HTMLElement {
       const resp = await this._hass.callApi('GET', 'carrot_ha/v1/devices');
       const devices = resp && resp.devices ? resp.devices : [];
       const requested = this._config?.device_id;
-      const device = devices.find(d => d.device_id === requested) || (!requested ? devices[0] : null);
+      let device = devices.find(d => d.device_id === requested) || (!requested ? devices[0] : null);
+      if (!requested && devices.length > 1) {
+        // HA entry setup order is not stable across restarts. Without device_id,
+        // prefer the first device that actually has a parameter snapshot.
+        for (const candidate of devices) {
+          try {
+            const res = await this._hass.callApi('GET', `carrot_ha/v1/settings/${encodeURIComponent(candidate.entry_id)}`);
+            if (res?.ok) { device = candidate; break; }
+          } catch (_) { /* try the next device */ }
+        }
+      }
       if (device) {
         this._device = device;
         this._entryId = device.entry_id;
@@ -220,11 +265,11 @@ class CarrotParamsCard extends HTMLElement {
         }
       }
     } catch (err) {
-      const msg = err?.message || String(err);
-      if (msg.includes('404') || msg.includes('settings_not_found')) {
+      const {status, code, message} = apiErrorInfo(err);
+      if (status === 404 || code === 'settings_not_found' || /settings_not_found/.test(message)) {
         this._waitingForSync = true;
       } else {
-        this._error = `설정 조회 오류: ${msg}`;
+        this._error = `설정 조회 오류: ${apiErrorMessage(err, '설정을 불러오지 못했습니다.')}`;
       }
     } finally {
       this._loading = false;
