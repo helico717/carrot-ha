@@ -9,7 +9,7 @@
   - 같은 파일 `_resolveDevice`: `device_id` 미지정이고 장치가 여러 개면 설정 스냅샷이 실제로 있는 첫 장치를 선택(카드 최초 연결 시 1회, 장치 수만큼의 조회).
   - `tests/params-card.test.mjs`: 일반 객체 오류 파싱, 스냅샷 없는 장치 건너뛰기, 동기화 대기, `502` 원인 표시 회귀 테스트 추가.
 - 검증: `node tests/params-card.test.mjs` 통과, `node --test tests/dashboard-live-loading.test.mjs` 21건 통과, `node --check` 통과. Playwright 기반 `tests/params-port-browser.cjs`·`params-write-recovery-browser.cjs`는 이 Windows PC에 `playwright`가 없어 실행하지 못함.
-- 배포: `main` 커밋·푸시 후 HA 직접 반영 예정(아래 기록으로 갱신). 릴리즈 발행 없음.
+- 배포: `main` 커밋(`e3766a7`) 푸시 및 HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/e3766a7/before/`, 이전 해시 `d32d1abc…`)·직접 반영 완료(`carrot-parameter-tuning-card.js` `a98fddd017d4bdcb0f4c84cb923f3e243093a8db94dfee700249eb64c980d3a5`, `/api/carrot_ha/frontend-version`: `0.9.2-b3507d5a3b52`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-10 — 터미널 카드 '원본 자동 동기화' 수동 다시 확인 버튼 추가
 
