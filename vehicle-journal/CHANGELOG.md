@@ -1,3 +1,22 @@
+## 2026-12-16 — vehicle-journal: 새 주유 기록 저장 후 이전 주유 비교 화면
+
+- 제목: `vehicle-journal: show previous-refuel comparison after saving a refuel record`.
+- 요청: 수동 주유 기록을 저장하면 같은 창에서 한 페이지씩 이전 주유와 달라진 점(단가 → 주행거리 → 실연비)을 보여 주고, 저장은 백그라운드로 진행하며 완료 후에도 자동으로 닫지 않고 X로 직접 닫기. 아래 프리뷰 항목(1~3차 피드백 포함)을 사용자가 승인.
+- 서버:
+  - `custom_components/carrot_ha/vehicle_journal/efficiency.py`: 기존 `calculate`를 `load`(주유 기록 읽기)와 `walk`(가득→가득 구간 계산)로 나눔. 계산 규칙과 반환값은 그대로이며 행에 리터당 단가(`price`)만 추가.
+  - `custom_components/carrot_ha/vehicle_journal/refuel_compare.py`(신규): 저장 전 입력값을 가상 행으로 넣어 이전 주유(날짜·단가·누적거리·주유량·가득 여부), 누적거리 차이·경과 일수, 이번·지난 가득→가득 구간 연비를 계산. 저장 중인 기록은 `record_id`로 제외해 저장과 동시에 조회해도 중복되지 않음. 같은 날 더 늦은 시각 기록은 이전 주유로 보지 않음. 읽기 전용.
+  - `custom_components/carrot_ha/vehicle_journal/api.py`: 관리자 전용 WebSocket `carrot_ha/journal/refuel/compare` 추가·등록.
+- 화면:
+  - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: 새 주유 기록(편집이 아닌 경우)의 [저장]에서 비교 화면으로 전환하고, 비교 조회와 저장을 동시에 시작. 저장 상태 변경은 상단 상태·닫기·하단 버튼만 갱신해 그래프가 다시 그려지지 않음. 저장 중·완료 후 Esc로 닫히지 않음(브라우저가 `cancel`을 취소할 수 없게 보내는 경우도 keydown에서 차단), 완료 후 X·[완료]로만 닫힘. 저장 실패 시 [입력으로 돌아가기]·[다시 저장]. 비교 조회 실패 시 안내만 표시하고 저장은 계속. 이전 기록 없음·누적거리 미입력·부분 주유 안내 포함.
+  - 같은 파일: 사진 준비·기록 저장·사진 업로드·즐겨찾기 반영을 `persistRecord`로 묶어 기존 저장과 비교 화면이 함께 사용. 다시 저장할 때 이미 올린 사진은 건너뜀. 주유 외 기록과 기존 기록 편집의 저장 동작은 그대로.
+  - `custom_components/carrot_ha/frontend/carrot-journal-design.js`: 비교 화면 스타일(중앙 정렬, 폭 34px 막대와 연결선·증감 알약, 주행거리 그래픽, 원형 닫기 버튼, 모바일 전체 화면, 동작 줄이기 설정 대응).
+- 테스트: `vehicle-journal/tests/test_refuel_compare.py`(신규 5건: 단가·거리·연비, 부분 주유 포함 구간, 첫 기록·누적거리 없음, 저장 중 기록 제외·같은 날 늦은 기록 제외, 잘못된 입력 거부), `test_api_authorization.py`에 새 API의 비관리자 거부 확인 추가.
+- 검증:
+  - Python: `test_refuel_compare` 5건, `test_api_authorization` 5건(`PYTHONUTF8=1`), `test_station_backup`의 기존 가득 주유 연비 3건 통과. 차계부 Python 테스트 전체에서 남은 실패(`test_journal` 1건, `test_payment_sync`·`test_record_time`·`test_vehicle_import` 불러오기 오류, `test_station_backup` 2건)는 변경 전 코드에서도 같은 결과.
+  - 화면: `.preview/refuel-compare/live.html`에서 운영 모듈을 그대로 불러오고, 비교 결과는 서버 `refuel_compare.py`를 합성 기록으로 실행한 값으로 확인. 다섯 시나리오의 페이지 구성·문구, 느린 저장에서 완료 전후 그래프 요소 유지, 실패 후 입력 복귀·오류 표시, 실제 Esc 키 차단, 모바일 390×844, 충전 기록은 기존처럼 저장 후 닫힘을 확인. `node --check` 2개 파일, `git diff --check` 통과.
+  - 미실행: `vehicle-journal/tests/*.cjs` 브라우저 테스트 10개는 이 PC에 `playwright`가 없어 실행되지 않음(변경 전과 동일).
+- 배포: 커밋·푸시 후 HA 직접 반영 예정. Python 변경(`refuel/compare` API)은 사용자 HA 재시작 후 적용되며, 재시작 전에는 비교 화면에 `비교 정보를 불러오지 못했어요`가 표시되고 저장은 정상 진행.
+
 ## 2026-12-16 — vehicle-journal: 주유 저장 후 비교 화면 프리뷰(미반영)
 
 - 제목: `vehicle-journal: record refuel save-and-compare flow preview`.

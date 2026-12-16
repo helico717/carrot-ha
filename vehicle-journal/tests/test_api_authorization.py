@@ -57,7 +57,7 @@ class FuelUnitsTests(unittest.TestCase):
 class NewWriteAuthorizationTests(unittest.IsolatedAsyncioTestCase):
     async def test_new_apis_reject_before_imports_or_access(self):
         tree=ast.parse(Path('custom_components/carrot_ha/vehicle_journal/api.py').read_text())
-        runtime_methods={'record_location','purge','location_edit_hint','nearby_chargers'}
+        runtime_methods={'record_location','purge','location_edit_hint','nearby_chargers','refuel_compare'}
         methods=runtime_methods|{'vehicle_delete','vehicle_create','vehicle_update','settings','map_config','location_search','station_lookup','nas_config','nas_action'}
         functions=[n for n in tree.body if (
             isinstance(n,ast.AsyncFunctionDef) and n.name in methods
