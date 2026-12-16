@@ -10,7 +10,7 @@
 - 테스트: `tests/trip-ui.test.mjs`의 주행 요약 제목 기대값을 새 형식으로 갱신(한국어는 연도 포함 제목이 없음을 함께 확인).
 - 사전 프리뷰: `.preview/text-cleanup/`에서 실제 운영 모듈 복사본으로 현재·변경안을 나란히 비교하고 사용자가 항목별로 승인.
 - 검증: 반영 후 같은 하네스에서 운영 ko 모듈로 브랜드 줄·충전 설명·각주·날짜 범위 제거와 새 날짜 제목을 확인. `node --check` 3개 파일, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs` 25건 통과, `git diff --check` 통과. `tests/trip-ui.test.mjs`는 변경 전부터 `76% → 73%` SOC 표기 단언(61행)에서 실패하며, 이 단언만 건너뛴 임시 사본에서 새 제목 단언을 포함한 나머지가 통과. 전체 `tests/*.mjs` 중 실패 9개(`camera-360`, `charging-cost-display`, `charging-curve`, `dashboard-assist-stats`, `debug-freshness`, `frontend-revision-bootstrap`, `motion-status`, `range-c3-and-fixes`, `trip-ui`)는 변경 전 코드에서도 동일하게 실패함을 확인. 영어 대시보드는 구문 검사만 수행(화면 미확인). 실제 HA 화면 확인은 대기.
-- 배포: 커밋·푸시 후 HA 직접 반영 예정.
+- 배포: `main` 커밋(`2c1c573`) 푸시 및 HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/2c1c573/before/`, 이전 해시 ko `1f59edce…`·en `6f647b0c…` = `2a0f5d8` 반영본, battery-chart `ba0cb217…`)·직접 반영 완료(`carrot-dashboard-ko.js` `31f5a1a25dbd678b8b3de7d4a07b6a7f7cc9bfb1f7df9e5692069538c09037df`, `carrot-dashboard-en.js` `b09137105ffc804f73f90b10b845c8d638f79ed4ff4bf0e1c2b02c7b1f40277c`, `carrot-battery-chart.js` `8931b63d91d22142010e170e3b14a71065f4ecf720accc8ebeff158989d87a97`, `/api/carrot_ha/frontend-version`: `0.9.2-711d326abfb2`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-16 — 충전 기록 행 고정 3줄 형식·행 중앙 정렬·입력 버튼 틴트 필
 
