@@ -1,3 +1,11 @@
+## 2026-12-16 — 충전 기록 급속/완속 아이콘 상하 중앙 정렬
+
+- 증상: 대시보드 충전 기록 행의 급속/완속 원형 아이콘이 시간·배지·장소 3줄 블록의 위쪽에 붙어 표시됨.
+- 원인: `.charge-meta`가 `align-items:flex-start`여서 아이콘도 상단 정렬됨.
+- 변경: `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js`의 `.charge-icon-wrap`에 `align-self:center` 추가(텍스트 블록은 상단 정렬 유지, 디버그 대시보드는 같은 스타일 공유).
+- 검증: 동일 CSS 규칙으로 만든 `.preview/charge-icon-align/` 전후 비교에서 수정 전 상단 치우침 재현·수정 후 중앙 정렬 확인, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-view-state.test.mjs` 24건 통과. 실제 HA 화면 확인은 대기.
+- 배포: `main` 커밋·푸시. HA 직접 반영·릴리즈 발행 없음.
+
 ## 2026-12-16 — 파라미터 카드 `설정 조회 오류: [object Object]` 수정
 
 - 증상: 파라미터 카드가 `설정 조회 오류: [object Object]`를 표시하고 로딩 상태에 머묾.
