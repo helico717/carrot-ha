@@ -1,3 +1,17 @@
+## 2026-12-16 — 대시보드 설명 문구 정리·날짜 제목 월/일/요일 형식
+
+- 요청: UI 정리를 위해 대시보드의 불필요한 설명 문구를 제거하고, 주행·충전 날짜 제목에서 연도를 빼 `-월 -일 (요일)` 형식으로 표시.
+- 변경: `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js`, `carrot-battery-chart.js`
+  - 상단 `VOLKSWAGEN · CARROT HA` 줄 제거(차량 이름 바로 위 중복 정보).
+  - 충전 탭 하단 충전량·완속/급속 분류·요금 산정 설명 제거. 실제/추정 구분은 `이번 달 충전 요금` 카드의 (실제)/(추정)/(실제+추정) 표시가 계속 제공한다. 실제·미입력 추정 금액 분해 표기는 함께 사라진다.
+  - 배터리 그래프 아래 상세 각주(수신·유효·오래된 값 건수와 계산 방식 설명)와 사용되지 않게 된 번역 문자열 제거. 색상 범례·기록된 주행/충전 시간은 유지.
+  - 충전 기록 제목 옆 날짜 범위(`YYYY-MM-DD ~ YYYY-MM-DD`) 제거. 날짜 버튼에 같은 범위가 보인다.
+  - `dayTitle` 도우미 추가: 주행 요약 제목(`12월 16일 (수) 주행 요약` / `Wed, Dec 16 trip summary`), 최근 주행 날짜 제목(`12월 16일 (수) · N회 주행`), 충전 기록 날짜 제목(`9월 14일 (월) · N회 충전`)에 적용. 해석할 수 없는 값은 원래 문자열을 표시. 내부 날짜 키·`aria-label`·API 값은 변경 없음.
+- 테스트: `tests/trip-ui.test.mjs`의 주행 요약 제목 기대값을 새 형식으로 갱신(한국어는 연도 포함 제목이 없음을 함께 확인).
+- 사전 프리뷰: `.preview/text-cleanup/`에서 실제 운영 모듈 복사본으로 현재·변경안을 나란히 비교하고 사용자가 항목별로 승인.
+- 검증: 반영 후 같은 하네스에서 운영 ko 모듈로 브랜드 줄·충전 설명·각주·날짜 범위 제거와 새 날짜 제목을 확인. `node --check` 3개 파일, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs` 25건 통과, `git diff --check` 통과. `tests/trip-ui.test.mjs`는 변경 전부터 `76% → 73%` SOC 표기 단언(61행)에서 실패하며, 이 단언만 건너뛴 임시 사본에서 새 제목 단언을 포함한 나머지가 통과. 전체 `tests/*.mjs` 중 실패 9개(`camera-360`, `charging-cost-display`, `charging-curve`, `dashboard-assist-stats`, `debug-freshness`, `frontend-revision-bootstrap`, `motion-status`, `range-c3-and-fixes`, `trip-ui`)는 변경 전 코드에서도 동일하게 실패함을 확인. 영어 대시보드는 구문 검사만 수행(화면 미확인). 실제 HA 화면 확인은 대기.
+- 배포: 커밋·푸시 후 HA 직접 반영 예정.
+
 ## 2026-12-16 — 충전 기록 행 고정 3줄 형식·행 중앙 정렬·입력 버튼 틴트 필
 
 - 증상: 장소 제목 변경(`d508b47`) 후에도 급속/완속 아이콘이 위로 치우쳐 보임. 프리뷰 측정 결과 아이콘 중심이 행 중심보다 17px 위.

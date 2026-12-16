@@ -63,8 +63,6 @@ const CHART_TEXT = {
     chargingNote: ' · 해당 구간 충전 기록 있음',
     driveTime: '기록된 주행 시간',
     chargeTime: '기록된 충전 시간',
-    footnote: (d, shortDuration) =>
-      `수신 ${d.received_samples ?? 0}건 · 유효 SOC ${d.valid_samples ?? 0}건 · 오래된 값 ${d.stale_samples ?? 0}건 · 수집된 구간 ${shortDuration(d.covered_s)} · 사용량은 기록된 SOC 감소량의 합계이며 추정값입니다. 5분 초과 공백은 계산하지 않습니다. 회색 실선은 주차 중 측정값 또는 마지막 확인값입니다. 새 측정이 없는 시간에 유지한 값은 사용량 계산에서 제외합니다. 초록색 배경은 표시 구간에 충전 기록이 있다는 뜻이며, 구간 내내 충전했다는 뜻은 아닙니다. SOC 기록이 없으면 충전 배경만 표시합니다. 주행·충전 시간은 저장된 세션 구간 기준이며 진행 중이거나 누락된 세션은 포함되지 않습니다.`,
   },
   en: {
     heading: 'Battery level on selected day',
@@ -83,8 +81,6 @@ const CHART_TEXT = {
     chargingNote: ' · Charging recorded in this interval',
     driveTime: 'Recorded driving time',
     chargeTime: 'Recorded charging time',
-    footnote: (d, shortDuration) =>
-      `Received ${d.received_samples ?? 0} samples · Valid SOC ${d.valid_samples ?? 0} samples · Stale samples ${d.stale_samples ?? 0} samples · Recorded coverage ${shortDuration(d.covered_s)} · Usage estimates sum recorded SOC decreases, excluding gaps over 5 minutes. Solid gray lines show parked readings or last known values. Carried values are excluded from consumption. Green shading means charging occurred within the interval, not throughout it. Without SOC data, only the charging background is shown. Durations use saved sessions and exclude ongoing or missing sessions.`,
   },
 };
 
@@ -280,7 +276,7 @@ export function renderBatteryHoursSection(d, { lang = 'ko', socDisplay, shortDur
 
   const lineOverlay = buildLineOverlay(d.hours, d.charge_hours);
   const axisLabelsHtml = t.axisLabels.map(lbl => `<span>${lbl}</span>`).join('');
-  const html = `<div class="battery-chart-heading"><h3>${t.heading}</h3></div><div class="history-plot"><div class="hours ${d.interval_minutes === 15 ? 'quarter-hour' : ''} hours-line-mode">${slotsHtml}${lineOverlay}</div><div class="axis"><span>100%</span><span>50%</span><span>0%</span></div></div><div class="hours-label">${axisLabelsHtml}</div><p class="chart-key line-legend"><span class="line-key charge"><i></i>${t.charge}</span><span class="line-key drive"><i></i>${t.drive}</span><span class="line-key park"><i></i>${t.park}</span><span class="line-key low"><i></i>${t.low}</span><span class="line-key crit"><i></i>${t.crit}</span><span>${t.gaps}</span></p><div class="usage-stats"><div>${t.driveTime}<strong>${shortDuration(d.drive_s)}</strong></div><div>${t.chargeTime}<strong>${shortDuration(d.charge_s)}</strong></div></div><p class="chart-key">${t.footnote(d, shortDuration)}</p>`;
+  const html = `<div class="battery-chart-heading"><h3>${t.heading}</h3></div><div class="history-plot"><div class="hours ${d.interval_minutes === 15 ? 'quarter-hour' : ''} hours-line-mode">${slotsHtml}${lineOverlay}</div><div class="axis"><span>100%</span><span>50%</span><span>0%</span></div></div><div class="hours-label">${axisLabelsHtml}</div><p class="chart-key line-legend"><span class="line-key charge"><i></i>${t.charge}</span><span class="line-key drive"><i></i>${t.drive}</span><span class="line-key park"><i></i>${t.park}</span><span class="line-key low"><i></i>${t.low}</span><span class="line-key crit"><i></i>${t.crit}</span><span>${t.gaps}</span></p><div class="usage-stats"><div>${t.driveTime}<strong>${shortDuration(d.drive_s)}</strong></div><div>${t.chargeTime}<strong>${shortDuration(d.charge_s)}</strong></div></div>`;
   return { html, hoverSlots };
 }
 
