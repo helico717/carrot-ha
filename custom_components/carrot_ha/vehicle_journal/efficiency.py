@@ -9,13 +9,19 @@ def value(data,fields,name,source):
     except ValueError:return None
 
 
-def calculate(db,vehicle,start,end):
+def load(db,vehicle,end):
+    """Active refueling rows up to end, grouped by accounting date."""
     by_day=defaultdict(list)
     for key,d,text in db.execute("SELECT r.id,e.accounting_date,r.extra_json FROM records r JOIN expenses e ON e.vehicle_id=r.vehicle_id AND e.record_id=r.id WHERE r.vehicle_id=? AND r.status='active' AND e.category='refueling' AND e.accounting_date<=? ORDER BY e.accounting_date,r.id",(vehicle,end)):
         extra=json.loads(text);data=extra.get('input') or {};fields=extra.get('import_source',{}).get('fields',{})
         flag=data.get('full_tank');raw=fields.get('구분','')
         if type(flag)is not bool:flag=True if '가득' in raw else False if '부분' in raw else None
-        by_day[d].append({'id':key,'date':d,'full':flag,'odometer':value(data,fields,'odometer_km','누적주행거리'),'liters':value(data,fields,'fuel_liters','주유량'),'estimated':data.get('fuel_quantity_source')=='estimated','fuel':data.get('fuel_type'),'time':data.get('time') or extra.get('occurred_at')})
+        by_day[d].append({'id':key,'date':d,'full':flag,'odometer':value(data,fields,'odometer_km','누적주행거리'),'liters':value(data,fields,'fuel_liters','주유량'),'estimated':data.get('fuel_quantity_source')=='estimated','fuel':data.get('fuel_type'),'time':data.get('time') or extra.get('occurred_at'),'price':value(data,fields,'unit_price_krw','단가')})
+    return by_day
+
+
+def walk(by_day,start,end):
+    """Full-to-full intervals; warnings only for dates inside start..end."""
     anchor=None;pending=[];intervals=[];warnings=[]
     for d,rows in sorted(by_day.items()):
         if len(rows)>1 and any(r['full'] is not False for r in rows):
@@ -65,6 +71,11 @@ def calculate(db,vehicle,start,end):
                     pending_ids=[cid for r in pending for cid in (r.get('record_ids') or [r['id']])]
                     intervals.append({'from':anchor['date'],'to':d,'distance_km':distance,'fuel_liters':qty,'efficiency_km_l':distance/qty,'partial_count':len(pending),'estimated':any(r['estimated'] for r in fuel_rows),'record_ids':anchor_ids+pending_ids+row_ids})
             anchor=row;pending=[]
+    return intervals,warnings,pending
+
+
+def calculate(db,vehicle,start,end):
+    intervals,warnings,pending=walk(load(db,vehicle,end),start,end)
     selected=[i for i in intervals if start<=i['to']<=end]
     def weighted(items):
         liters=sum(i['fuel_liters'] for i in items)

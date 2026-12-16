@@ -41,6 +41,65 @@ const JOURNAL_ICONS={
 };
 const jIcon=name=>`<svg class="j-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${JOURNAL_ICONS[name]}</svg>`;
 
+// 주유 저장 후 비교 화면: 인라인 SVG 아이콘과 표시 도우미.
+const FLOW_SVG=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const FLOW_ICONS={
+  close:FLOW_SVG('<path d="M6 6l12 12M18 6 6 18"/>'),
+  check:FLOW_SVG(JOURNAL_ICONS.check),warn:FLOW_SVG(JOURNAL_ICONS.warn),info:FLOW_SVG(JOURNAL_ICONS.info),
+  fuel:FLOW_SVG(JOURNAL_ICONS.fuel),road:FLOW_SVG(JOURNAL_ICONS.road),
+  gauge:FLOW_SVG('<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="m12 13 4-4"/><circle cx="12" cy="13" r="1.3"/>'),
+  car:FLOW_SVG('<path d="M5 16h14v-4l-2-5H7l-2 5z"/><circle cx="8" cy="16.5" r="1.6"/><circle cx="16" cy="16.5" r="1.6"/><path d="M5 12h14"/>')
+};
+const flowNumber=(v,d=0)=>Number(v).toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const flowDay=s=>{const [y,m,d]=String(s||'').split('-').map(Number);const dt=new Date(y,(m||1)-1,d||1);return y&&m&&d&&!Number.isNaN(dt.getTime())?`${m}월 ${d}일 (${'일월화수목금토'[dt.getDay()]})`:esc(s);};
+// 두 값 막대 그래프. 작은 차이도 보이도록 축을 0이 아닌 값에서 시작하고, 막대 꼭대기를 직선으로 잇는다.
+function refuelFlowBars({prevLabel,curLabel,prevVal,curVal,unit,digits,better}){
+  const lo=Math.min(prevVal,curVal),hi=Math.max(prevVal,curVal),diff=hi-lo;
+  const base=Math.max(0,lo-Math.max(diff*3,lo*0.08));
+  const W=300,H=180,floor=H,top=50,bw=34,xs=[90,210];
+  const y=v=>floor-Math.max(10,((v-base)/(hi-base||1))*(floor-top));
+  const d=curVal-prevVal,dir=Math.abs(d)<(digits?0.05:0.5)?'same':((better==='lower')===(d<0)?'down':'up');
+  const color=dir==='up'?'#ff9f8a':'#81e6c5';
+  const y1=y(prevVal),y2=y(curVal),len=Math.hypot(xs[1]-xs[0],y2-y1).toFixed(1);
+  const sign=d>0?'+':d<0?'−':'±',mx=(xs[0]+xs[1])/2/W*100,my=(y1+y2)/2/H*100;
+  const lab=(l,v)=>`<div><strong>${flowNumber(v,digits)}<small>${unit}</small></strong><b>${l[0]}</b>${l[1]||''}</div>`;
+  return {dir,html:`<div class="sf-chart"><div class="sf-plot"><span class="sf-delta ${dir}" style="left:${mx}%;top:${my}%">${sign}${flowNumber(Math.abs(d),digits)}${unit}</span><svg class="plot" viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect class="rect" x="${xs[0]-bw/2}" y="${y1}" width="${bw}" height="${floor-y1}" rx="8" fill="#3a4b58"/><rect class="rect" x="${xs[1]-bw/2}" y="${y2}" width="${bw}" height="${floor-y2}" rx="8" fill="${color}"/><line class="link" x1="${xs[0]}" y1="${y1}" x2="${xs[1]}" y2="${y2}" stroke="${color}" stroke-width="2.5" stroke-linecap="round" style="--len:${len}"/><circle class="knot" cx="${xs[0]}" cy="${y1}" r="5" fill="var(--j-surface)" stroke="#8aa0ae" stroke-width="2.5"/><circle class="knot" cx="${xs[1]}" cy="${y2}" r="5" fill="var(--j-surface)" stroke="${color}" stroke-width="2.5"/></svg></div><div class="sf-labels">${lab(prevLabel,prevVal)}${lab(curLabel,curVal)}</div></div>`};
+}
+// 서버 비교 결과로 보여 줄 페이지를 고른다: 단가 → 주행거리 → 실연비(가득→가득 구간이 둘 다 있을 때).
+export function refuelFlowPages(result){
+  if(!result)return [];
+  const prev=result.previous,cur=result.current||{},pages=[];
+  if(prev?.unit_price_krw>0&&cur.unit_price_krw>0)pages.push('price');
+  if(result.distance_km!=null&&prev?.odometer_km!=null&&cur.odometer_km!=null)pages.push('distance');
+  if(result.current_interval?.efficiency_km_l>0&&result.previous_interval?.efficiency_km_l>0)pages.push('efficiency');
+  return pages;
+}
+export function refuelFlowPageHtml(kind,result){
+  const prev=result.previous,cur=result.current;
+  if(kind==='price'){
+    const d=cur.unit_price_krw-prev.unit_price_krw,b=refuelFlowBars({prevLabel:['이전 주유',flowDay(prev.date)],curLabel:['이번 주유',flowDay(cur.date)],prevVal:prev.unit_price_krw,curVal:cur.unit_price_krw,unit:'원/L',digits:0,better:'lower'});
+    const title=b.dir==='same'?'이전 주유와<br><em class="same">같은 단가</em>로 주유했어요':`이전 주유보다 리터당<br><em class="${b.dir}">${flowNumber(Math.abs(d))}원 ${d<0?'낮게':'높게'}</em> 주유했어요`;
+    return `<p class="sf-kicker">${FLOW_ICONS.fuel}주유 단가</p><h3 class="sf-title">${title}</h3>${b.html}`;
+  }
+  if(kind==='distance'){
+    const km=result.distance_km,n=Math.max(result.days||0,1),eff=result.current_interval?.efficiency_km_l;
+    const cost=eff>0&&cur.unit_price_krw>0?`${flowNumber(cur.unit_price_krw/eff)}원`:'—';
+    return `<p class="sf-kicker">${FLOW_ICONS.road}주행거리</p><h3 class="sf-title">이전 주유 이후<br><em class="down">${flowNumber(km)}km</em>를 달렸어요</h3><div class="sf-track"><div class="sf-road"><span class="fill"></span><span class="start"></span><span class="car">${FLOW_ICONS.car}</span></div><div class="sf-ends"><div><b>${flowNumber(prev.odometer_km)}km</b>${flowDay(prev.date)}</div><div><b>${flowNumber(cur.odometer_km)}km</b>${flowDay(cur.date)}</div></div></div><div class="sf-stats"><div>기간<b>${flowNumber(n)}일</b></div><div>하루 평균<b>${flowNumber(km/n)}km</b></div><div>km당 비용<b>${cost}</b></div></div>`;
+  }
+  if(kind==='efficiency'){
+    const a=result.previous_interval.efficiency_km_l,c=result.current_interval.efficiency_km_l,d=c-a,b=refuelFlowBars({prevLabel:['지난 주유'],curLabel:['이번 주유'],prevVal:a,curVal:c,unit:'km/L',digits:1,better:'higher'});
+    const title=b.dir==='same'?'지난 주유와<br><em class="same">비슷한 연비</em>로 달렸어요':`지난 주유보다 연비가<br><em class="${b.dir}">${flowNumber(Math.abs(d),1)}km/L ${d>0?'좋아졌어요':'낮아졌어요'}</em>`;
+    return `<p class="sf-kicker">${FLOW_ICONS.gauge}실연비 · 가득 주유 기준</p><h3 class="sf-title">${title}</h3>${b.html}`;
+  }
+  return '';
+}
+export function refuelFlowHint(result){
+  if(!result?.previous)return '';
+  if(result.current?.odometer_km==null)return '누적거리를 입력하면 주행거리와 연비도 비교해 드려요.';
+  if(result.current?.full_tank===false)return '가득 주유로 기록하면 연비도 비교해 드려요.';
+  return '';
+}
+
 function leaflet(){
   if(!window.__carrotLeaflet)window.__carrotLeaflet=new Promise((resolve,reject)=>{
     const script=document.createElement('script');script.src=assetBase+'leaflet.js';
@@ -371,7 +430,11 @@ export class VehicleJournal extends HTMLElement {
     this.$('favoritePlace').onchange=()=>{this.favoriteTouched=true;this.setDraftDirty(true);this.renderFavorite();};this.$('favoritePast').onchange=()=>this.setDraftDirty(true);this.$('favoritePlaces').onclick=e=>this.pickFavorite(e);
     this.$('recordDialog').addEventListener('click',e=>{if(!e.composedPath().includes(this.$('favoritePlaces')))this.closeFavoriteDropdown();});
     this.$('recordDialog').addEventListener('keydown',e=>{if(e.key==='Escape'&&this.$('favoritePlaces').querySelector('details[open]')){e.preventDefault();e.stopPropagation();this.closeFavoriteDropdown();this.$('favoritePlaces').querySelector('summary').focus();}},true);
+    // 비교 화면은 Esc로 닫지 않는다(브라우저가 cancel을 취소 불가로 보낼 때도 막도록 keydown에서 먼저 차단).
+    this.$('recordDialog').addEventListener('keydown',e=>{if(e.key==='Escape'&&this.refuelFlow){e.preventDefault();e.stopPropagation();}},true);
+    this.$('recordDialog').addEventListener('cancel',e=>{if(this.refuelFlow)e.preventDefault();});
     this.$('recordDialog').addEventListener('close',()=>{
+      this.endRefuelFlow();
       this.closeFavoriteDropdown();
       this.clearPlaceSearchResults();
     });
@@ -528,7 +591,7 @@ export class VehicleJournal extends HTMLElement {
   }
   selectTab(index){this.tab=index;for(let i=0;i<4;i++){const page=this.$('page'+i);if(page)page.hidden=i!==index;const tab=this.$('tab'+i);if(tab)tab.setAttribute('aria-selected',String(i===index));}if(index===1){this.renderTrendsDashboard();this.initTrendsMap();}}
   hasPendingInput(){return !!(this.$('recordTypeDialog')?.open||this.$('receiptSourceDialog')?.open||this.$('vehicleDialog')?.open||this.$('vehicleManageDialog')?.open||this.$('recordDialog')?.open||this.$('save')?.disabled||this.draftDirty||this.comparisonDirty||this.pendingWrites||this.selectedPhotos?.length);}
-  async call(type,params={}){const write=['record/save','record/status','record/purge','record/location','comparison/save'].includes(type);if(write)this.pendingWrites=(this.pendingWrites||0)+1;try{return await this._hass.callWS({type:'carrot_ha/journal/'+type,...(['query','record/save','record/status','record/purge','record/location','comparison/save'].includes(type)?{entry_id:this.entry}:{}),...params});}finally{if(write)this.pendingWrites--;}}
+  async call(type,params={}){const write=['record/save','record/status','record/purge','record/location','comparison/save'].includes(type);if(write)this.pendingWrites=(this.pendingWrites||0)+1;try{return await this._hass.callWS({type:'carrot_ha/journal/'+type,...(['query','record/save','record/status','record/purge','record/location','comparison/save','refuel/compare'].includes(type)?{entry_id:this.entry}:{}),...params});}finally{if(write)this.pendingWrites--;}}
   async load(force=false){
     if(!this._hass?.callWS||!this.isConnected)return;
     this.updatePeriodNavigation();
@@ -2189,6 +2252,7 @@ export class VehicleJournal extends HTMLElement {
     }
   }
   openRecord(record,mode,isReceipt=false){
+    this.endRefuelFlow();
     this.closeFavoriteDropdown();
     this.isReceiptMode=isReceipt;
     this.clearAutoFilledStyles();
@@ -2237,6 +2301,7 @@ export class VehicleJournal extends HTMLElement {
     if(payload.kind!=='expense')for(const field of ['distance_km','drive_energy_kwh','battery_charge_kwh','billed_charge_kwh','odometer_km','soc_start_percent','soc_end_percent','started_at','ended_at','charge_mode']){const value=form.elements[field]?.value;if(value!==undefined&&value!==''&&!form.elements[field].closest('[hidden]'))payload[field]=['started_at','ended_at','charge_mode'].includes(field)?(field==='charge_mode'?value:new Date(value).toISOString()):Number(String(value).replaceAll(',',''));}
     if(this.removedPhotoIds?.size)payload.remove_attachment_ids=[...this.removedPhotoIds];
     const photos=[...(this.selectedPhotos||[])],photoLimit=this.getPhotoLimit();if(photos.length+((this.editing?.attachments||[]).filter(p=>!this.removedPhotoIds?.has(p.id)).length)>photoLimit||photos.some(f=>!f.size||f.size>20*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type))){this.$('recordError').textContent=`20MiB 이하 JPG·PNG·WEBP 사진을 최대 ${photoLimit}장 골라 주세요.`;return;}
+    if(this.recordMode==='refueling'&&payload.kind==='expense'&&!this.editing?.id){this.$('recordError').textContent='';this.startRefuelFlow(payload,photos);return;}
     const saveBtn=this.$('save'),fill=saveBtn.querySelector('.progress-fill'),label=saveBtn.querySelector('.btn-label')||saveBtn;
     saveBtn.disabled=true;saveBtn.classList.add('loading');
     const updateProgress=(text,pct)=>{
@@ -2245,24 +2310,7 @@ export class VehicleJournal extends HTMLElement {
     };
     this.$('photos').disabled=true;this.$('clearPhotos').disabled=true;for(const button of this.$('photoPreview').querySelectorAll('button'))button.disabled=true;
     try{
-      const preparedPhotos=[];
-      for(let i=0;i<photos.length;i++){
-        const pct=Math.round(((i+1)/(photos.length+1))*65);
-        updateProgress(`사진 압축 중 (${i+1}/${photos.length})`,pct);
-        preparedPhotos.push(await prepareJournalPhoto(photos[i]));
-      }
-      updateProgress('기록 저장 중...',80);
-      const result=await this.call('record/save',{record_id:this.pendingId,expected_version:this.editing?.version||0,payload});
-      this.editing={...this.editing,id:result.id,version:result.version,input:payload,attachments:(this.editing?.attachments||[]).filter(p=>!this.removedPhotoIds?.has(p.id))};this.removedPhotoIds=new Set();
-      for(let i=0;i<preparedPhotos.length;i++){
-        const pct=80+Math.round(((i+1)/preparedPhotos.length)*15);
-        updateProgress(`사진 업로드 중 (${i+1}/${preparedPhotos.length})`,pct);
-        const file=preparedPhotos[i];
-        const body=new FormData();body.append('record_id',result.id);body.append('file',file);
-        const response=await this._hass.fetchWithAuth(`/api/carrot_ha/v1/journal/${encodeURIComponent(this.entry)}/attachments`,{method:'POST',body});
-        if(!response.ok)throw new Error('기록은 저장했지만 사진을 저장하지 못했어요. 사진을 다시 골라 주세요.');
-      }
-      await this.syncFavorite(result.id,payload.location);
+      await this.persistRecord(payload,photos,updateProgress);
       updateProgress('저장 완료! ✓',100);
       await new Promise(r=>setTimeout(r,300));
       this.setDraftDirty(false);this.selectedPhotos=[];this.$('photos').value='';this.renderSelectedPhotos();this.$('recordDialog').close();this.offset=0;await this.load(true);
@@ -2274,6 +2322,95 @@ export class VehicleJournal extends HTMLElement {
       if(label)label.textContent='저장';
       this.$('photos').disabled=false;this.$('clearPhotos').disabled=false;for(const button of this.$('photoPreview').querySelectorAll('button'))button.disabled=false;
     }
+  }
+  // 새 주유 기록: 저장을 백그라운드로 진행하면서 같은 대화상자에서 이전 주유와의 비교를 한 페이지씩 보여 준다.
+  // 저장이 끝나도 자동으로 닫지 않고, 완료 후 X 또는 [완료]로만 닫는다.
+  startRefuelFlow(payload,photos){
+    const dialog=this.$('recordDialog');this.endRefuelFlow();
+    const el=document.createElement('section');el.className='save-flow';el.setAttribute('aria-live','polite');
+    el.innerHTML=`<div class="sf-top"><span class="sf-status"></span><button type="button" class="sf-close" data-flow="close" aria-label="닫기" hidden>${FLOW_ICONS.close}</button></div><div class="sf-steps-slot"></div><div class="sf-body"></div><div class="sf-foot"></div>`;
+    const flow=this.refuelFlow={el,payload,photos,pages:[],i:0,result:null,loading:true,state:'saving',error:''};
+    el.addEventListener('click',event=>{const act=event.target.closest('[data-flow]')?.dataset.flow;if(!act||this.refuelFlow!==flow)return;
+      if(act==='next'&&flow.i<flow.pages.length-1){flow.i++;this.renderRefuelPage();this.renderRefuelChrome();}
+      else if(act==='prev'&&flow.i>0){flow.i--;this.renderRefuelPage();this.renderRefuelChrome();}
+      else if(act==='close'&&flow.state==='done')this.$('recordDialog').close();
+      else if(act==='retry')this.runRefuelSave();
+      else if(act==='back'){this.$('recordError').textContent=flow.error;this.endRefuelFlow();}});
+    dialog.append(el);dialog.classList.add('flow-mode');
+    this.renderRefuelPage();this.renderRefuelChrome();
+    const draft={...payload};delete draft.location;delete draft.memo;
+    this.call('refuel/compare',{payload:draft,record_id:this.pendingId}).then(result=>{if(this.refuelFlow!==flow)return;flow.result=result;flow.pages=refuelFlowPages(result);flow.loading=false;this.renderRefuelPage();this.renderRefuelChrome();})
+      .catch(()=>{if(this.refuelFlow!==flow)return;flow.loading=false;flow.compareFailed=true;this.renderRefuelPage();this.renderRefuelChrome();});
+    this.runRefuelSave();
+  }
+  async runRefuelSave(){
+    const flow=this.refuelFlow;if(!flow)return;
+    flow.state='saving';flow.error='';this.renderRefuelChrome();
+    try{
+      await this.persistRecord(flow.payload,flow.photos);
+      if(this.refuelFlow!==flow)return;
+      flow.state='done';flow.photos=[];
+      this.setDraftDirty(false);this.selectedPhotos=[];this.$('photos').value='';this.renderSelectedPhotos();
+      this.offset=0;void this.load(true);
+    }catch(error){
+      if(this.refuelFlow!==flow)return;
+      flow.state='error';flow.error=error.message||'기록을 저장하지 못했어요.';
+    }
+    this.renderRefuelChrome();
+  }
+  // 저장 상태가 바뀌면 상단 상태·닫기·하단 버튼만 고친다(그래프를 다시 그리지 않음).
+  renderRefuelChrome(){
+    const f=this.refuelFlow;if(!f)return;
+    const el=f.el,status=el.querySelector('.sf-status'),last=f.i>=f.pages.length-1;
+    status.className='sf-status'+(f.state==='done'?' done':f.state==='error'?' error':'');
+    status.innerHTML=f.state==='saving'?'<span class="sf-spin"></span>주유 기록을 저장하고 있어요…':f.state==='done'?`${FLOW_ICONS.check}주유 기록을 저장했어요`:`${FLOW_ICONS.warn}${esc(f.error)}`;
+    el.querySelector('.sf-close').hidden=f.state!=='done';
+    el.querySelector('.sf-foot').innerHTML=f.state==='error'?'<button type="button" class="prev" data-flow="back">입력으로 돌아가기</button><button type="button" class="retry" data-flow="retry">다시 저장</button>'
+      :`${f.i>0?'<button type="button" class="prev" data-flow="prev">이전</button>':''}${last?`<button type="button" class="next" data-flow="close" ${f.state!=='done'?'disabled':''}>${f.state==='done'?'완료':'저장 마치는 중…'}</button>`:'<button type="button" class="next" data-flow="next">다음</button>'}`;
+  }
+  renderRefuelPage(){
+    const f=this.refuelFlow;if(!f)return;
+    const el=f.el,total=f.pages.length,kind=f.pages[f.i];
+    el.querySelector('.sf-steps-slot').innerHTML=total>1?`<div class="sf-steps">${f.pages.map((_,i)=>`<i class="${i<=f.i?'on':''}${i===f.i?' cur':''}"></i>`).join('')}</div>`:'';
+    let body;
+    if(f.loading)body='<div class="sf-empty"><span class="sf-spin" style="width:22px;height:22px;margin:0 auto"></span></div>';
+    else if(kind)body=refuelFlowPageHtml(kind,f.result);
+    else{
+      const title=f.compareFailed?'비교 정보를 불러오지 못했어요':f.result?.previous?'비교할 수 있는 항목이 없어요':'첫 주유 기록이에요';
+      const sub=f.compareFailed?'기록 저장은 계속 진행돼요.':f.result?.previous?'이전 기록에 단가·누적거리가 없어요.':'다음 주유부터 이번 기록과 비교해 드려요.';
+      body=`<div class="sf-empty"><span class="ico">${FLOW_ICONS.fuel}</span><h3 class="sf-title">${title}</h3><p class="sf-sub">${sub}</p></div>`;
+    }
+    const hint=!f.loading&&(f.i>=total-1)&&refuelFlowHint(f.result);
+    el.querySelector('.sf-body').innerHTML=`<div class="sf-page">${body}${hint?`<p class="sf-note">${FLOW_ICONS.info}<span>${hint}</span></p>`:''}</div>`;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      el.querySelectorAll('.sf-chart').forEach(c=>c.classList.add('show'));
+      const fill=el.querySelector('.sf-road .fill'),car=el.querySelector('.sf-road .car');if(fill){fill.style.width='100%';car.style.left='100%';}
+    }));
+  }
+  endRefuelFlow(){
+    const f=this.refuelFlow;this.refuelFlow=null;
+    f?.el.remove();this.$('recordDialog')?.classList.remove('flow-mode');
+  }
+  // 사진 준비 → 기록 저장 → 사진 업로드 → 즐겨찾기 반영. 실패하면 예외를 던진다.
+  async persistRecord(payload,photos,progress=()=>{}){
+    const preparedPhotos=[];
+    for(let i=0;i<photos.length;i++){
+      progress(`사진 압축 중 (${i+1}/${photos.length})`,Math.round(((i+1)/(photos.length+1))*65));
+      preparedPhotos.push(await prepareJournalPhoto(photos[i]));
+    }
+    progress('기록 저장 중...',80);
+    const result=await this.call('record/save',{record_id:this.pendingId,expected_version:this.editing?.version||0,payload});
+    this.editing={...this.editing,id:result.id,version:result.version,input:payload,attachments:(this.editing?.attachments||[]).filter(p=>!this.removedPhotoIds?.has(p.id))};this.removedPhotoIds=new Set();
+    delete payload.remove_attachment_ids;
+    for(let i=0;i<preparedPhotos.length;i++){
+      progress(`사진 업로드 중 (${i+1}/${preparedPhotos.length})`,80+Math.round(((i+1)/preparedPhotos.length)*15));
+      const body=new FormData();body.append('record_id',result.id);body.append('file',preparedPhotos[i]);
+      const response=await this._hass.fetchWithAuth(`/api/carrot_ha/v1/journal/${encodeURIComponent(this.entry)}/attachments`,{method:'POST',body});
+      if(!response.ok)throw new Error('기록은 저장했지만 사진을 저장하지 못했어요. 사진을 다시 골라 주세요.');
+      photos.shift(); // 다시 저장할 때 이미 올린 사진은 건너뛴다.
+    }
+    await this.syncFavorite(result.id,payload.location);
+    return result;
   }
   todayKst(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());}
   async autoSelectStation(){
