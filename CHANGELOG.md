@@ -7,7 +7,7 @@
   - 장소가 없는 기록은 기존처럼 시간 범위를 제목으로 표시. 배지·소요 시간·SOC·금액·버튼은 변경 없음.
 - 사전 프리뷰: `.preview/charge-location-title/`에서 실제 `carrot-dashboard-ko.js` 모듈로 현재·2줄 제한·1줄 제한을 다크/라이트·휴대폰 폭에서 비교하고 사용자가 1줄 제한을 선택.
 - 검증: 반영 후 같은 하네스에서 운영 모듈이 1줄 말줄임·칩 제거·장소 없는 기록의 시간 제목을 표시함을 확인(콘솔 오류 없음). `node --check` 2개 파일, `node --test` 대시보드 테스트 6개 파일 44건 통과, `git diff --check` 통과. 영어 대시보드는 같은 변경을 적용하고 구문 검사만 수행(화면 미확인). 실제 HA 화면 확인은 대기.
-- 배포: `main` 커밋·푸시. HA 직접 반영·릴리즈 발행 없음.
+- 배포: `main` 커밋(`d508b47`) 푸시 및 HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/d508b47/before/`, 이전 해시 ko `a089b163…`·en `7b40aa90…` = `e3766a7` 기준)·직접 반영 완료(`carrot-dashboard-ko.js` `9ac7a432051e5b2e4c0dff96d4dfae3150e8669ec08fc8eba575f809e78e46b8`, `carrot-dashboard-en.js` `20673b9cefa10818b21c730741e9ef983b592345056dd5950d9448c31e90b05f`, `/api/carrot_ha/frontend-version`: `0.9.2-7fd34454cd3c`). 아래 `b465d37` 아이콘 정렬 수정도 이 파일들에 포함되어 함께 반영됨. 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-16 — 충전 기록 급속/완속 아이콘 상하 중앙 정렬
 
@@ -15,7 +15,7 @@
 - 원인: `.charge-meta`가 `align-items:flex-start`여서 아이콘도 상단 정렬됨.
 - 변경: `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js`의 `.charge-icon-wrap`에 `align-self:center` 추가(텍스트 블록은 상단 정렬 유지, 디버그 대시보드는 같은 스타일 공유).
 - 검증: 동일 CSS 규칙으로 만든 `.preview/charge-icon-align/` 전후 비교에서 수정 전 상단 치우침 재현·수정 후 중앙 정렬 확인, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-view-state.test.mjs` 24건 통과. 실제 HA 화면 확인은 대기.
-- 배포: `main` 커밋·푸시. HA 직접 반영·릴리즈 발행 없음.
+- 배포: `main` 커밋(`b465d37`) 푸시. HA 직접 반영은 `d508b47` 배포에 포함(위 항목 참고). 릴리즈 발행 없음.
 
 ## 2026-12-16 — 파라미터 카드 `설정 조회 오류: [object Object]` 수정
 
