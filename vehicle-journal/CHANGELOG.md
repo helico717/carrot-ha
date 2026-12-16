@@ -15,7 +15,8 @@
   - Python: `test_refuel_compare` 5건, `test_api_authorization` 5건(`PYTHONUTF8=1`), `test_station_backup`의 기존 가득 주유 연비 3건 통과. 차계부 Python 테스트 전체에서 남은 실패(`test_journal` 1건, `test_payment_sync`·`test_record_time`·`test_vehicle_import` 불러오기 오류, `test_station_backup` 2건)는 변경 전 코드에서도 같은 결과.
   - 화면: `.preview/refuel-compare/live.html`에서 운영 모듈을 그대로 불러오고, 비교 결과는 서버 `refuel_compare.py`를 합성 기록으로 실행한 값으로 확인. 다섯 시나리오의 페이지 구성·문구, 느린 저장에서 완료 전후 그래프 요소 유지, 실패 후 입력 복귀·오류 표시, 실제 Esc 키 차단, 모바일 390×844, 충전 기록은 기존처럼 저장 후 닫힘을 확인. `node --check` 2개 파일, `git diff --check` 통과.
   - 미실행: `vehicle-journal/tests/*.cjs` 브라우저 테스트 10개는 이 PC에 `playwright`가 없어 실행되지 않음(변경 전과 동일).
-- 배포: 커밋·푸시 후 HA 직접 반영 예정. Python 변경(`refuel/compare` API)은 사용자 HA 재시작 후 적용되며, 재시작 전에는 비교 화면에 `비교 정보를 불러오지 못했어요`가 표시되고 저장은 정상 진행.
+- 배포: `main` 커밋(`6329e1b`) 푸시. HA 서버(`192.168.0.140`)의 기존 4개 파일이 직전 커밋(`443425f`)과 SHA-256 일치함을 확인한 뒤 `/homeassistant/carrot_ha/deployment-backups/6329e1b/before/`에 백업하고 5개 파일을 직접 반영, 설치 파일 해시 일치 확인(`carrot-vehicle-journal.js` `13b42998…`, `carrot-journal-design.js` `2575e46c…`, `api.py` `2612e32b…`, `efficiency.py` `b0b5b729…`, 신규 `refuel_compare.py` `3d0e99db…`). HA 내부 HTTP(`/carrot_ha_static/`)가 새 화면 모듈을 제공함을 확인, `/api/carrot_ha/frontend-version`: `0.9.2-b2b0bbb38f2f`.
+  - 화면 모듈은 새로고침으로 적용. Python(`refuel/compare` API)은 **사용자 HA 재시작 대기**이며, 재시작 전에는 비교 화면에 `비교 정보를 불러오지 못했어요`가 표시되고 저장은 정상 진행. 실제 브라우저 화면·실제 기록 비교는 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-16 — vehicle-journal: 주유 저장 후 비교 화면 프리뷰(미반영)
 
