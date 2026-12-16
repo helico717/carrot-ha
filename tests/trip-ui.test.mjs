@@ -20,6 +20,12 @@ globalThis.customElements = { define: () => {}, get: () => false };
 
 import { tripDays } from '../custom_components/carrot_ha/frontend/carrot-trip-days.js';
 
+// Trip titles show month, day and weekday without the year.
+const dayParts = k => { const [y, m, d] = k.split('-').map(Number); return [m, d, new Date(y, m - 1, d)]; };
+const koDayTitle = k => { const [m, d, dt] = dayParts(k); return `${m}월 ${d}일 (${'일월화수목금토'[dt.getDay()]})`; };
+const enDayTitle = k => dayParts(k)[2].toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+
 const { default: KoreanDashboard } = await import('../custom_components/carrot_ha/frontend/carrot-dashboard-ko.js');
 const { default: EnglishDashboard } = await import('../custom_components/carrot_ha/frontend/carrot-dashboard-en.js');
 
@@ -150,7 +156,7 @@ for (const [name, DashClass, durExpected] of [
     assert(summaryHtml.includes('7.3'), 'Korean Summary: Expected average efficiency 7.3 km/kWh');
     assert(summaryHtml.includes('>평균속도</span>'), 'Korean Summary: Missing 평균속도 metric');
     assert(summaryHtml.includes('51'), 'Korean Summary: Expected average speed 51 km/h');
-    assert(summaryHtml.includes(`${testDay} 주행 요약`), 'Korean Summary: Expected trip summary title');
+    assert(summaryHtml.includes(`${koDayTitle(testDay)} 주행 요약`) && !summaryHtml.includes(`${testDay} 주행 요약`), 'Korean Summary: Expected trip summary title');
     assert(summaryHtml.includes('총 2회 주행'), 'Korean Summary: Expected 총 2회 주행 subtitle');
     assert(summaryHtml.includes('legend-dot start') && summaryHtml.includes('legend-dot end'), 'Korean Summary: Expected start/arrival markers');
   } else {
@@ -161,7 +167,7 @@ for (const [name, DashClass, durExpected] of [
     assert(summaryHtml.includes('7.3'), 'English Summary: Expected average efficiency 7.3 km/kWh');
     assert(summaryHtml.includes('>Avg speed</span>'), 'English Summary: Missing Avg speed metric');
     assert(summaryHtml.includes('51'), 'English Summary: Expected average speed 51 km/h');
-    assert(summaryHtml.includes(`${testDay} trip summary`), 'English Summary: Expected trip summary title');
+    assert(summaryHtml.includes(`${enDayTitle(testDay)} trip summary`), 'English Summary: Expected trip summary title');
     assert(summaryHtml.includes('2 trips total'), 'English Summary: Expected 2 trips total subtitle');
     assert(summaryHtml.includes('legend-dot start') && summaryHtml.includes('legend-dot end'), 'English Summary: Expected start/arrival markers');
   }
