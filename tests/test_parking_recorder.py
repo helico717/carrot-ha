@@ -135,6 +135,7 @@ class ParkingRecorderTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(start_cmds), 1)
             self.assertEqual(start_cmds[0]["cameras"], ["wide", "driver"])
             self.assertEqual(start_cmds[0]["max_seconds"], 72000)
+            self.assertTrue(start_cmds[0].get("no_ir"))
 
             # Feed frames on both cameras
             relay.session.accept_media(relay.gen, _wlv1_frame(FRAME_WIDE, SPS_NAL + PPS_NAL + IDR_NAL, 1_000_000, True))

@@ -113,7 +113,7 @@ class CameraSession:
         self.generation, self.ready, self.last_device_seen = None, False, None
         return commands
 
-    def subscribe(self, camera, *, deadline=None, max_seconds=None, cameras=None):
+    def subscribe(self, camera, *, deadline=None, max_seconds=None, cameras=None, no_ir=False):
         if camera not in CAMERAS and camera != "all":
             raise ValueError("Unknown camera")
         if (not self.ready or self.generation is None or self.last_device_seen is None
@@ -135,9 +135,12 @@ class CameraSession:
             req_cameras = [c for c in cameras if c in CAMERAS] if cameras else list(CAMERAS)
             if not req_cameras:
                 req_cameras = list(CAMERAS)
-            commands.append({"type": "start", "session_id": self.session_id,
-                             "cameras": req_cameras, "lease_seconds": LEASE_SECONDS,
-                             "max_seconds": effective_max, "protocol": 2})
+            start_cmd = {"type": "start", "session_id": self.session_id,
+                         "cameras": req_cameras, "lease_seconds": LEASE_SECONDS,
+                         "max_seconds": effective_max, "protocol": 2}
+            if no_ir:
+                start_cmd["no_ir"] = True
+            commands.append(start_cmd)
         elif self.clock() >= self.deadline:
             # The adapter's periodic tick is responsible for teardown; never
             # extend the existing deadline when another viewer arrives.
