@@ -305,6 +305,13 @@ export class ParkingNvrController {
 
   mount(hostEl) {
     if (!hostEl) return;
+    const rootNode = hostEl.getRootNode?.();
+    if (rootNode && rootNode.querySelector && !rootNode.querySelector('#carrot-parking-nvr-style')) {
+      const st = document.createElement('style');
+      st.id = 'carrot-parking-nvr-style';
+      st.textContent = PARKING_NVR_CSS;
+      rootNode.appendChild(st);
+    }
     if (this.rootEl.parentNode !== hostEl) {
       hostEl.textContent = '';
       hostEl.appendChild(this.rootEl);
