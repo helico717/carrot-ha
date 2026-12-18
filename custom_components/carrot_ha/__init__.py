@@ -41,6 +41,8 @@ async def async_setup(hass, config):
     from .camera_http import CameraDeviceView, CameraLiveView
     hass.http.register_view(CameraDeviceView(hass))
     hass.http.register_view(CameraLiveView(hass))
+    from .parking_recorder_http import register_parking_recorder_views
+    register_parking_recorder_views(hass)
     from .terminal_http import TerminalDeviceView
     hass.http.register_view(TerminalDeviceView(hass))
     from .terminal_ws import async_register as async_register_terminal_ws
@@ -157,6 +159,18 @@ async def async_setup_entry(hass, entry):
         async def stop_camera_relay(event):
             await relay.close()
         entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop_camera_relay))
+    from .parking_recorder import ParkingRecorder
+    from homeassistant.const import EVENT_HOMEASSISTANT_STOP as _HA_STOP_EVENT
+    parking_recorder = await hass.async_add_executor_job(
+        ParkingRecorder,
+        entry.entry_id,
+        runtime.get('camera_relay'),
+        hass.config.path('carrot_ha'),
+    )
+    runtime['parking_recorder'] = parking_recorder
+    async def stop_parking_recorder(event):
+        await parking_recorder.close()
+    entry.async_on_unload(hass.bus.async_listen_once(_HA_STOP_EVENT, stop_parking_recorder))
     runtime['terminal_options'] = (entry.options.get('terminal_enabled', False), entry.options.get('terminal_token', ''))
     from .can_capture import CaptureFiles
     runtime['can_capture'] = await hass.async_add_executor_job(CaptureFiles,
@@ -268,6 +282,8 @@ async def async_unload_entry(hass, entry):
             await asyncio.gather(task, return_exceptions=True)
         if uploads := hass.data[DOMAIN][entry.entry_id].get('driving_log_upload'):
             await uploads.close()
+        if recorder := hass.data[DOMAIN][entry.entry_id].get('parking_recorder'):
+            await recorder.close()
         if relay := hass.data[DOMAIN][entry.entry_id].get('camera_relay'):
             await relay.close()
         if relay := hass.data[DOMAIN][entry.entry_id].get('terminal_relay'):

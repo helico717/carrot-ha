@@ -36,6 +36,7 @@ MAX_VIEWERS = 8
 QUEUE_CHUNKS = 32
 LEASE_SECONDS = 12
 MAX_SESSION_SECONDS = 300
+MAX_RECORDING_SECONDS = 72000  # 20 hours hard safety cap
 
 
 def decode_frame_header(data):
@@ -112,7 +113,7 @@ class CameraSession:
         self.generation, self.ready, self.last_device_seen = None, False, None
         return commands
 
-    def subscribe(self, camera, *, deadline=None):
+    def subscribe(self, camera, *, deadline=None, max_seconds=None, cameras=None):
         if camera not in CAMERAS and camera != "all":
             raise ValueError("Unknown camera")
         if (not self.ready or self.generation is None or self.last_device_seen is None
@@ -123,14 +124,20 @@ class CameraSession:
         commands = []
         if deadline is not None and self.clock() >= deadline:
             raise RuntimeError("Viewing request expired")
+        effective_max = MAX_SESSION_SECONDS
+        if max_seconds is not None:
+            effective_max = max(30, min(int(max_seconds), MAX_RECORDING_SECONDS))
         if self.session_id is None:
             self.session_id = str(uuid.uuid4())
             self.started = self.clock()
-            self.deadline = min(self.started + MAX_SESSION_SECONDS,
+            self.deadline = min(self.started + effective_max,
                                 deadline if deadline is not None else float('inf'))
+            req_cameras = [c for c in cameras if c in CAMERAS] if cameras else list(CAMERAS)
+            if not req_cameras:
+                req_cameras = list(CAMERAS)
             commands.append({"type": "start", "session_id": self.session_id,
-                             "cameras": list(CAMERAS), "lease_seconds": LEASE_SECONDS,
-                             "max_seconds": MAX_SESSION_SECONDS, "protocol": 2})
+                             "cameras": req_cameras, "lease_seconds": LEASE_SECONDS,
+                             "max_seconds": effective_max, "protocol": 2})
         elif self.clock() >= self.deadline:
             # The adapter's periodic tick is responsible for teardown; never
             # extend the existing deadline when another viewer arrives.
