@@ -147,7 +147,10 @@ export const PARKING_NVR_CSS = `
   .nvr-360-toggle[aria-checked="true"] .nvr-switch-track{background:#2563eb}
   .nvr-switch-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .15s}
   .nvr-360-toggle[aria-checked="true"] .nvr-switch-thumb{transform:translateX(12px)}
-  .nvr-monitor-card.is-fullscreen{position:fixed;inset:0;z-index:9999;width:100vw;height:100dvh;border-radius:0;border:0;background:#05070a;color:#f3f4f4;--ink:#f3f4f4;--muted:#9aa3ad;--line:rgba(255,255,255,.16)}
+  .nvr-monitor-card.is-fullscreen{position:fixed;inset:0;z-index:99999;width:100vw;height:100dvh;border-radius:0;border:0;background:#05070a;color:#f3f4f4;--ink:#f3f4f4;--muted:#9aa3ad;--line:rgba(255,255,255,.16);box-sizing:border-box;font-family:Inter,Pretendard,'Noto Sans KR',system-ui,sans-serif}
+  .nvr-monitor-card.is-fullscreen *{box-sizing:border-box}
+  .nvr-monitor-card.is-fullscreen .nvr-cam-label{top:64px}
+  .nvr-monitor-card.is-fullscreen .nvr-hud-tr{top:64px}
   .nvr-monitor-card.is-fullscreen .nvr-viewport{flex:1;aspect-ratio:auto;height:100%;min-height:0}
   .nvr-monitor-card.is-fullscreen .nvr-monitor-header{position:absolute;top:0;left:0;right:0;z-index:10;background:linear-gradient(180deg,rgba(6,9,14,.86) 0%,rgba(6,9,14,.55) 75%,transparent 100%);border-bottom:0;padding:14px 18px 20px;transition:opacity .25s ease}
   .nvr-monitor-card.is-fullscreen .nvr-transport-wrap{position:absolute;bottom:0;left:0;right:0;z-index:10;background:linear-gradient(0deg,rgba(6,9,14,.9) 0%,rgba(6,9,14,.62) 78%,transparent 100%);border-top:0;padding:22px 18px 16px;transition:opacity .25s ease}
@@ -155,6 +158,17 @@ export const PARKING_NVR_CSS = `
   .nvr-monitor-card.is-fullscreen .nvr-seg-btn,.nvr-monitor-card.is-fullscreen .nvr-speed-btn{color:#cbd5e1}
   .nvr-monitor-card.is-fullscreen .nvr-seg-btn.active,.nvr-monitor-card.is-fullscreen .nvr-speed-btn.active{color:#fff}
   .nvr-monitor-card.is-fullscreen .nvr-scrubber-rail{background:rgba(15,23,42,.78);border-color:rgba(255,255,255,.22)}
+  .nvr-fs-clip-btn{display:none}
+  .nvr-monitor-card.is-fullscreen .nvr-fs-clip-btn{display:inline-flex}
+  .nvr-fs-drawer{display:none}
+  .nvr-monitor-card.is-fullscreen .nvr-fs-drawer{display:flex;flex-direction:column;position:absolute;top:0;right:0;bottom:0;width:min(320px,86vw);z-index:20;background:rgba(12,16,22,.92);backdrop-filter:blur(12px);border-left:1px solid rgba(255,255,255,.16);transform:translateX(100%);transition:transform .22s cubic-bezier(.16,1,.3,1);box-shadow:-12px 0 36px rgba(0,0,0,.6)}
+  .nvr-monitor-card.is-fullscreen .nvr-fs-drawer.open{transform:translateX(0)}
+  .nvr-fs-drawer-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .nvr-fs-drawer-head strong{font-size:14px;color:#f3f4f4}
+  .nvr-fs-drawer-list{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+  .nvr-fs-drawer-item{appearance:none;text-align:left;width:100%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);border-radius:11px;padding:10px 12px;color:#f3f4f4;cursor:pointer;display:flex;flex-direction:column;gap:5px;transition:all .14s}
+  .nvr-fs-drawer-item:hover{background:rgba(255,255,255,.09);border-color:rgba(96,165,250,.5)}
+  .nvr-fs-drawer-item.active{background:rgba(37,99,235,.22);border-color:#3b82f6;box-shadow:inset 3px 0 0 #3b82f6}
   .nvr-monitor-card.is-fullscreen.is-hud-hidden .nvr-monitor-header,.nvr-monitor-card.is-fullscreen.is-hud-hidden .nvr-transport-wrap{opacity:0;pointer-events:none}
   .nvr-monitor-card.is-fullscreen.is-hud-hidden{cursor:none}
   .nvr-empty-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#94a3b8;font-size:13px;text-align:center;padding:20px}
@@ -240,7 +254,9 @@ export class ParkingNvrController {
   constructor(dashCard, lang = 'ko') {
     this.card = dashCard;
     this.lang = lang === 'en' ? 'en' : 'ko';
-    this.host = null;
+    this.rootEl = document.createElement('div');
+    this.rootEl.className = 'parking-nvr-root';
+    this.host = this.rootEl;
     this.state = null;
     this.error = '';
     this.loading = false;
@@ -255,6 +271,7 @@ export class ParkingNvrController {
     this.activeSegIdx = 0;
     this.settingsOpen = false;
     this.fullscreen = false;
+    this.fsDrawerOpen = false;
     this._hudTimer = null;
     this._onKeyDown = e => {
       if (e.key === 'Escape' && this.fullscreen) this.setFullscreen(false);
@@ -266,6 +283,8 @@ export class ParkingNvrController {
       }
     };
     this._nativeFsActive = false;
+    this._fsPortal = null;
+    this._fsPlaceholder = null;
     this._pollTimer = null;
     this._blobUrls = [];
     this._wideBlobUrl = null;
@@ -286,14 +305,17 @@ export class ParkingNvrController {
 
   mount(hostEl) {
     if (!hostEl) return;
-    const sameLiveHost = this.host === hostEl && hostEl.childElementCount > 0;
-    this.host = hostEl;
+    if (this.rootEl.parentNode !== hostEl) {
+      hostEl.textContent = '';
+      hostEl.appendChild(this.rootEl);
+    }
+    this.host = this.rootEl;
     if (!this._pollTimer) {
       this._pollTimer = setInterval(() => {
         if (this.card?.tab === 'vehicle' && !document.hidden) this.refresh(true);
       }, 4000);
     }
-    if (!sameLiveHost) this.render();
+    if (!this.rootEl.childElementCount) this.render();
     if (!this.state && !this.loading) this.refresh();
   }
 
@@ -303,21 +325,39 @@ export class ParkingNvrController {
     clearTimeout(this._hudTimer);
     document.removeEventListener('keydown', this._onKeyDown);
     document.removeEventListener('fullscreenchange', this._onFsChange);
+    this._teardownPortal();
     cancelAnimationFrame(this._raf);
     this._raf = null;
     this._revokeBlobs();
     this._renderer360 = null;
   }
 
+  _teardownPortal() {
+    if (this._fsPortal) {
+      const mon = this._fsPortal.shadowRoot?.querySelector('#nvrMonitorCard');
+      if (mon && this._fsPlaceholder?.parentNode) {
+        mon.classList.remove('is-fullscreen', 'is-hud-hidden');
+        this._fsPlaceholder.parentNode.replaceChild(mon, this._fsPlaceholder);
+      }
+      this._fsPortal.remove();
+      this._fsPortal = null;
+      this._fsPlaceholder = null;
+    }
+  }
+
+  _activeMonitor() {
+    return this._fsPortal?.shadowRoot?.querySelector('#nvrMonitorCard') || this.host?.querySelector('#nvrMonitorCard');
+  }
+
   _bumpHud() {
-    const mon = this.host?.querySelector('#nvrMonitorCard');
+    const mon = this._activeMonitor();
     if (!mon) return;
     mon.classList.remove('is-hud-hidden');
     clearTimeout(this._hudTimer);
-    if (this.fullscreen && this.isPlaying) {
+    if (this.fullscreen && this.isPlaying && !this.fsDrawerOpen) {
       this._hudTimer = setTimeout(() => {
-        if (this.fullscreen && this.isPlaying) {
-          this.host?.querySelector('#nvrMonitorCard')?.classList.add('is-hud-hidden');
+        if (this.fullscreen && this.isPlaying && !this.fsDrawerOpen) {
+          this._activeMonitor()?.classList.add('is-hud-hidden');
         }
       }, 3000);
     }
@@ -325,10 +365,8 @@ export class ParkingNvrController {
 
   setFullscreen(on) {
     this.fullscreen = Boolean(on);
-    const mon = this.host?.querySelector('#nvrMonitorCard');
+    const mon = this._activeMonitor();
     if (!mon) return;
-    mon.classList.toggle('is-fullscreen', this.fullscreen);
-    mon.classList.remove('is-hud-hidden');
     clearTimeout(this._hudTimer);
     const btn = mon.querySelector('[data-nvr="toggle-fs"]');
     if (btn) {
@@ -339,6 +377,24 @@ export class ParkingNvrController {
         : `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>${ko ? '전체화면' : 'Fullscreen'}`;
     }
     if (this.fullscreen) {
+      // Mount into a document.body portal so container-type / HA sidebar never clips fixed fullscreen
+      if (!this._fsPortal) {
+        const portal = document.createElement('div');
+        portal.id = 'carrot-nvr-fs-portal';
+        const sr = portal.attachShadow({ mode: 'open' });
+        const st = document.createElement('style');
+        st.textContent = PARKING_NVR_CSS;
+        sr.appendChild(st);
+        const placeholder = document.createElement('div');
+        placeholder.style.display = 'none';
+        mon.parentNode?.insertBefore(placeholder, mon);
+        sr.appendChild(mon);
+        document.body.appendChild(portal);
+        this._fsPortal = portal;
+        this._fsPlaceholder = placeholder;
+      }
+      mon.classList.add('is-fullscreen');
+      mon.classList.remove('is-hud-hidden');
       document.addEventListener('keydown', this._onKeyDown);
       document.addEventListener('fullscreenchange', this._onFsChange);
       if (mon.requestFullscreen && !document.fullscreenElement) {
@@ -352,6 +408,7 @@ export class ParkingNvrController {
         this._nativeFsActive = false;
         document.exitFullscreen?.().catch(() => {});
       }
+      this._teardownPortal();
     }
   }
 
@@ -510,14 +567,15 @@ export class ParkingNvrController {
   }
 
   _syncScrubberDom() {
-    if (!this.host) return;
+    const scope = this._activeMonitor() || this.host;
+    if (!scope) return;
     const clip = this._currentClip();
     if (!clip) return;
     const dur = Math.max(1, Number(clip.duration_s || 1));
     const pct = Math.min(100, (this.playheadSec / dur) * 100);
-    const fill = this.host.querySelector('#nvrScrubberFill');
-    const head = this.host.querySelector('#nvrScrubberHead');
-    const txt = this.host.querySelector('#nvrPlayheadText');
+    const fill = scope.querySelector('#nvrScrubberFill');
+    const head = scope.querySelector('#nvrScrubberHead');
+    const txt = scope.querySelector('#nvrPlayheadText');
     if (fill) fill.style.width = `${pct}%`;
     if (head) head.style.left = `${pct}%`;
     if (txt) txt.textContent = fmtHMS(this.playheadSec);
@@ -547,6 +605,8 @@ export class ParkingNvrController {
 
   render() {
     if (!this.host) return;
+    const wasFullscreen = this.fullscreen;
+    if (this._fsPortal) this._teardownPortal();
     const ko = this.lang !== 'en';
     const st = this.state;
     const status = st?.status || 'idle';
@@ -639,6 +699,12 @@ export class ParkingNvrController {
                   <span class="nvr-switch-track"><span class="nvr-switch-thumb"></span></span>
                   <span>${ko ? '360° 뷰' : '360° View'}</span>
                 </button>
+                ${clips.length ? `
+                  <button type="button" class="nvr-chip-btn nvr-fs-clip-btn" style="padding:5px 10px;font-size:11.5px;" data-nvr="toggle-fs-drawer">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                    ${ko ? `클립 (${clips.length})` : `Clips (${clips.length})`}
+                  </button>
+                ` : ''}
                 ${clip ? `
                   <button type="button" class="nvr-chip-btn" style="padding:5px 10px;font-size:11.5px;" aria-pressed="${this.fullscreen ? 'true' : 'false'}" data-nvr="toggle-fs">
                     ${this.fullscreen
@@ -718,6 +784,32 @@ export class ParkingNvrController {
                 </div>
               ` : ''}
             </div>
+            <!-- Collapsible Clip Drawer inside Fullscreen -->
+            <div class="nvr-fs-drawer ${this.fsDrawerOpen ? 'open' : ''}" id="nvrFsDrawer">
+              <div class="nvr-fs-drawer-head">
+                <strong>${ko ? `녹화 클립 (${clips.length})` : `Clips (${clips.length})`}</strong>
+                <button type="button" class="nvr-chip-btn" style="padding:4px 9px;font-size:11px;" data-nvr="close-fs-drawer">${ko ? '접기' : 'Hide'}</button>
+              </div>
+              <div class="nvr-fs-drawer-list">
+                ${clips.map(c => {
+                  const sel = clip && clip.id === c.id;
+                  const rCls = c.end_reason === 'poweroff' ? 'poweroff' : (c.gaps?.length ? 'recovered' : 'ok');
+                  return `
+                    <button type="button" class="nvr-fs-drawer-item ${sel ? 'active' : ''}" data-nvr-fs-pick="${esc(c.id)}">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;">
+                        <b style="font-size:12.5px;">${esc(fmtClipRange(c.started_at, c.ended_at, this.lang))}</b>
+                        <span class="nvr-tag ${c.storage === 'nas' ? 'nas' : 'local'}">${c.storage === 'nas' ? 'NAS' : (ko ? '로컬' : 'Local')}</span>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#9aa3ad;flex-wrap:wrap;">
+                        <strong style="color:#f3f4f4;">${fmtDur(c.duration_s, this.lang)}</strong>
+                        <span>·</span>
+                        <span>${fmtSize(c.size_bytes)}</span>
+                        <span class="nvr-tag ${rCls}">${esc(reasonLabel(c.end_reason, c.gaps, this.lang))}</span>
+                      </div>
+                    </button>`;
+                }).join('')}
+              </div>
+            </div>
           </section>
 
           <aside class="nvr-sidebar">
@@ -769,6 +861,7 @@ export class ParkingNvrController {
     `;
 
     this._bindEvents(clip);
+    if (wasFullscreen) this.setFullscreen(true);
   }
 
   _settingsModalHtml(settings, storage, ko) {
@@ -883,8 +976,31 @@ export class ParkingNvrController {
       this.render();
     });
     h.querySelector('[data-nvr="toggle-fs"]')?.addEventListener('click', () => {
+      this.fsDrawerOpen = false;
       this.setFullscreen(!this.fullscreen);
     });
+    const setDrawer = open => {
+      this.fsDrawerOpen = Boolean(open);
+      const dr = this._activeMonitor()?.querySelector('#nvrFsDrawer');
+      if (dr) dr.classList.toggle('open', this.fsDrawerOpen);
+      this._bumpHud();
+    };
+    h.querySelector('[data-nvr="toggle-fs-drawer"]')?.addEventListener('click', () => setDrawer(!this.fsDrawerOpen));
+    h.querySelector('[data-nvr="close-fs-drawer"]')?.addEventListener('click', () => setDrawer(false));
+    h.querySelectorAll('[data-nvr-fs-pick]').forEach(btn => btn.addEventListener('click', () => {
+      const clipId = btn.dataset.nvrFsPick;
+      this.fsDrawerOpen = false;
+      if (clipId && clipId !== this.selectedClipId) {
+        this.selectedClipId = clipId;
+        this.playheadSec = 0;
+        this.activeSegIdx = 0;
+        this._loadedKey = '';
+        this.isPlaying = true;
+        this.render();
+      } else {
+        setDrawer(false);
+      }
+    }));
     const monCard = h.querySelector('#nvrMonitorCard');
     if (monCard) {
       monCard.addEventListener('pointermove', () => { if (this.fullscreen) this._bumpHud(); });
