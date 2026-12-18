@@ -429,6 +429,7 @@ class ParkingRecorder:
                         "all",
                         max_seconds=max(30, remaining),
                         cameras=["wide", "driver"],
+                        no_ir=True,
                     )
                     await self.relay.commands(commands)
                 except (RuntimeError, ValueError):
