@@ -278,7 +278,7 @@ class CarrotDashboard extends HTMLElement {
     this._miniMapHolders?.clear();this.miniMaps=[];
     for(const map of maps){try{map.remove();}catch(e){console.warn("Carrot HA: map cleanup failed",e);}}
   }
-  render(){const out=preserveView(this,()=>this.renderContent());bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle')this.mountParkingNvr();return out;}
+  render(){const out=preserveView(this,()=>this.renderContent());bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}return out;}
   async mountParkingNvr(){
     const host=this.shadowRoot?.querySelector('.parking-nvr-host');
     if(!host)return;
