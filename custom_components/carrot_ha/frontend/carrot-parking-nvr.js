@@ -135,8 +135,18 @@ export const PARKING_NVR_CSS = `
   .nvr-viewport.draggable{cursor:grab}.nvr-viewport.draggable:active{cursor:grabbing}
   .nvr-split-grid{display:grid;grid-template-columns:1fr 1fr;width:100%;height:100%;gap:2px;background:#1c222b}
   .nvr-split-pane{position:relative;width:100%;height:100%;overflow:hidden;background:#05070a}
-  .nvr-viewport video,.nvr-viewport canvas{width:100%;height:100%;object-fit:contain;display:block}
-  .nvr-split-pane video{object-fit:cover}
+  .nvr-viewport video,.nvr-viewport canvas{width:100%;height:100%;object-fit:contain;display:block;background:#05070a}
+  .nvr-split-pane video{object-fit:contain}
+  .nvr-360-toggle{appearance:none;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);border-radius:999px;padding:4px 10px 4px 8px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s}
+  .nvr-360-toggle:hover{color:var(--ink);border-color:rgba(96,165,250,.5)}
+  .nvr-360-toggle[aria-checked="true"]{background:rgba(37,99,235,.18);border-color:#3b82f6;color:#93c5fd}
+  :host([data-theme="light"]) .nvr-360-toggle{background:#f1f5f9;border-color:#cbd5e1;color:#475569}
+  :host([data-theme="light"]) .nvr-360-toggle[aria-checked="true"]{background:#dbeafe;border-color:#2563eb;color:#1d4ed8}
+  .nvr-switch-track{position:relative;width:28px;height:16px;border-radius:999px;background:#334155;transition:background .15s;flex-shrink:0}
+  :host([data-theme="light"]) .nvr-switch-track{background:#cbd5e1}
+  .nvr-360-toggle[aria-checked="true"] .nvr-switch-track{background:#2563eb}
+  .nvr-switch-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .15s}
+  .nvr-360-toggle[aria-checked="true"] .nvr-switch-thumb{transform:translateX(12px)}
   .nvr-empty-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#94a3b8;font-size:13px;text-align:center;padding:20px}
   .nvr-cam-label{position:absolute;top:10px;left:10px;background:rgba(8,11,16,.74);border:1px solid rgba(255,255,255,.14);color:#f3f4f4;font-size:11px;font-weight:700;padding:4px 8px;border-radius:7px;pointer-events:none}
   .nvr-hud-tr{position:absolute;top:10px;right:10px;background:rgba(8,11,16,.74);border:1px solid rgba(255,255,255,.14);color:#e2e8f0;font-size:11px;font-weight:700;padding:4px 9px;border-radius:7px;pointer-events:none;font-variant-numeric:tabular-nums}
@@ -225,7 +235,8 @@ export class ParkingNvrController {
     this.error = '';
     this.loading = false;
     this.viewerMode = 'playback'; // 'live' | 'playback'
-    this.camLayout = 'split';     // 'split' | '360' | 'front' | 'cabin'
+    this.camLayout = 'split';     // 'split' | 'front' | 'cabin'
+    this.enable360 = false;       // 360° view toggle (OFF by default)
     this.filter = 'all';
     this.selectedClipId = null;
     this.speed = 1;
@@ -447,15 +458,15 @@ export class ParkingNvrController {
     this._renderer360 = new Camera360Renderer(canvas);
     cancelAnimationFrame(this._raf);
     const tick = () => {
-      if (!this.host || !this._renderer360 || this.camLayout === 'split') return;
-      this._renderer360.viewMode = this.camLayout === '360' ? 0 : this.camLayout === 'front' ? 1 : 2;
+      if (!this.host || !this._renderer360 || !this.enable360) return;
+      this._renderer360.viewMode = 0;
       this._renderer360.yaw = this._yaw;
       this._renderer360.pitch = this._pitch;
       if (this._wideVideo && this._wideVideo.readyState >= 2) {
-        this._renderer360.updateTexture(this._renderer360.frontTexture, this._wideVideo);
+        this._renderer360.updateTexture(0, this._wideVideo);
       }
       if (this._driverVideo && this._driverVideo.readyState >= 2) {
-        this._renderer360.updateTexture(this._renderer360.rearTexture, this._driverVideo);
+        this._renderer360.updateTexture(1, this._driverVideo);
       }
       this._renderer360.render();
       this._raf = requestAnimationFrame(tick);
@@ -547,37 +558,50 @@ export class ParkingNvrController {
               <div style="font-size:12.5px;font-weight:700;color:var(--ink);">
                 ${clip ? esc(fmtClipRange(clip.started_at, clip.ended_at, this.lang)) : (ko ? '녹화 클립을 선택하거나 녹화를 시작하세요' : 'Select a clip or start recording')}
               </div>
-              <div class="nvr-seg-switch">
-                <button type="button" class="nvr-seg-btn ${this.camLayout === 'split' ? 'active' : ''}" data-nvr-layout="split">${ko ? '전방+실내 분할' : '2-Split'}</button>
-                <button type="button" class="nvr-seg-btn ${this.camLayout === '360' ? 'active' : ''}" data-nvr-layout="360">${ko ? '360° 통합' : '360°'}</button>
-                <button type="button" class="nvr-seg-btn ${this.camLayout === 'front' ? 'active' : ''}" data-nvr-layout="front">${ko ? '전방 광각' : 'Front'}</button>
-                <button type="button" class="nvr-seg-btn ${this.camLayout === 'cabin' ? 'active' : ''}" data-nvr-layout="cabin">${ko ? '실내 광각' : 'Cabin'}</button>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div class="nvr-seg-switch">
+                  <button type="button" class="nvr-seg-btn ${!this.enable360 && this.camLayout === 'split' ? 'active' : ''}" data-nvr-layout="split">${ko ? '전방+실내 분할' : '2-Split'}</button>
+                  <button type="button" class="nvr-seg-btn ${!this.enable360 && this.camLayout === 'front' ? 'active' : ''}" data-nvr-layout="front">${ko ? '전방 광각' : 'Front'}</button>
+                  <button type="button" class="nvr-seg-btn ${!this.enable360 && this.camLayout === 'cabin' ? 'active' : ''}" data-nvr-layout="cabin">${ko ? '실내 광각' : 'Cabin'}</button>
+                </div>
+                <button type="button" class="nvr-360-toggle" role="switch" aria-checked="${this.enable360 ? 'true' : 'false'}" data-nvr="toggle-360">
+                  <span class="nvr-switch-track"><span class="nvr-switch-thumb"></span></span>
+                  <span>${ko ? '360° 뷰' : '360° View'}</span>
+                </button>
               </div>
             </div>
 
-            <div class="nvr-viewport ${this.camLayout === '360' ? 'draggable' : ''}" id="nvrViewport">
+            <div class="nvr-viewport ${this.enable360 ? 'draggable' : ''}" id="nvrViewport">
               ${!clip ? `
                 <div class="nvr-empty-stage">
                   <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>
                   <span>${ko ? '저장된 주차 녹화 클립이 없습니다. 상단 [주차 녹화 시작]을 눌러 기록을 시작하세요.' : 'No saved parking recordings yet. Click Start Recording above.'}</span>
                 </div>
+              ` : this.enable360 ? `
+                <video id="nvrWideVid" playsinline muted style="display:none"></video>
+                <video id="nvrDriverVid" playsinline muted style="display:none"></video>
+                <canvas id="nvr360Canvas" width="960" height="540"></canvas>
+                <div class="nvr-cam-label">360°</div>
+                <div class="nvr-hud-bl">${ko ? '드래그하여 360° 회전 · 더블클릭 시 수평 초기화' : 'Drag to rotate 360° · Double-click to level'}</div>
               ` : this.camLayout === 'split' ? `
                 <div class="nvr-split-grid">
                   <div class="nvr-split-pane">
                     <video id="nvrWideVid" playsinline muted></video>
-                    <div class="nvr-cam-label">CH1 · ${ko ? '전방' : 'Front'}</div>
+                    <div class="nvr-cam-label">CH1 · ${ko ? '전방 광각' : 'Front'}</div>
                   </div>
                   <div class="nvr-split-pane">
                     <video id="nvrDriverVid" playsinline muted></video>
-                    <div class="nvr-cam-label">CH2 · ${ko ? '실내' : 'Cabin'}</div>
+                    <div class="nvr-cam-label">CH2 · ${ko ? '실내 광각' : 'Cabin'}</div>
                   </div>
                 </div>
+              ` : this.camLayout === 'front' ? `
+                <video id="nvrWideVid" playsinline muted></video>
+                <video id="nvrDriverVid" playsinline muted style="display:none"></video>
+                <div class="nvr-cam-label">CH1 · ${ko ? '전방 광각' : 'Front Wide'}</div>
               ` : `
                 <video id="nvrWideVid" playsinline muted style="display:none"></video>
-                <video id="nvrDriverVid" playsinline muted style="display:none"></video>
-                <canvas id="nvr360Canvas" width="960" height="540"></canvas>
-                <div class="nvr-cam-label">${this.camLayout === '360' ? '360°' : this.camLayout === 'front' ? (ko ? 'CH1 · 전방 광각' : 'CH1 · Front') : (ko ? 'CH2 · 실내 광각' : 'CH2 · Cabin')}</div>
-                ${this.camLayout === '360' ? `<div class="nvr-hud-bl">${ko ? '드래그하여 360° 회전 · 더블클릭 시 수평 초기화' : 'Drag to rotate 360° · Double-click to level'}</div>` : ''}
+                <video id="nvrDriverVid" playsinline muted></video>
+                <div class="nvr-cam-label">CH2 · ${ko ? '실내 광각' : 'Cabin Wide'}</div>
               `}
               ${clip ? `<div class="nvr-hud-tr">${this.speed}x</div>` : ''}
             </div>
@@ -770,10 +794,16 @@ export class ParkingNvrController {
     });
 
     h.querySelectorAll('[data-nvr-layout]').forEach(b => b.addEventListener('click', () => {
+      this.enable360 = false;
       this.camLayout = b.dataset.nvrLayout;
-      this._loadedKey = '';
+      cancelAnimationFrame(this._raf);
       this.render();
     }));
+    h.querySelector('[data-nvr="toggle-360"]')?.addEventListener('click', () => {
+      this.enable360 = !this.enable360;
+      if (!this.enable360) cancelAnimationFrame(this._raf);
+      this.render();
+    });
     h.querySelectorAll('[data-nvr-filter]').forEach(b => b.addEventListener('click', () => {
       this.filter = b.dataset.nvrFilter;
       this.render();
@@ -834,8 +864,10 @@ export class ParkingNvrController {
         };
       }
 
-      if (this.camLayout !== 'split') {
+      if (this.enable360) {
         this._start360Loop(h.querySelector('#nvr360Canvas'));
+      } else {
+        cancelAnimationFrame(this._raf);
       }
       this.seekGlobal(this.playheadSec, this.isPlaying);
 
@@ -887,7 +919,7 @@ export class ParkingNvrController {
       }
 
       const vp = h.querySelector('#nvrViewport');
-      if (vp && this.camLayout === '360') {
+      if (vp && this.enable360) {
         let drag = false, lx = 0, ly = 0;
         vp.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; vp.setPointerCapture(e.pointerId); });
         vp.addEventListener('pointermove', e => {
