@@ -15,7 +15,10 @@
   - `tests/test_parking_recorder.py` + `tests/test_camera_session.py` + `tests/test_history_cache.py`: 18/18 통과 (`fMP4` 크래시 복구, 20h 2채널 구독, 주행 인터락 즉시 종료, 전원 꺼짐 직전 보존·자동 잠금, HA 재시작 복구, NAS 경로 검증).
   - `openpilot` `test_camera_agent` + `test_camera_media`: 15/15 통과, `py_compile` 통과 (`test_camera_probe`는 Windows 환경의 Linux `fcntl` 부재로 생략).
   - `node --check` 3개 JS 파일 통과, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs tests/camera-360-lifecycle.test.mjs` 32건 전부 통과 (`tests/camera-360.test.mjs`는 기존 `vm` `import.meta` 오류로 변경 전과 동일하게 실패).
-- 배포 상태: `carrot-ha`(`main`) 및 `openpilot`(`carrot-wip-model_selector-ha`) Git 커밋·푸시 완료. HA 서버 반영·실차 기기 `git pull --ff-only && sudo reboot` 및 실차 검증 대기. 릴리즈 발행 없음.
+- 배포 및 실차 검증:
+  - `carrot-ha`(`main`, 커밋 `a8a3f38` + 폴링 중 `<video>` DOM 유실 수정 후속 커밋) HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/a8a3f38/before/`)·직접 반영·SHA256 일치 검증 후 HA Core 재시작 완료 (`carrot-parking-nvr.js` 최종 해시 `b4759f329ddf5e9acdafffd72c61ce93d057826cbf27925f25e1beed0c8856ef`).
+  - `openpilot`(`carrot-wip-model_selector-ha`, 커밋 `c6dc09ff5`) 콤마 원격 터미널에서 `git pull --ff-only` 및 기기 재부팅 완료.
+  - 실차 E2E 검증 (`https://homeassistant202604.duckdns.org/i-d4/0` `주차 녹화` 탭): 프리셋 `수동 중지까지 (최대 20시간)` / `HAOS 로컬 (29.93 GB 여유)` 확인 → 수동 `[주차 녹화 시작]` → 39.55초 실시간 저장(`/media/carrot_ha/parking_recordings/rec_20261218_150527/part_0001_wide.mp4` 2.7MB + `part_0001_driver.mp4` 2.7MB) → `[녹화 중지]` → `전방+실내 분할` 및 `360° 통합` WebGL 실제 영상 재생·`4x` 배속·연속 타임라인 정상 동작 확인(콘솔 NVR/미디어 오류 0건). 릴리즈 발행 없음.
 
 ## 2026-12-16 — 차계부: 새 주유 기록 저장 후 이전 주유 비교 화면
 
