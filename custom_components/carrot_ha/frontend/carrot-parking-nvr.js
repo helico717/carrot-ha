@@ -235,6 +235,9 @@ export class ParkingNvrController {
     this.settingsOpen = false;
     this._pollTimer = null;
     this._blobUrls = [];
+    this._wideBlobUrl = null;
+    this._driverBlobUrl = null;
+    this._lastStateSig = '';
     this._wideVideo = null;
     this._driverVideo = null;
     this._renderer360 = null;
@@ -250,13 +253,14 @@ export class ParkingNvrController {
 
   mount(hostEl) {
     if (!hostEl) return;
+    const sameLiveHost = this.host === hostEl && hostEl.childElementCount > 0;
     this.host = hostEl;
     if (!this._pollTimer) {
       this._pollTimer = setInterval(() => {
         if (this.card?.tab === 'vehicle' && !document.hidden) this.refresh(true);
       }, 4000);
     }
-    this.render();
+    if (!sameLiveHost) this.render();
     if (!this.state && !this.loading) this.refresh();
   }
 
@@ -274,6 +278,18 @@ export class ParkingNvrController {
       try { URL.revokeObjectURL(u); } catch {}
     }
     this._blobUrls = [];
+    this._wideBlobUrl = null;
+    this._driverBlobUrl = null;
+  }
+
+  _stateSig(data) {
+    if (!data) return '';
+    return JSON.stringify({
+      status: data.status,
+      camera_ready: data.camera_ready,
+      settings: data.settings,
+      clips: (data.clips || []).map(c => [c.id, c.duration_s, c.size_bytes, c.locked, c.end_reason]),
+    });
   }
 
   async refresh(quiet = false) {
@@ -282,7 +298,10 @@ export class ParkingNvrController {
     if (!quiet) { this.loading = true; this.error = ''; this.render(); }
     try {
       const data = await this.card._hass.callApi('GET', `carrot_ha/v1/parking_recordings/${id}`);
+      const prevSig = this._lastStateSig;
+      const nextSig = this._stateSig(data);
       this.state = data;
+      this._lastStateSig = nextSig;
       this.error = '';
       if (!this.selectedClipId && data.clips?.length) {
         this.selectedClipId = data.clips[0].id;
@@ -292,12 +311,21 @@ export class ParkingNvrController {
       if (!data.clips?.length && data.status !== 'idle') {
         this.viewerMode = 'live';
       }
+      // During quiet background polling, avoid destroying active <video> elements when only live counters changed.
+      if (quiet && prevSig === nextSig && this.host?.childElementCount > 0) {
+        const active = data.active_session;
+        if (active && data.status === 'recording') {
+          const pill = this.host.querySelector('.nvr-live-pill.recording');
+          if (pill) pill.innerHTML = `<span class="nvr-dot-pulse"></span>REC ${fmtHMS(active.elapsed_s)} · ${fmtSize(active.size_bytes)}`;
+        }
+        return;
+      }
     } catch (err) {
       this.error = err?.body?.error || err?.message || (this.lang === 'en' ? 'Failed to load parking recordings' : '주차 녹화 상태를 불러오지 못했습니다.');
     } finally {
       this.loading = false;
-      this.render();
     }
+    this.render();
   }
 
   async _apiPost(path, body) {
@@ -337,7 +365,7 @@ export class ParkingNvrController {
     const key = `${clip.id}:${seg.index}`;
     this.activeSegIdx = segIdx;
 
-    if (this._loadedKey !== key) {
+    if (this._loadedKey !== key || (!this._wideBlobUrl && !this._driverBlobUrl)) {
       this._loadedKey = key;
       this._revokeBlobs();
       const id = encodeURIComponent(this.entryId);
@@ -353,23 +381,35 @@ export class ParkingNvrController {
         seg.has_driver ? fetchBlob('driver') : Promise.resolve(null),
       ]);
       if (this._loadedKey !== key) return;
-      if (this._wideVideo && wUrl) {
-        this._wideVideo.src = wUrl;
-        this._wideVideo.playbackRate = this.speed;
-      }
-      if (this._driverVideo && dUrl) {
-        this._driverVideo.src = dUrl;
-        this._driverVideo.playbackRate = this.speed;
-      }
+      this._wideBlobUrl = wUrl;
+      this._driverBlobUrl = dUrl;
     }
 
-    for (const v of [this._wideVideo, this._driverVideo]) {
-      if (!v || !v.src) continue;
+    const attach = (v, url) => {
+      if (!v || !url) return;
+      v.preload = 'auto';
       v.playbackRate = this.speed;
-      try { v.currentTime = Math.max(0, seekLocal); } catch {}
-      if (autoPlay) v.play().catch(() => {});
-      else v.pause();
-    }
+      const applySeekAndPlay = () => {
+        v.playbackRate = this.speed;
+        try { v.currentTime = Math.max(0.01, seekLocal); } catch {}
+        if (autoPlay) v.play().catch(() => {});
+        else v.pause();
+      };
+      if (v.src !== url) {
+        v.onloadedmetadata = applySeekAndPlay;
+        v.onerror = () => {
+          this.error = this.lang === 'en'
+            ? `Video decode error (code ${v.error?.code || 'unknown'})`
+            : `영상 디코딩 오류 (code ${v.error?.code || 'unknown'})`;
+        };
+        v.src = url;
+        v.load();
+      } else {
+        applySeekAndPlay();
+      }
+    };
+    attach(this._wideVideo, this._wideBlobUrl);
+    attach(this._driverVideo, this._driverBlobUrl);
   }
 
   async seekGlobal(globalSec, autoPlay = this.isPlaying) {
