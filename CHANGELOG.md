@@ -20,6 +20,8 @@
   - `openpilot`(`carrot-wip-model_selector-ha`, 커밋 `c6dc09ff5`) 콤마 원격 터미널에서 `git pull --ff-only` 및 기기 재부팅 완료.
   - 실차 E2E 검증 (`https://homeassistant202604.duckdns.org/i-d4/0` `주차 녹화` 탭): 프리셋 `수동 중지까지 (최대 20시간)` / `HAOS 로컬 (29.93 GB 여유)` 확인 → 수동 `[주차 녹화 시작]` → 39.55초 실시간 저장(`/media/carrot_ha/parking_recordings/rec_20261218_150527/part_0001_wide.mp4` 2.7MB + `part_0001_driver.mp4` 2.7MB) → `[녹화 중지]` → `전방+실내 분할` 및 `360° 통합` WebGL 실제 영상 재생·`4x` 배속·연속 타임라인 정상 동작 확인(콘솔 NVR/미디어 오류 0건). 릴리즈 발행 없음.
 
+- 후속 수정 (2026-12-19): `carrot-parking-nvr.js` — `전방 광각` / `실내 광각`을 WebGL 360° 셰이더 대신 원본 `<video>` 직접 출력 + `object-fit: contain`(잘림 없는 전체 화면)으로 전환, `Camera360Renderer.updateTexture(0/1, video)` 텍스처 유닛 인자 오류 수정(전방/실내 뒤바뀜·실내 공백 해결), `360° 뷰`를 별도 토글 스위치(기본값 OFF)로 분리해 HA 서버(`192.168.0.140`, 해시 `6b16716c…`)에 즉시 반영.
+
 ## 2026-12-16 — 차계부: 새 주유 기록 저장 후 이전 주유 비교 화면
 
 - 새 수동 주유 기록을 저장하면 같은 창에서 이전 주유와의 단가·주행거리·실연비 비교를 한 페이지씩 표시(저장은 백그라운드, 완료 후 X로 닫음). 서버 읽기 전용 API `carrot_ha/journal/refuel/compare` 추가.
