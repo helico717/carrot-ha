@@ -24,6 +24,8 @@
 
 - 후속 수정 (2026-12-19 — 주차 녹화 IR 램프 비활성화): `carrot-ha` (`camera_session.py`, `parking_recorder.py`)가 주차 녹화 시작 시 `no_ir: true`를 전달하고, `openpilot` (`f982ebdbf`, `pandad.cc`, `agent.py`, `capture.py`)이 주차 녹화 중에만 `/tmp/carrot-ha-no-ir` 플래그로 IR LED를 0% 소등(주행 중·일반 360° 실시간 모니터링은 기존 IR 자동 제어 유지).
 
+- 후속 수정 (2026-12-19 — 전체화면 NVR UI): `carrot-parking-nvr.js`에 `[전체화면]` 진입/축소(`ESC`·Fullscreen API + 오버레이 폴백), 반투명 상·하단 조작 HUD(3초 무조작 시 자동 숨김, 탭/마우스 이동 시 즉시 복원, 분할/전방/실내/360° 토글·연속 타임라인·`0.5x~16x` 배속 지원) 추가 및 HA 서버(`192.168.0.140`, 해시 `448e273b…`, 재시작 없음)에 즉시 반영.
+
 ## 2026-12-16 — 차계부: 새 주유 기록 저장 후 이전 주유 비교 화면
 
 - 새 수동 주유 기록을 저장하면 같은 창에서 이전 주유와의 단가·주행거리·실연비 비교를 한 페이지씩 표시(저장은 백그라운드, 완료 후 X로 닫음). 서버 읽기 전용 API `carrot_ha/journal/refuel/compare` 추가.
