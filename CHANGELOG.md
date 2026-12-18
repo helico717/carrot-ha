@@ -1,3 +1,22 @@
+## 2026-12-18 — 주차 원격 녹화 NVR (HA 직접 저장 · 최대 20시간 · 5분 fMP4 크래시 내성)
+
+- 요청: 콤마 디스크에 저장하지 않고 사용자가 수동으로 주차 녹화(전방 광각 + 실내 광각)를 HA에 직접 저장·관리할 수 있는 NVR 기능 구현. 중간에 콤마 전원이 꺼지거나 통신이 끊겨도 직전까지 저장·재생되는 신뢰성을 최우선으로 하고, 기존 대시보드 5번째 탭(`상태` 자리)을 CCTV NVR 중심 UI로 개편하며, 최대 20시간 상한·HAOS 로컬/NAS 선택·수동 용량 관리(FIFO 선택)·`0.5x~16x` 배속·한 덩어리 연속 타임라인을 적용.
+- 변경 (`carrot-ha`):
+  - `custom_components/carrot_ha/fmp4_muxer.py`: 외부 의존성 없는 순수 Python H.264 Annex-B → Fragmented MP4(`fMP4`) muxer 추가. 키프레임(GOP, ~1~2초)마다 `moof+mdat`를 즉시 디스크에 플러시하며 `timestamp_us` 기반 90kHz PTS를 보존.
+  - `custom_components/carrot_ha/camera_session.py`: `MAX_RECORDING_SECONDS = 72000`(20시간) 및 `subscribe(..., max_seconds, cameras)` 옵션 지원 추가(기존 300초 실시간 조회 하위 호환 유지).
+  - `custom_components/carrot_ha/parking_recorder.py`: `CameraRelay.session` 구독 기반 HA 주차 녹화기 추가. 내부 5분(`300s`) 무중단 `fMP4` 분할 저장, 통신 끊김 시 3분 재연결 대기 후 자동 이어찍기, 미재연결 시 `poweroff` 안전 마감·자동 잠금, 주행 전환(`device_not_offroad`) 시 재연결 없이 즉시 `driving` 안전 마감, HA 재시작 시 미마감 세션 자동 복구(`ha_restart`), HAOS 로컬/NAS 경로 검증(`/media`, `/share` 하위), 수동/FIFO 용량 관리 지원.
+  - `custom_components/carrot_ha/parking_recorder_http.py`, `custom_components/carrot_ha/__init__.py`: 인증된 HTTP API(`/api/carrot_ha/v1/parking_recordings/{entry_id}` 조회·시작·중지·설정·잠금·삭제·Range 미디어 스트리밍·MP4/ZIP 다운로드) 및 엔트리 라이프사이클 연동.
+  - `custom_components/carrot_ha/frontend/carrot-parking-nvr.js`: 5번째 탭 지연 로딩(lazy-loaded) CCTV NVR 모듈 추가. `전방+실내 분할` / `360° 통합`(WebGL 드래그) / `전방 광각` / `실내 광각`, 내부 5분 분할을 숨긴 한 덩어리 연속 타임라인 스크러버, `0.5x~16x` 배속, `-10s/+10s`, 개별 MP4 다운로드, 별도 `녹화 설정` 팝업.
+  - `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js`: 5번째 탭 라벨을 `주차 녹화` / `Parking Rec`로 변경하고 NVR 모듈을 지연 마운트. 기존 차량 상세 상태·ID.4 진단 정보는 하단 접이식 영역에 보존.
+- 변경 (`openpilot`, 브랜치 `carrot-wip-model_selector-ha`):
+  - `openpilot/selfdrive/carrot/ha/camera/agent.py`, `capture.py`: `start` 명령의 `max_seconds`(30~72000초)와 `cameras`(`wide,driver` 2채널 선택 전송) 지원, 일시적 셀룰러 지연 시 비-키프레임 드롭 백프레셔 보강. 기존 12초 Lease Deadman Switch 및 50ms `require_offroad` 주행 안전 인터락 유지.
+- 사전 프리뷰: `.preview/parking-recording/preview.html`에서 실제 운영 대시보드 모듈을 미러링해 CCTV NVR 레이아웃, 별도 `녹화 설정` 팝업, `0.5x~16x` 배속, 한 덩어리 연속 타임라인 스크러버, 통신 끊김/전원 꺼짐/주행 인터락 시뮬레이션을 사용자에게 시연하고 승인 완료.
+- 검증:
+  - `tests/test_parking_recorder.py` + `tests/test_camera_session.py` + `tests/test_history_cache.py`: 18/18 통과 (`fMP4` 크래시 복구, 20h 2채널 구독, 주행 인터락 즉시 종료, 전원 꺼짐 직전 보존·자동 잠금, HA 재시작 복구, NAS 경로 검증).
+  - `openpilot` `test_camera_agent` + `test_camera_media`: 15/15 통과, `py_compile` 통과 (`test_camera_probe`는 Windows 환경의 Linux `fcntl` 부재로 생략).
+  - `node --check` 3개 JS 파일 통과, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs tests/camera-360-lifecycle.test.mjs` 32건 전부 통과 (`tests/camera-360.test.mjs`는 기존 `vm` `import.meta` 오류로 변경 전과 동일하게 실패).
+- 배포 상태: `carrot-ha`(`main`) 및 `openpilot`(`carrot-wip-model_selector-ha`) Git 커밋·푸시 완료. HA 서버 반영·실차 기기 `git pull --ff-only && sudo reboot` 및 실차 검증 대기. 릴리즈 발행 없음.
+
 ## 2026-12-16 — 차계부: 새 주유 기록 저장 후 이전 주유 비교 화면
 
 - 새 수동 주유 기록을 저장하면 같은 창에서 이전 주유와의 단가·주행거리·실연비 비교를 한 페이지씩 표시(저장은 백그라운드, 완료 후 X로 닫음). 서버 읽기 전용 API `carrot_ha/journal/refuel/compare` 추가.
