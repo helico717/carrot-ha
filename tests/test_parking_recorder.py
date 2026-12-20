@@ -240,5 +240,116 @@ class ParkingRecorderTests(unittest.IsolatedAsyncioTestCase):
                 validate_nas_path(bad)
 
 
+FAKE_FFMPEG = r'''
+import pathlib, sys
+args = sys.argv[1:]
+log = pathlib.Path(__file__).with_suffix(".log")
+log.open("a", encoding="utf-8").write(" ".join(args) + "\n")
+src = args[args.index("-i") + 1]
+if "corrupt" in src:
+    sys.exit(1)
+seek = float(args[args.index("-ss") + 1])
+if "seekfail" in src and seek > 0:
+    sys.exit(1)
+pathlib.Path(args[-1]).write_bytes(b"\xff\xd8\xff\xe0fakejpeg")
+'''
+
+
+class ParkingThumbnailTests(unittest.IsolatedAsyncioTestCase):
+    def _make(self, tmp, clips, wide_name="part_0001_wide.mp4"):
+        cfg = Path(tmp) / "cfg"
+        media = Path(tmp) / "media"
+        cfg.mkdir(parents=True)
+        for c in clips:
+            d = media / c["id"]
+            d.mkdir(parents=True)
+            for seg in c.get("segments", []):
+                for key in ("wide_file", "driver_file"):
+                    if seg.get(key):
+                        (d / seg[key]).write_bytes(b"\x00\x00\x00\x18ftypmp42")
+            c.setdefault("root_path", str(media))
+        (cfg / "parking_recordings_index_t1.json").write_text(json.dumps({"version": 1, "clips": clips}), encoding="utf-8")
+        script = Path(tmp) / "fake_ffmpeg.py"
+        script.write_text(FAKE_FFMPEG, encoding="utf-8")
+        rec = ParkingRecorder("t1", None, cfg, default_local_root=media, ffmpeg_command=[sys.executable, str(script)])
+        return rec, media, script.with_suffix(".log")
+
+    @staticmethod
+    def _clip(cid, segments, state="ended"):
+        return {"id": cid, "state": state, "started_at": "2026-12-19T00:00:00+00:00", "storage": "local", "end_reason": "manual", "segments": segments}
+
+    async def test_generates_once_from_front_camera_and_caches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            seg = {"index": 1, "wide_file": "part_0001_wide.mp4", "driver_file": "part_0001_driver.mp4", "duration_s": 300}
+            rec, media, log = self._make(tmp, [self._clip("rec_20261219_000000", [seg])])
+            path = await rec.ensure_thumbnail("rec_20261219_000000")
+            self.assertEqual(path, media / "rec_20261219_000000" / "thumb.jpg")
+            self.assertTrue(path.read_bytes().startswith(b"\xff\xd8"))
+            calls = log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(calls), 1)
+            self.assertIn("part_0001_wide.mp4", calls[0])
+            self.assertIn("-ss 3.00", calls[0])
+            self.assertIn("scale=320:-2", calls[0])
+            # cached: no second ffmpeg run, and the thumbnail is not mistaken for a segment
+            await rec.ensure_thumbnail("rec_20261219_000000")
+            self.assertEqual(len(log.read_text(encoding="utf-8").splitlines()), 1)
+            self.assertEqual(len(rec._scan_segments(media / "rec_20261219_000000", [seg])), 1)
+            self.assertFalse(list((media / "rec_20261219_000000").glob(".*tmp*")))
+
+    async def test_falls_back_to_cabin_and_to_first_frame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            seg = {"index": 1, "wide_file": None, "driver_file": "part_0001_driver_seekfail.mp4", "duration_s": 2}
+            rec, media, log = self._make(tmp, [self._clip("rec_20261219_000001", [seg])])
+            await rec.ensure_thumbnail("rec_20261219_000001")
+            calls = log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(calls), 2)
+            self.assertIn("-ss 1.00", calls[0])
+            self.assertIn("-ss 0.00", calls[1])
+            self.assertIn("driver", calls[1])
+
+    async def test_unavailable_cases_raise_not_found_and_failures_are_remembered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = {"index": 1, "wide_file": "part_0001_wide_corrupt.mp4", "duration_s": 0}
+            rec, media, log = self._make(tmp, [
+                self._clip("rec_20261219_000002", [bad]),
+                self._clip("rec_20261219_000003", []),
+                self._clip("rec_20261219_000004", [{"index": 1, "wide_file": "part_0001_wide.mp4", "duration_s": 5}], state="recording"),
+            ])
+            for _ in range(2):
+                with self.assertRaises(FileNotFoundError):
+                    await rec.ensure_thumbnail("rec_20261219_000002")
+            self.assertEqual(len(log.read_text(encoding="utf-8").splitlines()), 1)
+            self.assertFalse((media / "rec_20261219_000002" / "thumb.jpg").exists())
+            self.assertFalse(list((media / "rec_20261219_000002").glob(".*tmp*")))
+            with self.assertRaises(FileNotFoundError):
+                await rec.ensure_thumbnail("rec_20261219_000003")
+            with self.assertRaises(ValueError):
+                await rec.ensure_thumbnail("../etc")
+            with self.assertRaises(FileNotFoundError):
+                await rec.ensure_thumbnail("rec_20991231_000000")
+
+    async def test_no_ffmpeg_binary_raises_not_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            seg = {"index": 1, "wide_file": "part_0001_wide.mp4", "duration_s": 300}
+            rec, media, log = self._make(tmp, [self._clip("rec_20261219_000005", [seg])])
+            rec._ffmpeg_command = None
+            original = _pr.shutil.which
+            _pr.shutil.which = lambda name: None
+            try:
+                with self.assertRaises(FileNotFoundError):
+                    await rec.ensure_thumbnail("rec_20261219_000005")
+            finally:
+                _pr.shutil.which = original
+
+    async def test_concurrent_requests_run_ffmpeg_once_and_delete_removes_thumbnail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            seg = {"index": 1, "wide_file": "part_0001_wide.mp4", "duration_s": 300}
+            rec, media, log = self._make(tmp, [self._clip("rec_20261219_000006", [seg])])
+            await asyncio.gather(*(rec.ensure_thumbnail("rec_20261219_000006") for _ in range(4)))
+            self.assertEqual(len(log.read_text(encoding="utf-8").splitlines()), 1)
+            rec.delete_clip("rec_20261219_000006")
+            self.assertFalse((media / "rec_20261219_000006").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

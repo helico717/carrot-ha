@@ -158,6 +158,23 @@ class ParkingRecordingMediaView(HomeAssistantView):
         return web.FileResponse(path, headers={"Content-Type": "video/mp4", "Cache-Control": "private, max-age=3600"})
 
 
+class ParkingRecordingThumbnailView(HomeAssistantView):
+    url = "/api/carrot_ha/v1/parking_recordings/{entry_id}/clips/{clip_id}/thumbnail"
+    name = "api:carrot_ha:parking_recordings_thumbnail"
+    requires_auth = True
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def get(self, request, entry_id, clip_id):
+        recorder = _resolve_recorder(self.hass, entry_id)
+        try:
+            path = await recorder.ensure_thumbnail(clip_id)
+        except (ValueError, FileNotFoundError, OSError):
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400"})
+
+
 class ParkingRecordingDownloadView(HomeAssistantView):
     url = "/api/carrot_ha/v1/parking_recordings/{entry_id}/clips/{clip_id}/download/{camera}"
     name = "api:carrot_ha:parking_recordings_download"
@@ -210,4 +227,5 @@ def register_parking_recorder_views(hass) -> None:
     hass.http.register_view(ParkingRecordingClipView(hass))
     hass.http.register_view(ParkingRecordingLockView(hass))
     hass.http.register_view(ParkingRecordingMediaView(hass))
+    hass.http.register_view(ParkingRecordingThumbnailView(hass))
     hass.http.register_view(ParkingRecordingDownloadView(hass))

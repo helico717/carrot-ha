@@ -35,6 +35,10 @@ DEFAULT_PRESET_SECONDS = 72000      # Manual stop up to 20h safety cap
 MIN_PRESET_SECONDS = 1800           # 30 minutes
 CLIP_ID_RE = re.compile(r"^rec_[0-9]{8}_[0-9]{6}(?:_[0-9]+)?$")
 DEFAULT_LOCAL_DIR = "/media/carrot_ha/parking_recordings"
+THUMBNAIL_NAME = "thumb.jpg"
+THUMBNAIL_WIDTH = 320
+THUMBNAIL_TIMEOUT_SECONDS = 20
+THUMBNAIL_CONCURRENCY = 2
 
 
 def _atomic_write_json(path: Path, payload: dict) -> None:
@@ -88,6 +92,7 @@ class ParkingRecorder:
         wall_clock=time.time,
         chunk_seconds: int = CHUNK_DURATION_SECONDS,
         reconnect_grace_seconds: int = RECONNECT_GRACE_SECONDS,
+        ffmpeg_command: list[str] | None = None,
     ):
         self.entry_id = str(entry_id)
         self.relay = relay
@@ -124,6 +129,12 @@ class ParkingRecorder:
         self._last_flush_mono: float = 0.0
         self._reconnect_started_mono: float = 0.0
         self._bytes_written_live: int = 0
+
+        # Clip thumbnails (lazy, generated once per clip with ffmpeg and stored in the clip folder)
+        self._ffmpeg_command = list(ffmpeg_command) if ffmpeg_command else None
+        self._thumb_sem = asyncio.Semaphore(THUMBNAIL_CONCURRENCY)
+        self._thumb_locks: dict[str, asyncio.Lock] = {}
+        self._thumb_failed: set[str] = set()
 
     def _load_settings(self) -> None:
         if not self._settings_path.exists():
@@ -576,6 +587,8 @@ class ParkingRecorder:
         clip_dir = Path(clip.get("root_path", "")) / clip["id"]
         shutil.rmtree(clip_dir, ignore_errors=True)
         self.clips = [c for c in self.clips if c["id"] != clip_id]
+        self._thumb_locks.pop(clip_id, None)
+        self._thumb_failed.discard(clip_id)
         self._save_index()
 
     def resolve_segment_file(self, clip_id: str, camera: str, part_index: int) -> Path:
@@ -604,6 +617,90 @@ class ParkingRecorder:
         if not files:
             raise FileNotFoundError("No media files found for camera")
         return files
+
+    def thumbnail_paths(self, clip_id: str) -> tuple[Path, Path | None, float]:
+        """Return (thumbnail path, source video, seek seconds) for an ended clip.
+
+        The source is the first front (wide) segment, falling back to the cabin camera.
+        """
+        clip = self._find_clip(clip_id)
+        if clip.get("state") != "ended":
+            raise FileNotFoundError("Clip is still recording")
+        clip_dir = Path(clip.get("root_path", "")) / clip["id"]
+        thumb = clip_dir / THUMBNAIL_NAME
+        for key in ("wide_file", "driver_file"):
+            for seg in clip.get("segments", []):
+                if not seg.get(key):
+                    continue
+                src = clip_dir / seg[key]
+                if src.is_file():
+                    dur = float(seg.get("duration_s") or 0.0)
+                    return thumb, src, round(min(3.0, dur / 2), 2) if dur > 0 else 0.0
+        return thumb, None, 0.0
+
+    def _resolve_ffmpeg(self) -> list[str] | None:
+        if self._ffmpeg_command:
+            return list(self._ffmpeg_command)
+        binary = shutil.which("ffmpeg")
+        return [binary] if binary else None
+
+    async def _run_ffmpeg_frame(self, ffmpeg: list[str], src: Path, out: Path, seek_s: float) -> bool:
+        cmd = [
+            *ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+            "-ss", f"{seek_s:.2f}", "-i", str(src),
+            "-frames:v", "1", "-vf", f"scale={THUMBNAIL_WIDTH}:-2", "-q:v", "5",
+            str(out),
+        ]
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
+            )
+        except OSError as err:
+            _LOGGER.warning("Parking thumbnail: cannot start ffmpeg: %s", err)
+            return False
+        try:
+            _, stderr = await asyncio.wait_for(proc.communicate(), timeout=THUMBNAIL_TIMEOUT_SECONDS)
+        except TimeoutError:
+            with suppress(ProcessLookupError):
+                proc.kill()
+            await proc.wait()
+            _LOGGER.warning("Parking thumbnail: ffmpeg timed out for %s", src)
+            return False
+        ok = proc.returncode == 0 and await asyncio.to_thread(lambda: out.is_file() and out.stat().st_size > 0)
+        if not ok and stderr:
+            _LOGGER.debug("Parking thumbnail ffmpeg error for %s: %s", src, stderr.decode(errors="replace")[-400:])
+        return ok
+
+    async def ensure_thumbnail(self, clip_id: str) -> Path:
+        """Return the clip's JPEG thumbnail, creating it on first request.
+
+        Raises FileNotFoundError when no thumbnail can be produced (no media, no ffmpeg,
+        decode failure). Failures are remembered so repeated requests do not re-run ffmpeg.
+        """
+        thumb, src, seek_s = await asyncio.to_thread(self.thumbnail_paths, clip_id)
+        if await asyncio.to_thread(thumb.is_file):
+            return thumb
+        if src is None or clip_id in self._thumb_failed:
+            raise FileNotFoundError("Thumbnail not available")
+        ffmpeg = self._resolve_ffmpeg()
+        if not ffmpeg:
+            raise FileNotFoundError("ffmpeg is not available")
+        lock = self._thumb_locks.setdefault(clip_id, asyncio.Lock())
+        async with lock:
+            if await asyncio.to_thread(thumb.is_file):
+                return thumb
+            tmp = thumb.with_name(f".{THUMBNAIL_NAME}.tmp.jpg")
+            async with self._thumb_sem:
+                ok = await self._run_ffmpeg_frame(ffmpeg, src, tmp, seek_s)
+                if not ok and seek_s > 0:
+                    ok = await self._run_ffmpeg_frame(ffmpeg, src, tmp, 0.0)
+            if not ok:
+                with suppress(OSError):
+                    await asyncio.to_thread(tmp.unlink, True)
+                self._thumb_failed.add(clip_id)
+                raise FileNotFoundError("Thumbnail generation failed")
+            await asyncio.to_thread(tmp.replace, thumb)
+            return thumb
 
     async def close(self) -> None:
         await self.stop("integration_unloaded")

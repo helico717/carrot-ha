@@ -1,9 +1,10 @@
 /**
- * Carrot HA Parked Camera NVR Module (Lazy-loaded on the 5th dashboard tab).
+ * Carrot HA Parked Camera NVR Module (lazy-loaded on the 5th dashboard tab).
  * - Seamless continuous playback across internal 5-minute fMP4 chunks
- * - 2-split (Front + Cabin), 360° WebGL stitched, Front Wide, Cabin Wide views
- * - 0.5x ~ 16x playback speed, -10s/+10s, unified scrubbable timeline
- * - Separate recording settings modal (up to 20h, HAOS Local / NAS, Manual / FIFO)
+ * - Split (front + cabin), front, cabin and 360 WebGL views
+ * - 0.5x ~ 16x playback, -10s/+10s, wall-clock timeline with hover time
+ * - Clip list grouped by date with per-clip JPEG thumbnails (HA ffmpeg, cached)
+ * - Recording settings dialog (up to 20h, HA local / NAS, manual / FIFO)
  * - Zero emojis (inline SVG only)
  */
 
@@ -20,234 +21,265 @@ const PRESETS = [
   { id: 7200, ko: '2시간', en: '2h' },
   { id: 14400, ko: '4시간', en: '4h' },
   { id: 28800, ko: '8시간', en: '8h' },
-  { id: 72000, ko: '수동 중지까지 (최대 20시간)', en: 'Until Stopped (Max 20h)' },
+  { id: 72000, ko: '중지할 때까지 (최대 20시간)', en: 'Until stopped (max 20h)' },
 ];
-
 const SPEEDS = [0.5, 1, 2, 4, 8, 16];
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
+const pad = n => String(n).padStart(2, '0');
 const fmtHMS = sec => {
   const s = Math.max(0, Math.floor(sec || 0));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const r = s % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
 };
-
 const fmtSize = bytes => {
   const b = Number(bytes || 0);
-  if (b >= 1024 ** 3) return `${(b / (1024 ** 3)).toFixed(2)} GB`;
-  if (b >= 1024 ** 2) return `${Math.round(b / (1024 ** 2)).toLocaleString('ko-KR')} MB`;
+  if (b >= 1024 ** 4) return `${(b / 1024 ** 4).toFixed(2)} TB`;
+  if (b >= 1024 ** 3) return `${(b / 1024 ** 3).toFixed(2)} GB`;
+  if (b >= 1024 ** 2) return `${Math.round(b / 1024 ** 2).toLocaleString('ko-KR')} MB`;
   if (b >= 1024) return `${Math.round(b / 1024)} KB`;
   return `${b} B`;
 };
-
 const fmtDur = (sec, lang) => {
   const s = Math.max(0, Math.floor(sec || 0));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (lang === 'en') {
-    if (h > 0 && m > 0) return `${h}h ${m}m`;
-    if (h > 0) return `${h}h`;
-    if (m > 0) return `${m}m`;
-    return `${s}s`;
-  }
-  if (h > 0 && m > 0) return `${h}시간 ${m}분`;
-  if (h > 0) return `${h}시간`;
-  if (m > 0) return `${m}분`;
-  return `${s}초`;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  if (lang === 'en') return h ? (m ? `${h}h ${m}m` : `${h}h`) : (m ? `${m}m` : `${s}s`);
+  return h ? (m ? `${h}시간 ${m}분` : `${h}시간`) : (m ? `${m}분` : `${s}초`);
+};
+const fmtClock = sec => {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return h ? `${h}:${pad(m)}:${pad(r)}` : `${m}:${pad(r)}`;
+};
+const toDate = v => { const d = v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) ? d : null; };
+const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const hhmmss = d => `${hhmm(d)}:${pad(d.getSeconds())}`;
+const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dayLabel = (d, lang) => {
+  const today = new Date();
+  const y = new Date(today); y.setDate(today.getDate() - 1);
+  if (dayKey(d) === dayKey(today)) return lang === 'en' ? 'Today' : '오늘';
+  if (dayKey(d) === dayKey(y)) return lang === 'en' ? 'Yesterday' : '어제';
+  return d.toLocaleDateString(lang === 'en' ? 'en-US' : 'ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
 };
 
-const fmtClipRange = (startedAt, endedAt, lang) => {
-  const locale = lang === 'en' ? 'en-US' : 'ko-KR';
-  const s = startedAt ? new Date(startedAt) : null;
-  const e = endedAt ? new Date(endedAt) : null;
-  if (!s || Number.isNaN(s.getTime())) return lang === 'en' ? 'Recording' : '녹화 클립';
-  const datePart = s.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
-  const t1 = s.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
-  const t2 = e && !Number.isNaN(e.getTime()) ? e.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-  return t2 ? `${datePart} ${t1} ~ ${t2}` : `${datePart} ${t1}`;
+// Only exceptional endings get a note; a normal manual stop is the default and says nothing.
+const clipNote = (c, lang) => {
+  const ko = lang !== 'en';
+  const gaps = (c.gaps || []).length;
+  const map = {
+    poweroff: ko ? '전원 꺼짐 · 직전까지 저장' : 'Power off · saved to last second',
+    driving: ko ? '주행 시작으로 종료' : 'Ended by driving',
+    limit_reached: ko ? '시간 상한 도달' : 'Time limit reached',
+    ha_restart: ko ? 'HA 재시작 후 복구' : 'Recovered after HA restart',
+  };
+  const notes = [];
+  if (map[c.end_reason]) notes.push({ cls: c.end_reason === 'poweroff' ? 'red' : 'muted', text: map[c.end_reason] });
+  if (gaps) notes.push({ cls: 'amber', text: ko ? `연결 끊김 ${gaps}회 · 이어서 녹화` : `${gaps} dropout${gaps > 1 ? 's' : ''} · resumed` });
+  return notes;
 };
 
-const reasonLabel = (reason, gaps, lang) => {
-  const mapKo = {
-    manual: '수동 중지 · 정상 마감',
-    poweroff: '전원 꺼짐 · 직전 1초 보존',
-    driving: '주행 전환 · 안전 마감',
-    limit_reached: '시간 상한 · 자동 마감',
-    ha_restart: 'HA 재시작 · 안전 복구',
-  };
-  const mapEn = {
-    manual: 'Stopped · Saved',
-    poweroff: 'Power Off · Preserved',
-    driving: 'Driving · Auto Stopped',
-    limit_reached: 'Limit Reached · Saved',
-    ha_restart: 'HA Restart · Recovered',
-  };
-  const base = (lang === 'en' ? mapEn : mapKo)[reason] || (lang === 'en' ? 'Saved' : '저장 완료');
-  if (gaps && gaps.length > 0) {
-    return lang === 'en' ? `Recovered ${gaps.length}x · ${base}` : `통신 복구 ${gaps.length}회 · ${base}`;
-  }
-  return base;
+const I = {
+  dot: '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>',
+  live: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13a.6.6 0 0 0 .9.5l10.2-6.5a.6.6 0 0 0 0-1L8.9 5a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1" fill="currentColor"/></svg>',
+  back: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><text x="12" y="15.2" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui">10</text></svg>',
+  fwd: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/><text x="12" y="15.2" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui">10</text></svg>',
+  expand: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  shrink: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+  download: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  unlock: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.7-1.5"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>',
+  list: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></svg>',
+  close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3"/></svg>',
 };
 
 export const PARKING_NVR_CSS = `
-  .nvr-shell{display:flex;flex-direction:column;gap:14px}
-  .nvr-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#131618;border:1px solid var(--line);border-radius:16px;padding:11px 14px}
-  :host([data-theme="light"]) .nvr-topbar{background:#fff;border-color:#dbe3ea}
-  .nvr-topbar-left,.nvr-topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .nvr-rec-btn{appearance:none;border:0;border-radius:11px;padding:9px 15px;font-size:13px;font-weight:750;color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:filter .15s,transform .12s}
-  .nvr-rec-btn:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}
-  .nvr-rec-btn.start{background:linear-gradient(135deg,#1260e8 0%,#0c43ad 100%);box-shadow:0 4px 14px rgba(18,96,232,.35)}
-  .nvr-rec-btn.stop{background:linear-gradient(135deg,#dc2626 0%,#991b1b 100%);box-shadow:0 4px 14px rgba(220,38,38,.35)}
-  .nvr-rec-btn:disabled{background:#272c33;color:#7c8590;box-shadow:none;cursor:not-allowed}
-  :host([data-theme="light"]) .nvr-rec-btn:disabled{background:#e2e8f0;color:#64748b}
-  .nvr-live-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums}
-  .nvr-live-pill.idle{background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.3);color:#60a5fa}
-  .nvr-live-pill.recording{background:rgba(239,68,68,.16);border:1px solid rgba(239,68,68,.42);color:#f87171}
-  .nvr-live-pill.reconnecting{background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.42);color:#fbbf24}
-  .nvr-live-pill.driving{background:rgba(148,163,184,.14);border:1px solid rgba(148,163,184,.3);color:#94a3b8}
-  :host([data-theme="light"]) .nvr-live-pill.idle{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
-  :host([data-theme="light"]) .nvr-live-pill.recording{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
-  :host([data-theme="light"]) .nvr-live-pill.reconnecting{background:#fffbeb;border-color:#fde68a;color:#b45309}
-  .nvr-dot-pulse{width:7px;height:7px;border-radius:50%;background:#ef4444;animation:nvr-pulse 1.6s infinite}
-  .nvr-dot-pulse.warn{background:#f59e0b}
-  @keyframes nvr-pulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.65)}70%{box-shadow:0 0 0 6px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
-  .nvr-chip-btn{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);border-radius:10px;padding:7px 11px;font-size:12px;font-weight:650;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-  .nvr-chip-btn:hover{background:rgba(255,255,255,.09);border-color:rgba(96,165,250,.5)}
-  :host([data-theme="light"]) .nvr-chip-btn{background:#f8fafc;border-color:#cbd5e1;color:#1e293b}
-  .nvr-flush-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,.09);border:1px solid rgba(16,185,129,.28);color:#6ee7b7;font-size:11.5px;font-weight:600;flex-wrap:wrap}
-  .nvr-flush-bar.warn{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.35);color:#fbbf24}
-  :host([data-theme="light"]) .nvr-flush-bar{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
-  :host([data-theme="light"]) .nvr-flush-bar.warn{background:#fffbeb;border-color:#fde68a;color:#b45309}
-  .nvr-workspace{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(270px,1fr);gap:14px;align-items:stretch}
-  @container (max-width:780px){.nvr-workspace{grid-template-columns:1fr}}
-  .nvr-monitor-card{background:#101317;border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
-  :host([data-theme="light"]) .nvr-monitor-card{background:#fff;border-color:#dbe3ea}
-  .nvr-monitor-header{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-  .nvr-seg-switch{display:inline-flex;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px}
-  :host([data-theme="light"]) .nvr-seg-switch{background:#f1f5f9;border-color:#cbd5e1}
-  .nvr-seg-btn{appearance:none;border:0;background:transparent;color:var(--muted);font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:7px;cursor:pointer;white-space:nowrap}
-  .nvr-seg-btn.active{background:#2563eb;color:#fff}
-  .nvr-seg-btn.live-active{background:#dc2626;color:#fff}
-  .nvr-viewport{position:relative;width:100%;aspect-ratio:16/9;background:#05070a;overflow:hidden;user-select:none;touch-action:none}
+  .nvr-shell,.nvr-monitor-card{--nv-panel:#131618;--nv-raised:#1b1f22;--nv-hover:#202528;--nv-sunk:#0c0e10;--nv-accent:#4c8dff;--nv-red:#f05252;--nv-amber:#e8a33d;--nv-mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace}
+  :host([data-theme="light"]) .nvr-shell,:host([data-theme="light"]) .nvr-monitor-card{--nv-panel:#fff;--nv-raised:#f1f4f6;--nv-hover:#e8edf0;--nv-sunk:#e4e9ec;--nv-accent:#1260e8;--nv-red:#c81e1e;--nv-amber:#a8640a}
+  .nvr-shell{display:flex;flex-direction:column;gap:12px}
+  .nvr-shell button{font-family:inherit}
+
+  /* status line: plain text, no container */
+  .nvr-status{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:2px 2px 0}
+  .nvr-status-text{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
+  .nvr-state{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:var(--ink)}
+  .nvr-state i{width:8px;height:8px;border-radius:50%;background:#5f676c;flex-shrink:0;align-self:center}
+  .nvr-state.recording{color:var(--nv-red)}.nvr-state.recording i{background:var(--nv-red);animation:nvr-blink 1.2s steps(2,start) infinite}
+  .nvr-state.reconnecting{color:var(--nv-amber)}.nvr-state.reconnecting i{background:var(--nv-amber)}
+  .nvr-state.driving{color:var(--muted)}
+  .nvr-state .t{font-family:var(--nv-mono);font-weight:600;letter-spacing:.01em}
+  @keyframes nvr-blink{to{visibility:hidden}}
+  .nvr-status-meta{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .nvr-status-actions{display:flex;align-items:center;gap:6px}
+  .nvr-btn{appearance:none;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .nvr-btn:hover:not(:disabled){background:var(--nv-hover)}
+  .nvr-btn:disabled{opacity:.45;cursor:not-allowed}
+  .nvr-btn.ghost{border-color:transparent;color:var(--muted)}
+  .nvr-btn.ghost:hover:not(:disabled){color:var(--ink)}
+  .nvr-btn.rec{background:var(--nv-raised);border-color:var(--line)}
+  .nvr-btn.rec svg{color:var(--nv-red)}
+  .nvr-btn.stop{background:var(--nv-red);border-color:var(--nv-red);color:#fff}
+  .nvr-btn.stop:hover{filter:brightness(1.06);background:var(--nv-red)}
+
+  /* one panel: player | list */
+  .nvr-panel{display:grid;grid-template-columns:minmax(0,1fr) 340px;background:var(--nv-panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+  @container (max-width:780px){.nvr-panel{grid-template-columns:1fr}.nvr-sidebar{border-left:0!important;border-top:1px solid var(--line)}.nvr-clip-scroll{max-height:340px!important}}
+  .nvr-monitor-card{display:flex;flex-direction:column;min-width:0;background:var(--nv-panel)}
+  .nvr-monitor-header{display:none}
+  .nvr-viewport{position:relative;width:100%;aspect-ratio:16/9;background:#050607;overflow:hidden;user-select:none;touch-action:none}
   .nvr-viewport.draggable{cursor:grab}.nvr-viewport.draggable:active{cursor:grabbing}
-  .nvr-split-grid{display:grid;grid-template-columns:1fr 1fr;width:100%;height:100%;gap:2px;background:#1c222b}
-  .nvr-split-pane{position:relative;width:100%;height:100%;overflow:hidden;background:#05070a}
-  .nvr-viewport video,.nvr-viewport canvas{width:100%;height:100%;object-fit:contain;display:block;background:#05070a}
-  .nvr-split-pane video{object-fit:contain}
-  .nvr-360-toggle{appearance:none;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);border-radius:999px;padding:4px 10px 4px 8px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s}
-  .nvr-360-toggle:hover{color:var(--ink);border-color:rgba(96,165,250,.5)}
-  .nvr-360-toggle[aria-checked="true"]{background:rgba(37,99,235,.18);border-color:#3b82f6;color:#93c5fd}
-  :host([data-theme="light"]) .nvr-360-toggle{background:#f1f5f9;border-color:#cbd5e1;color:#475569}
-  :host([data-theme="light"]) .nvr-360-toggle[aria-checked="true"]{background:#dbeafe;border-color:#2563eb;color:#1d4ed8}
-  .nvr-switch-track{position:relative;width:28px;height:16px;border-radius:999px;background:#334155;transition:background .15s;flex-shrink:0}
-  :host([data-theme="light"]) .nvr-switch-track{background:#cbd5e1}
-  .nvr-360-toggle[aria-checked="true"] .nvr-switch-track{background:#2563eb}
-  .nvr-switch-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .15s}
-  .nvr-360-toggle[aria-checked="true"] .nvr-switch-thumb{transform:translateX(12px)}
-  .nvr-monitor-card.is-fullscreen{position:fixed;inset:0;z-index:99999;width:100vw;height:100dvh;border-radius:0;border:0;background:#05070a;color:#f3f4f4;--ink:#f3f4f4;--muted:#9aa3ad;--line:rgba(255,255,255,.16);box-sizing:border-box;font-family:Inter,Pretendard,'Noto Sans KR',system-ui,sans-serif}
+  .nvr-split-grid{display:grid;grid-template-columns:1fr 1fr;width:100%;height:100%;gap:1px;background:#000}
+  .nvr-split-pane{position:relative;width:100%;height:100%;overflow:hidden;background:#050607}
+  .nvr-viewport video,.nvr-viewport canvas{width:100%;height:100%;object-fit:contain;display:block;background:#050607}
+  .nvr-osd{position:absolute;pointer-events:none;color:#f2f2f2;font-family:var(--nv-mono);font-size:12px;font-weight:600;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 1px #000}
+  .nvr-osd.tl{top:10px;left:12px}
+  .nvr-osd.bl{bottom:9px;left:12px;font-family:inherit;font-size:11.5px;font-weight:600;opacity:.82;letter-spacing:0}
+  .nvr-osd.tr{top:10px;right:12px}
+  .nvr-empty-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#80878c;font-size:13px;text-align:center;padding:20px;line-height:1.55}
+  .nvr-empty-stage b{color:#c9ced1;font-weight:650;font-size:14px}
+
+  /* transport */
+  .nvr-transport-wrap{display:flex;flex-direction:column;gap:6px;padding:10px 14px 12px}
+  .nvr-tl{position:relative;height:38px;cursor:pointer;touch-action:none;margin:0 2px}
+  .nvr-tl-ruler{position:absolute;left:0;right:0;top:0;height:18px}
+  .nvr-tl-tick{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);padding-left:4px;font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:12px;white-space:nowrap}
+  .nvr-tl-tick.end{border-left:0;border-right:1px solid var(--line);padding:0 4px 0 0;transform:translateX(-100%)}
+  .nvr-tl-bar{position:absolute;left:0;right:0;top:22px;height:8px;border-radius:4px;background:var(--nv-sunk);overflow:hidden}
+  .nvr-tl:hover .nvr-tl-bar{height:10px;top:21px}
+  .nvr-tl-fill{position:absolute;left:0;top:0;bottom:0;background:var(--nv-accent);pointer-events:none}
+  .nvr-tl-gap{position:absolute;top:0;bottom:0;min-width:3px;background:repeating-linear-gradient(-45deg,var(--nv-amber) 0 2px,transparent 2px 4px);pointer-events:none}
+  .nvr-tl-end{position:absolute;right:0;top:0;bottom:0;width:3px;background:var(--nv-red);pointer-events:none}
+  .nvr-tl-head{position:absolute;top:15px;bottom:2px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px;pointer-events:none}
+  .nvr-tl-head::before{content:'';position:absolute;top:-1px;left:-3px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
+  .nvr-tl-tip{position:absolute;top:-22px;transform:translateX(-50%);padding:2px 6px;border-radius:5px;background:var(--ink);color:var(--nv-panel);font-size:11px;font-family:var(--nv-mono);font-weight:600;pointer-events:none;opacity:0;white-space:nowrap}
+  .nvr-tl:hover .nvr-tl-tip{opacity:1}
+  .nvr-controls-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .nvr-ctrl-group{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+  .nvr-ib{appearance:none;display:inline-grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:var(--ink);cursor:pointer}
+  .nvr-ib:hover{background:var(--nv-hover)}
+  .nvr-ib.primary{width:38px;height:38px;border-radius:50%;background:var(--ink);color:var(--nv-panel)}
+  .nvr-ib.primary:hover{filter:brightness(.92);background:var(--ink)}
+  .nvr-time{margin-left:10px;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);white-space:nowrap}
+  .nvr-time b{font-family:var(--nv-mono);font-weight:650;color:var(--ink);font-size:13.5px}
+  .nvr-time small{font-size:11.5px;margin-left:6px}
+  .nvr-views{display:inline-flex;gap:2px;margin-right:6px}
+  .nvr-view{appearance:none;border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;height:30px;padding:0 9px;border-radius:8px;cursor:pointer;white-space:nowrap}
+  .nvr-view:hover{color:var(--ink)}
+  .nvr-view.active{background:var(--nv-raised);color:var(--ink)}
+  .nvr-select{appearance:none;height:30px;padding:0 24px 0 9px;border-radius:8px;border:1px solid transparent;background:var(--nv-raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23959b9e' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 7px center/10px;color:var(--ink);font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer;font-variant-numeric:tabular-nums}
+  .nvr-select:hover{border-color:var(--line)}
+  .nvr-menu{position:relative;display:inline-flex;margin:0!important;color:var(--ink);font-size:inherit}
+  @container (max-width:560px){.nvr-tl-tick.alt{visibility:hidden}.nvr-time small{display:none}}
+  .nvr-menu>summary{list-style:none}.nvr-menu>summary::-webkit-details-marker{display:none}
+  .nvr-menu-pop{position:absolute;right:0;bottom:calc(100% + 6px);min-width:150px;background:var(--nv-raised);border:1px solid var(--line);border-radius:10px;padding:4px;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .nvr-menu-pop button{appearance:none;display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font-size:12.5px;padding:8px 10px;border-radius:7px;cursor:pointer}
+  .nvr-menu-pop button:hover{background:var(--nv-hover)}
+  .nvr-menu-pop small{display:block;color:var(--muted);font-size:11px;padding:6px 10px 4px}
+
+  /* clip list */
+  .nvr-sidebar{display:flex;flex-direction:column;min-width:0;border-left:1px solid var(--line)}
+  .nvr-sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 14px 10px}
+  .nvr-sidebar-head h3{margin:0;font-size:14px;font-weight:700;color:var(--ink)}
+  .nvr-sidebar-head h3 span{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:4px}
+  .nvr-clip-scroll{flex:1;overflow-y:auto;max-height:540px;padding:0 6px 8px}
+  .nvr-day{position:sticky;top:0;z-index:1;background:var(--nv-panel);font-size:11.5px;font-weight:650;color:var(--muted);padding:10px 8px 5px}
+  .nvr-row{position:relative;display:grid;grid-template-columns:104px minmax(0,1fr);column-gap:11px;align-items:start;padding:8px;border-radius:10px;cursor:pointer}
+  .nvr-row-body{display:flex;flex-direction:column;gap:2px;min-width:0;padding-top:1px}
+  .nvr-row .nvr-confirm{grid-column:1/-1}
+  .nvr-thumb{position:relative;width:104px;aspect-ratio:16/9;border-radius:7px;overflow:hidden;background:var(--nv-sunk)}
+  .nvr-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .2s}
+  .nvr-thumb img.ok{opacity:1}
+  .nvr-thumb .d{position:absolute;right:4px;bottom:4px;padding:1px 4px;border-radius:4px;background:rgba(0,0,0,.72);color:#f2f2f2;font-family:var(--nv-mono);font-size:10px;font-weight:600;line-height:14px}
+  .nvr-row.selected .nvr-thumb{box-shadow:0 0 0 2px var(--nv-accent)}
+  .nvr-thumb.poweroff::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--nv-red)}
+  @container (max-width:780px){.nvr-row{grid-template-columns:128px minmax(0,1fr)}.nvr-thumb{width:128px}}
+  .nvr-row:hover{background:var(--nv-hover)}
+  .nvr-row.selected{background:var(--nv-raised)}
+  .nvr-row-main{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px}
+  .nvr-row-time{font-size:14px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .nvr-row-time sup{font-size:10px;color:var(--muted);font-weight:600;margin-left:2px}
+  .nvr-row-dur{font-size:12px;color:var(--muted);white-space:nowrap}
+  .nvr-row-sub{display:flex;align-items:center;gap:7px;min-height:18px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .nvr-row-sub .lk{display:inline-flex;color:var(--ink)}
+  .nvr-note{font-size:11.5px;font-weight:600}
+  .nvr-note.red{color:var(--nv-red)}.nvr-note.amber{color:var(--nv-amber)}.nvr-note.muted{color:var(--muted)}
+  .nvr-row-actions{margin-left:auto;display:flex;gap:2px;opacity:0;transition:opacity .12s}
+  .nvr-row:hover .nvr-row-actions,.nvr-row.selected .nvr-row-actions{opacity:1}
+  @media (hover:none){.nvr-row-actions{opacity:1}}
+  .nvr-mini{appearance:none;display:inline-grid;place-items:center;width:26px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+  .nvr-mini:hover{background:var(--nv-sunk);color:var(--ink)}
+  .nvr-mini.on{color:var(--ink)}
+  .nvr-mini.danger:hover:not(:disabled){color:var(--nv-red)}
+  .nvr-mini:disabled{opacity:.35;cursor:not-allowed;background:transparent}
+  .nvr-confirm{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--ink)}
+  .nvr-confirm div{display:flex;gap:4px}
+  .nvr-confirm button{appearance:none;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:12px;font-weight:600;padding:4px 10px;border-radius:7px;cursor:pointer}
+  .nvr-confirm button.del{background:var(--nv-red);border-color:var(--nv-red);color:#fff}
+  .nvr-list-empty{padding:28px 12px;text-align:center;font-size:12.5px;color:var(--muted)}
+  .nvr-sidebar-foot{padding:10px 14px 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+  .nvr-meter{height:3px;border-radius:2px;background:var(--nv-sunk);margin-top:6px;overflow:hidden}
+  .nvr-meter i{display:block;height:100%;background:var(--muted)}
+
+  /* fullscreen (portal, always dark) */
+  .nvr-monitor-card.is-fullscreen{position:fixed;inset:0;z-index:99999;width:100vw;height:100dvh;background:#050607;color:#f3f4f4;--ink:#f3f4f4;--muted:#9aa1a6;--line:rgba(255,255,255,.14);--nv-panel:#0d0f11;--nv-raised:rgba(255,255,255,.1);--nv-hover:rgba(255,255,255,.12);--nv-sunk:rgba(255,255,255,.18);--nv-accent:#4c8dff;--nv-red:#f05252;--nv-amber:#e8a33d;box-sizing:border-box;font-family:Inter,Pretendard,'Noto Sans KR',system-ui,sans-serif}
   .nvr-monitor-card.is-fullscreen *{box-sizing:border-box}
-  .nvr-monitor-card.is-fullscreen .nvr-cam-label{top:64px}
-  .nvr-monitor-card.is-fullscreen .nvr-hud-tr{top:64px}
   .nvr-monitor-card.is-fullscreen .nvr-viewport{flex:1;aspect-ratio:auto;height:100%;min-height:0}
-  .nvr-monitor-card.is-fullscreen .nvr-monitor-header{position:absolute;top:0;left:0;right:0;z-index:10;background:linear-gradient(180deg,rgba(6,9,14,.86) 0%,rgba(6,9,14,.55) 75%,transparent 100%);border-bottom:0;padding:14px 18px 20px;transition:opacity .25s ease}
-  .nvr-monitor-card.is-fullscreen .nvr-transport-wrap{position:absolute;bottom:0;left:0;right:0;z-index:10;background:linear-gradient(0deg,rgba(6,9,14,.9) 0%,rgba(6,9,14,.62) 78%,transparent 100%);border-top:0;padding:22px 18px 16px;transition:opacity .25s ease}
-  .nvr-monitor-card.is-fullscreen .nvr-chip-btn,.nvr-monitor-card.is-fullscreen .nvr-seg-switch,.nvr-monitor-card.is-fullscreen .nvr-speed-group,.nvr-monitor-card.is-fullscreen .nvr-360-toggle{background:rgba(15,23,42,.72);border-color:rgba(255,255,255,.18);color:#f3f4f4}
-  .nvr-monitor-card.is-fullscreen .nvr-seg-btn,.nvr-monitor-card.is-fullscreen .nvr-speed-btn{color:#cbd5e1}
-  .nvr-monitor-card.is-fullscreen .nvr-seg-btn.active,.nvr-monitor-card.is-fullscreen .nvr-speed-btn.active{color:#fff}
-  .nvr-monitor-card.is-fullscreen .nvr-scrubber-rail{background:rgba(15,23,42,.78);border-color:rgba(255,255,255,.22)}
-  .nvr-fs-clip-btn{display:none}
-  .nvr-monitor-card.is-fullscreen .nvr-fs-clip-btn{display:inline-flex}
-  .nvr-fs-drawer{display:none}
-  .nvr-monitor-card.is-fullscreen .nvr-fs-drawer{display:flex;flex-direction:column;position:absolute;top:0;right:0;bottom:0;width:min(320px,86vw);z-index:20;background:rgba(12,16,22,.92);backdrop-filter:blur(12px);border-left:1px solid rgba(255,255,255,.16);transform:translateX(100%);transition:transform .22s cubic-bezier(.16,1,.3,1);box-shadow:-12px 0 36px rgba(0,0,0,.6)}
-  .nvr-monitor-card.is-fullscreen .nvr-fs-drawer.open{transform:translateX(0)}
-  .nvr-fs-drawer-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .nvr-fs-drawer-head strong{font-size:14px;color:#f3f4f4}
-  .nvr-fs-drawer-list{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
-  .nvr-fs-drawer-item{appearance:none;text-align:left;width:100%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);border-radius:11px;padding:10px 12px;color:#f3f4f4;cursor:pointer;display:flex;flex-direction:column;gap:5px;transition:all .14s}
-  .nvr-fs-drawer-item:hover{background:rgba(255,255,255,.09);border-color:rgba(96,165,250,.5)}
-  .nvr-fs-drawer-item.active{background:rgba(37,99,235,.22);border-color:#3b82f6;box-shadow:inset 3px 0 0 #3b82f6}
+  .nvr-monitor-card.is-fullscreen .nvr-monitor-header{display:flex;position:absolute;top:0;left:0;right:0;z-index:10;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px 28px;background:linear-gradient(180deg,rgba(0,0,0,.7),transparent);transition:opacity .25s}
+  .nvr-monitor-card.is-fullscreen .nvr-monitor-header strong{font-size:14px;font-weight:650}
+  .nvr-monitor-card.is-fullscreen .nvr-osd.tl,.nvr-monitor-card.is-fullscreen .nvr-osd.tr{top:58px}
+  .nvr-monitor-card.is-fullscreen .nvr-transport-wrap{position:absolute;bottom:0;left:0;right:0;z-index:10;padding:36px 18px 14px;background:linear-gradient(0deg,rgba(0,0,0,.78),transparent);transition:opacity .25s}
   .nvr-monitor-card.is-fullscreen.is-hud-hidden .nvr-monitor-header,.nvr-monitor-card.is-fullscreen.is-hud-hidden .nvr-transport-wrap{opacity:0;pointer-events:none}
   .nvr-monitor-card.is-fullscreen.is-hud-hidden{cursor:none}
-  .nvr-empty-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#94a3b8;font-size:13px;text-align:center;padding:20px}
-  .nvr-cam-label{position:absolute;top:10px;left:10px;background:rgba(8,11,16,.74);border:1px solid rgba(255,255,255,.14);color:#f3f4f4;font-size:11px;font-weight:700;padding:4px 8px;border-radius:7px;pointer-events:none}
-  .nvr-hud-tr{position:absolute;top:10px;right:10px;background:rgba(8,11,16,.74);border:1px solid rgba(255,255,255,.14);color:#e2e8f0;font-size:11px;font-weight:700;padding:4px 9px;border-radius:7px;pointer-events:none;font-variant-numeric:tabular-nums}
-  .nvr-hud-bl{position:absolute;bottom:10px;left:10px;background:rgba(8,11,16,.72);border:1px solid rgba(255,255,255,.12);color:#cbd5e1;font-size:11px;padding:4px 9px;border-radius:7px;pointer-events:none}
-  .nvr-transport-wrap{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line)}
-  .nvr-timeline-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
-  .nvr-timeline-meta strong{color:var(--ink);font-variant-numeric:tabular-nums}
-  .nvr-scrubber-wrap{display:flex;flex-direction:column;gap:5px}
-  .nvr-time-scale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-weight:650;font-variant-numeric:tabular-nums;user-select:none;padding:0 2px}
-  .nvr-scrubber-rail{position:relative;width:100%;height:24px;background:#0a0d11;border:1px solid var(--line);border-radius:8px;cursor:pointer;overflow:hidden;touch-action:none}
-  :host([data-theme="light"]) .nvr-scrubber-rail{background:#e2e8f0;border-color:#cbd5e1}
-  .nvr-scrubber-track{position:absolute;inset:3px;border-radius:5px;background:rgba(37,99,235,.24);overflow:hidden}
-  .nvr-scrubber-fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#1d4ed8 0%,#38bdf8 100%);border-radius:5px;pointer-events:none}
-  .nvr-scrubber-fill.live{background:linear-gradient(90deg,#b91c1c 0%,#ef4444 100%)}
-  .nvr-scrubber-gap{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,rgba(245,158,11,.85),rgba(245,158,11,.85) 3px,rgba(15,23,42,.85) 3px,rgba(15,23,42,.85) 6px);z-index:2;pointer-events:none}
-  .nvr-scrubber-endcap{position:absolute;right:0;top:0;bottom:0;width:4px;background:#ef4444;z-index:3;pointer-events:none}
-  .nvr-scrubber-head{position:absolute;top:1px;bottom:1px;width:4px;margin-left:-2px;background:#fff;border-radius:3px;box-shadow:0 0 8px rgba(0,0,0,.75);z-index:4;pointer-events:none}
-  .nvr-controls-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-  .nvr-ctrl-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  .nvr-speed-group{display:inline-flex;align-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px}
-  :host([data-theme="light"]) .nvr-speed-group{background:#f1f5f9;border-color:#cbd5e1}
-  .nvr-speed-btn{appearance:none;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:4px 7px;border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums}
-  .nvr-speed-btn:hover{color:var(--ink)}.nvr-speed-btn.active{background:#2563eb;color:#fff}
-  .nvr-sidebar{background:#131618;border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;min-height:420px}
-  :host([data-theme="light"]) .nvr-sidebar{background:#fff;border-color:#dbe3ea}
-  .nvr-sidebar-head{padding:13px 14px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
-  .nvr-sidebar-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .nvr-sidebar-title-row h3{font-size:14px;font-weight:750;margin:0;color:var(--ink)}
-  .nvr-sidebar-title-row span{font-size:11px;color:var(--muted)}
-  .nvr-filter-row{display:flex;gap:4px;flex-wrap:wrap}
-  .nvr-fbtn{appearance:none;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:7px;padding:4px 8px;font-size:11px;font-weight:650;cursor:pointer}
-  .nvr-fbtn.active{background:#2563eb;border-color:#2563eb;color:#fff}
-  :host([data-theme="light"]) .nvr-fbtn{border-color:#cbd5e1;color:#475569}
-  :host([data-theme="light"]) .nvr-fbtn.active{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
-  .nvr-clip-scroll{flex:1;overflow-y:auto;max-height:500px;padding:8px;display:flex;flex-direction:column;gap:7px}
-  .nvr-clip-card{border:1px solid var(--line);background:rgba(255,255,255,.02);border-radius:12px;padding:10px 11px;display:flex;flex-direction:column;gap:7px;cursor:pointer;transition:all .14s}
-  .nvr-clip-card:hover{border-color:rgba(96,165,250,.45);background:rgba(255,255,255,.045)}
-  .nvr-clip-card.selected{border-color:#3b82f6;background:rgba(37,99,235,.14);box-shadow:inset 3px 0 0 #3b82f6}
-  :host([data-theme="light"]) .nvr-clip-card{background:#f8fafc;border-color:#e2e8f0}
-  :host([data-theme="light"]) .nvr-clip-card.selected{background:#eff6ff;border-color:#2563eb}
-  .nvr-clip-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
-  .nvr-clip-top b{font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .nvr-clip-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
-  .nvr-clip-foot{display:flex;align-items:center;justify-content:space-between;gap:6px}
-  .nvr-tag{display:inline-flex;align-items:center;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700;white-space:nowrap}
-  .nvr-tag.local{background:rgba(59,130,246,.15);color:#60a5fa}.nvr-tag.nas{background:rgba(16,185,129,.15);color:#34d399}
-  .nvr-tag.poweroff{background:rgba(239,68,68,.16);color:#f87171}.nvr-tag.recovered{background:rgba(245,158,11,.16);color:#fbbf24}
-  .nvr-tag.ok{background:rgba(148,163,184,.16);color:#cbd5e1}.nvr-tag.locked{background:rgba(168,85,247,.18);color:#c084fc}
-  :host([data-theme="light"]) .nvr-tag.local{background:#dbeafe;color:#1d4ed8}:host([data-theme="light"]) .nvr-tag.nas{background:#dcfce7;color:#15803d}
-  :host([data-theme="light"]) .nvr-tag.poweroff{background:#fee2e2;color:#b91c1c}:host([data-theme="light"]) .nvr-tag.recovered{background:#fef3c7;color:#b45309}
-  :host([data-theme="light"]) .nvr-tag.ok{background:#e2e8f0;color:#475569}:host([data-theme="light"]) .nvr-tag.locked{background:#f3e8ff;color:#7e22ce}
-  .nvr-icon-btn{appearance:none;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:7px;padding:4px 8px;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap;flex-shrink:0}
-  .nvr-icon-btn:hover{color:var(--ink);border-color:#60a5fa}.nvr-icon-btn.danger:hover{color:#f87171;border-color:#ef4444}
-  :host([data-theme="light"]) .nvr-icon-btn{border-color:#cbd5e1;color:#475569}
+  .nvr-fs-drawer{display:none}
+  .nvr-monitor-card.is-fullscreen .nvr-fs-drawer{display:flex;flex-direction:column;position:absolute;top:0;right:0;bottom:0;width:min(320px,86vw);z-index:20;background:rgba(13,15,17,.96);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .2s ease}
+  .nvr-monitor-card.is-fullscreen .nvr-fs-drawer.open{transform:none}
+  .nvr-fs-drawer .nvr-sidebar-head{border-bottom:1px solid var(--line);padding-bottom:12px}
+  .nvr-fs-drawer .nvr-clip-scroll{max-height:none}
+  .nvr-fs-drawer .nvr-day{background:rgba(13,15,17,.96)}
+
+  /* legacy details (kept for dashboard host) */
   .nvr-legacy{border:1px solid var(--line);border-radius:16px;background:#131618;overflow:hidden;margin-top:14px}
-  :host([data-theme="light"]) .nvr-legacy{background:#fff;border-color:#dbe3ea}
+  :host([data-theme="light"]) .nvr-legacy{background:#fff}
   .nvr-legacy>summary{list-style:none;cursor:pointer;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:var(--ink)}
   .nvr-legacy>summary::-webkit-details-marker{display:none}
   .nvr-legacy-body{padding:0 16px 16px;border-top:1px solid var(--line)}
-  .nvr-set-overlay{position:fixed;inset:0;z-index:9999;background:rgba(4,7,11,.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px}
-  .nvr-set-modal{width:min(540px,100%);max-height:90vh;overflow-y:auto;background:#12161b;border:1px solid #2b313a;border-radius:20px;color:#f3f4f4;box-shadow:0 24px 64px rgba(0,0,0,.75)}
-  :host([data-theme="light"]) .nvr-set-modal{background:#fff;border-color:#cbd5e1;color:#0f172a}
-  .nvr-set-head{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
-  .nvr-set-body{padding:16px 18px 20px;display:flex;flex-direction:column;gap:16px}
-  .nvr-set-label{font-size:12px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
-  .nvr-set-label small{color:var(--muted);font-weight:500;font-size:11px}
-  .nvr-set-pills{display:flex;flex-wrap:wrap;gap:6px}
-  .nvr-set-pill{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:650;cursor:pointer}
-  .nvr-set-pill.active{background:rgba(37,99,235,.22);border-color:#3b82f6;color:#93c5fd}
-  :host([data-theme="light"]) .nvr-set-pill.active{background:#dbeafe;border-color:#2563eb;color:#1d4ed8}
-  .nvr-set-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .nvr-set-card{appearance:none;text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:12px;padding:11px 12px;cursor:pointer;display:flex;flex-direction:column;gap:4px;color:var(--ink)}
-  .nvr-set-card.active{background:rgba(37,99,235,.14);border-color:#3b82f6}
-  .nvr-set-card small{font-size:11px;color:var(--muted);word-break:break-all}
-  .nvr-set-input{flex:1;min-width:0;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:9px;padding:8px 10px;color:var(--ink);font-size:12px;font-family:ui-monospace,monospace}
-  :host([data-theme="light"]) .nvr-set-input{background:#f8fafc;border-color:#cbd5e1;color:#0f172a}
-  .nvr-err{padding:9px 12px;border-radius:10px;background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.38);color:#fca5a5;font-size:12px}
+
+  /* settings */
+  .nvr-set-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+  .nvr-set-modal{width:min(500px,100%);max-height:90vh;overflow-y:auto;background:var(--nv-panel);border:1px solid var(--line);border-radius:18px;color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.5)}
+  .nvr-set-head{padding:16px 18px 8px;display:flex;align-items:center;justify-content:space-between}
+  .nvr-set-head strong{font-size:16px}
+  .nvr-set-body{padding:4px 18px 18px;display:flex;flex-direction:column}
+  .nvr-set-row{display:flex;flex-direction:column;gap:9px;padding:14px 0;border-top:1px solid var(--line)}
+  .nvr-set-row:first-child{border-top:0}
+  .nvr-set-label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;font-weight:650}
+  .nvr-set-label small{font-size:11.5px;color:var(--muted);font-weight:500}
+  .nvr-set-pills{display:flex;flex-wrap:wrap;gap:4px;background:var(--nv-sunk);padding:3px;border-radius:10px}
+  .nvr-set-pill{appearance:none;flex:1 0 auto;border:0;background:transparent;color:var(--muted);border-radius:8px;padding:7px 10px;font-size:12.5px;font-weight:600;cursor:pointer}
+  .nvr-set-pill.active{background:var(--nv-panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .nvr-set-radio{appearance:none;display:grid;grid-template-columns:18px 1fr auto;align-items:start;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:8px 4px;border-radius:9px;cursor:pointer}
+  .nvr-set-radio:hover{background:var(--nv-hover)}
+  .nvr-set-radio .r{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--muted);margin-top:1px;display:grid;place-items:center}
+  .nvr-set-radio.active .r{border-color:var(--nv-accent)}
+  .nvr-set-radio.active .r::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--nv-accent)}
+  .nvr-set-radio b{font-size:13px;font-weight:600;display:block}
+  .nvr-set-radio small{font-size:11.5px;color:var(--muted);font-family:var(--nv-mono);word-break:break-all}
+  .nvr-set-radio em{font-style:normal;font-size:11.5px;color:var(--muted);white-space:nowrap}
+  .nvr-set-nas{display:flex;gap:6px;padding-left:32px}
+  .nvr-set-input{flex:1;min-width:0;height:32px;background:var(--nv-sunk);border:1px solid transparent;border-radius:8px;padding:0 10px;color:var(--ink);font-size:12px;font-family:var(--nv-mono)}
+  .nvr-set-input:focus{outline:none;border-color:var(--nv-accent)}
+  .nvr-switch{appearance:none;position:relative;width:40px;height:24px;border-radius:12px;border:0;background:var(--nv-sunk);cursor:pointer;flex-shrink:0}
+  .nvr-switch::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+  .nvr-switch[aria-checked="true"]{background:var(--nv-accent)}
+  .nvr-switch[aria-checked="true"]::after{transform:translateX(16px)}
+  .nvr-set-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nvr-set-toggle p{margin:3px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
+  .nvr-err{padding:10px 12px;border-radius:10px;background:rgba(240,82,82,.12);color:var(--nv-red);font-size:12.5px}
 `;
 
 export class ParkingNvrController {
@@ -260,11 +292,11 @@ export class ParkingNvrController {
     this.state = null;
     this.error = '';
     this.loading = false;
-    this.viewerMode = 'playback'; // 'live' | 'playback'
-    this.camLayout = 'split';     // 'split' | 'front' | 'cabin'
-    this.enable360 = false;       // 360° view toggle (OFF by default)
+    this.camLayout = 'split';
+    this.enable360 = false;
     this.filter = 'all';
     this.selectedClipId = null;
+    this.confirmDelId = null;
     this.speed = 1;
     this.isPlaying = false;
     this.playheadSec = 0;
@@ -273,9 +305,7 @@ export class ParkingNvrController {
     this.fullscreen = false;
     this.fsDrawerOpen = false;
     this._hudTimer = null;
-    this._onKeyDown = e => {
-      if (e.key === 'Escape' && this.fullscreen) this.setFullscreen(false);
-    };
+    this._onKeyDown = e => { if (e.key === 'Escape' && this.fullscreen) this.setFullscreen(false); };
     this._onFsChange = () => {
       if (!document.fullscreenElement && this.fullscreen && this._nativeFsActive) {
         this._nativeFsActive = false;
@@ -297,11 +327,11 @@ export class ParkingNvrController {
     this._yaw = 0;
     this._pitch = 0;
     this._loadedKey = '';
+    this._thumbs = new Map();     // clip id -> object URL, or '' when unavailable
+    this._thumbPending = new Set();
   }
 
-  get entryId() {
-    return this.card?.device?.entry_id || this.card?.config?.device_id || '';
-  }
+  get entryId() { return this.card?.device?.entry_id || this.card?.config?.device_id || ''; }
 
   mount(hostEl) {
     if (!hostEl) return;
@@ -336,6 +366,8 @@ export class ParkingNvrController {
     cancelAnimationFrame(this._raf);
     this._raf = null;
     this._revokeBlobs();
+    for (const u of this._thumbs.values()) { if (u) { try { URL.revokeObjectURL(u); } catch {} } }
+    this._thumbs.clear();
     this._renderer360 = null;
   }
 
@@ -363,9 +395,7 @@ export class ParkingNvrController {
     clearTimeout(this._hudTimer);
     if (this.fullscreen && this.isPlaying && !this.fsDrawerOpen) {
       this._hudTimer = setTimeout(() => {
-        if (this.fullscreen && this.isPlaying && !this.fsDrawerOpen) {
-          this._activeMonitor()?.classList.add('is-hud-hidden');
-        }
+        if (this.fullscreen && this.isPlaying && !this.fsDrawerOpen) this._activeMonitor()?.classList.add('is-hud-hidden');
       }, 3000);
     }
   }
@@ -375,16 +405,13 @@ export class ParkingNvrController {
     const mon = this._activeMonitor();
     if (!mon) return;
     clearTimeout(this._hudTimer);
-    const btn = mon.querySelector('[data-nvr="toggle-fs"]');
-    if (btn) {
-      const ko = this.lang !== 'en';
+    const ko = this.lang !== 'en';
+    mon.querySelectorAll('[data-nvr="toggle-fs"]').forEach(btn => {
       btn.setAttribute('aria-pressed', this.fullscreen ? 'true' : 'false');
-      btn.innerHTML = this.fullscreen
-        ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>${ko ? '축소' : 'Exit'}`
-        : `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>${ko ? '전체화면' : 'Fullscreen'}`;
-    }
+      btn.title = this.fullscreen ? (ko ? '전체화면 닫기 (Esc)' : 'Exit fullscreen (Esc)') : (ko ? '전체화면' : 'Fullscreen');
+      if (btn.classList.contains('nvr-ib')) btn.innerHTML = this.fullscreen ? I.shrink : I.expand;
+    });
     if (this.fullscreen) {
-      // Mount into a document.body portal so container-type / HA sidebar never clips fixed fullscreen
       if (!this._fsPortal) {
         const portal = document.createElement('div');
         portal.id = 'carrot-nvr-fs-portal';
@@ -420,9 +447,7 @@ export class ParkingNvrController {
   }
 
   _revokeBlobs() {
-    for (const u of this._blobUrls) {
-      try { URL.revokeObjectURL(u); } catch {}
-    }
+    for (const u of this._blobUrls) { try { URL.revokeObjectURL(u); } catch {} }
     this._blobUrls = [];
     this._wideBlobUrl = null;
     this._driverBlobUrl = null;
@@ -438,10 +463,27 @@ export class ParkingNvrController {
     });
   }
 
+  _statusLine(st, settings, isDriving) {
+    const ko = this.lang !== 'en';
+    const status = st?.status || 'idle';
+    const active = st?.active_session;
+    const target = settings.storage_target === 'nas' ? 'NAS' : (ko ? 'HA 로컬' : 'HA local');
+    const cap = settings.preset_seconds >= 72000 ? (ko ? '최대 20시간' : 'max 20h') : (ko ? `${fmtDur(settings.preset_seconds, 'ko')} 후 자동 종료` : `stops after ${fmtDur(settings.preset_seconds, 'en')}`);
+    if (isDriving) return { cls: 'driving', label: ko ? '주행 중' : 'Driving', meta: ko ? '주차 후 녹화할 수 있습니다' : 'Recording is available once parked' };
+    if (status === 'recording' && active) {
+      const flushed = active.last_flush_ago_s != null ? (ko ? ` · ${active.last_flush_ago_s}초 전 저장됨` : ` · saved ${active.last_flush_ago_s}s ago`) : '';
+      return { cls: 'recording', label: `REC <span class="t" id="nvrRecTime">${fmtHMS(active.elapsed_s)}</span>`, meta: `<span id="nvrRecMeta">${fmtSize(active.size_bytes)}${flushed}</span> · ${target}` };
+    }
+    if (status === 'reconnecting' && active) {
+      return { cls: 'reconnecting', label: ko ? '연결 끊김' : 'Connection lost', meta: ko ? `${active.reconnect_elapsed_s}초째 재연결 중 · 직전까지 저장됨` : `Reconnecting for ${active.reconnect_elapsed_s}s · saved up to the drop` };
+    }
+    return { cls: 'idle', label: ko ? '대기' : 'Standby', meta: `${target} · ${cap}` };
+  }
+
   async refresh(quiet = false) {
     const id = encodeURIComponent(this.entryId);
     if (!id || !this.card?._hass) return;
-    if (!quiet) { this.loading = true; this.error = ''; this.render(); }
+    if (!quiet) { this.loading = true; this.error = ''; }
     try {
       const data = await this.card._hass.callApi('GET', `carrot_ha/v1/parking_recordings/${id}`);
       const prevSig = this._lastStateSig;
@@ -449,25 +491,21 @@ export class ParkingNvrController {
       this.state = data;
       this._lastStateSig = nextSig;
       this.error = '';
-      if (!this.selectedClipId && data.clips?.length) {
-        this.selectedClipId = data.clips[0].id;
-      } else if (this.selectedClipId && !data.clips?.some(c => c.id === this.selectedClipId)) {
-        this.selectedClipId = data.clips?.[0]?.id || null;
-      }
-      if (!data.clips?.length && data.status !== 'idle') {
-        this.viewerMode = 'live';
-      }
-      // During quiet background polling, avoid destroying active <video> elements when only live counters changed.
+      if (!this.selectedClipId && data.clips?.length) this.selectedClipId = data.clips[0].id;
+      else if (this.selectedClipId && !data.clips?.some(c => c.id === this.selectedClipId)) this.selectedClipId = data.clips?.[0]?.id || null;
       if (quiet && prevSig === nextSig && this.host?.childElementCount > 0) {
         const active = data.active_session;
         if (active && data.status === 'recording') {
-          const pill = this.host.querySelector('.nvr-live-pill.recording');
-          if (pill) pill.innerHTML = `<span class="nvr-dot-pulse"></span>REC ${fmtHMS(active.elapsed_s)} · ${fmtSize(active.size_bytes)}`;
+          const t = this.host.querySelector('#nvrRecTime');
+          const m = this.host.querySelector('#nvrRecMeta');
+          const ko = this.lang !== 'en';
+          if (t) t.textContent = fmtHMS(active.elapsed_s);
+          if (m) m.textContent = `${fmtSize(active.size_bytes)}${active.last_flush_ago_s != null ? (ko ? ` · ${active.last_flush_ago_s}초 전 저장됨` : ` · saved ${active.last_flush_ago_s}s ago`) : ''}`;
         }
         return;
       }
     } catch (err) {
-      this.error = err?.body?.error || err?.message || (this.lang === 'en' ? 'Failed to load parking recordings' : '주차 녹화 상태를 불러오지 못했습니다.');
+      this.error = err?.body?.error || err?.message || (this.lang === 'en' ? 'Could not load parking recordings.' : '주차 녹화 상태를 불러오지 못했습니다.');
     } finally {
       this.loading = false;
     }
@@ -493,9 +531,8 @@ export class ParkingNvrController {
   }
 
   _segBounds(clip) {
-    const segs = clip?.segments || [];
     let acc = 0;
-    return segs.map(s => {
+    return (clip?.segments || []).map(s => {
       const start = acc;
       const dur = Math.max(0.1, Number(s.duration_s || 0));
       acc += dur;
@@ -510,7 +547,6 @@ export class ParkingNvrController {
     if (!seg) return;
     const key = `${clip.id}:${seg.index}`;
     this.activeSegIdx = segIdx;
-
     if (this._loadedKey !== key || (!this._wideBlobUrl && !this._driverBlobUrl)) {
       this._loadedKey = key;
       this._revokeBlobs();
@@ -530,29 +566,21 @@ export class ParkingNvrController {
       this._wideBlobUrl = wUrl;
       this._driverBlobUrl = dUrl;
     }
-
     const attach = (v, url) => {
       if (!v || !url) return;
       v.preload = 'auto';
       v.playbackRate = this.speed;
-      const applySeekAndPlay = () => {
+      const go = () => {
         v.playbackRate = this.speed;
         try { v.currentTime = Math.max(0.01, seekLocal); } catch {}
-        if (autoPlay) v.play().catch(() => {});
-        else v.pause();
+        if (autoPlay) v.play().catch(() => {}); else v.pause();
       };
       if (v.src !== url) {
-        v.onloadedmetadata = applySeekAndPlay;
-        v.onerror = () => {
-          this.error = this.lang === 'en'
-            ? `Video decode error (code ${v.error?.code || 'unknown'})`
-            : `영상 디코딩 오류 (code ${v.error?.code || 'unknown'})`;
-        };
+        v.onloadedmetadata = go;
+        v.onerror = () => { this.error = this.lang === 'en' ? `Video decode error (code ${v.error?.code || 'unknown'})` : `영상 디코딩 오류 (code ${v.error?.code || 'unknown'})`; };
         v.src = url;
         v.load();
-      } else {
-        applySeekAndPlay();
-      }
+      } else go();
     };
     attach(this._wideVideo, this._wideBlobUrl);
     attach(this._driverVideo, this._driverBlobUrl);
@@ -568,24 +596,32 @@ export class ParkingNvrController {
     this.playheadSec = clamped;
     let idx = bounds.findIndex(b => clamped < b.end);
     if (idx === -1) idx = bounds.length - 1;
-    const local = Math.max(0, clamped - bounds[idx].start);
-    await this._loadSegmentMedia(clip, idx, local, autoPlay);
+    await this._loadSegmentMedia(clip, idx, Math.max(0, clamped - bounds[idx].start), autoPlay);
     this._syncScrubberDom();
+  }
+
+  _wallAt(clip, sec) {
+    const s = toDate(clip?.started_at);
+    return s ? new Date(s.getTime() + sec * 1000) : null;
   }
 
   _syncScrubberDom() {
     const scope = this._activeMonitor() || this.host;
-    if (!scope) return;
     const clip = this._currentClip();
-    if (!clip) return;
+    if (!scope || !clip) return;
     const dur = Math.max(1, Number(clip.duration_s || 1));
     const pct = Math.min(100, (this.playheadSec / dur) * 100);
     const fill = scope.querySelector('#nvrScrubberFill');
     const head = scope.querySelector('#nvrScrubberHead');
-    const txt = scope.querySelector('#nvrPlayheadText');
     if (fill) fill.style.width = `${pct}%`;
     if (head) head.style.left = `${pct}%`;
-    if (txt) txt.textContent = fmtHMS(this.playheadSec);
+    const wall = this._wallAt(clip, this.playheadSec);
+    const txt = scope.querySelector('#nvrPlayheadText');
+    if (txt) txt.textContent = wall ? hhmmss(wall) : fmtHMS(this.playheadSec);
+    const el = scope.querySelector('#nvrElapsedText');
+    if (el) el.textContent = `${fmtHMS(this.playheadSec)} / ${fmtHMS(dur)}`;
+    const osd = scope.querySelector('#nvrOsdTime');
+    if (osd && wall) osd.textContent = `${dayKey(wall)} ${hhmmss(wall)}`;
   }
 
   async _start360Loop(canvas) {
@@ -598,16 +634,99 @@ export class ParkingNvrController {
       this._renderer360.viewMode = 0;
       this._renderer360.yaw = this._yaw;
       this._renderer360.pitch = this._pitch;
-      if (this._wideVideo && this._wideVideo.readyState >= 2) {
-        this._renderer360.updateTexture(0, this._wideVideo);
-      }
-      if (this._driverVideo && this._driverVideo.readyState >= 2) {
-        this._renderer360.updateTexture(1, this._driverVideo);
-      }
+      if (this._wideVideo && this._wideVideo.readyState >= 2) this._renderer360.updateTexture(0, this._wideVideo);
+      if (this._driverVideo && this._driverVideo.readyState >= 2) this._renderer360.updateTexture(1, this._driverVideo);
       this._renderer360.render();
       this._raf = requestAnimationFrame(tick);
     };
     this._raf = requestAnimationFrame(tick);
+  }
+
+  _ticks(clip) {
+    const s = toDate(clip?.started_at);
+    const dur = Math.max(1, Number(clip?.duration_s || 1));
+    if (!s) return '';
+    const steps = [60, 300, 600, 900, 1800, 3600, 7200, 10800];
+    const step = steps.find(x => dur / x <= 7) || 14400;
+    const startMs = s.getTime();
+    const first = Math.ceil(startMs / (step * 1000)) * step * 1000;
+    const out = [];
+    for (let t = first; t < startMs + dur * 1000; t += step * 1000) {
+      const pct = ((t - startMs) / 1000 / dur) * 100;
+      if (pct > 88) break;
+      out.push(`<span class="nvr-tl-tick${out.length % 2 ? ' alt' : ''}" style="left:${pct.toFixed(2)}%">${hhmm(new Date(t))}</span>`);
+    }
+    const e = new Date(startMs + dur * 1000);
+    out.push(`<span class="nvr-tl-tick end" style="left:100%">${hhmm(e)}</span>`);
+    return out.join('');
+  }
+
+  _rowHtml(c, sel, ko, mixedStorage, attr) {
+    const s = toDate(c.started_at), e = toDate(c.ended_at);
+    const nextDay = s && e && dayKey(s) !== dayKey(e);
+    const time = s ? `${hhmm(s)} – ${e ? hhmm(e) : (ko ? '녹화 중' : 'now')}${nextDay ? `<sup>${ko ? '+1일' : '+1d'}</sup>` : ''}` : (ko ? '녹화 클립' : 'Recording');
+    const notes = clipNote(c, this.lang).map(n => `<span class="nvr-note ${n.cls}">${esc(n.text)}</span>`).join('');
+    const storage = mixedStorage ? `<span>${c.storage === 'nas' ? 'NAS' : (ko ? '로컬' : 'Local')}</span>` : '';
+    const confirm = attr === 'data-nvr-clip' && this.confirmDelId === c.id;
+    const thumb = this._thumbs.get(c.id);
+    return `
+      <div class="nvr-row ${sel ? 'selected' : ''}" ${attr}="${esc(c.id)}">
+        <div class="nvr-thumb ${c.end_reason === 'poweroff' ? 'poweroff' : ''}" data-thumb="${esc(c.id)}">${thumb ? `<img class="ok" alt="" src="${thumb}">` : ''}<span class="d">${fmtClock(c.duration_s)}</span></div>
+        <div class="nvr-row-body">
+        <div class="nvr-row-main"><span class="nvr-row-time">${time}</span>
+          ${attr === 'data-nvr-clip' ? `<span class="nvr-row-actions">
+            <button type="button" class="nvr-mini ${c.locked ? 'on' : ''}" data-nvr-lock="${esc(c.id)}" title="${c.locked ? (ko ? '잠금 해제' : 'Unlock') : (ko ? '잠금 (자동 정리에서 제외)' : 'Lock')}">${c.locked ? I.unlock : I.lock}</button>
+            <button type="button" class="nvr-mini danger" data-nvr-del="${esc(c.id)}" ${c.locked ? 'disabled' : ''} title="${c.locked ? (ko ? '잠금을 해제해야 지울 수 있습니다' : 'Unlock to delete') : (ko ? '삭제' : 'Delete')}">${I.trash}</button>
+          </span>` : ''}
+        </div>
+        <div class="nvr-row-sub">
+          <span>${fmtSize(c.size_bytes)}</span>${storage}
+          ${c.locked ? `<span class="lk" title="${ko ? '잠금됨 · 자동 정리에서 제외' : 'Locked'}">${I.lock}</span>` : ''}
+        </div>
+        ${notes ? `<div class="nvr-row-sub">${notes}</div>` : ''}
+        </div>
+        ${confirm ? `<div class="nvr-confirm"><span>${ko ? '이 영상을 삭제할까요?' : 'Delete this recording?'}</span><div><button type="button" data-nvr-del-no="1">${ko ? '취소' : 'Cancel'}</button><button type="button" class="del" data-nvr-del-yes="${esc(c.id)}">${ko ? '삭제' : 'Delete'}</button></div></div>` : ''}
+      </div>`;
+  }
+
+  _listHtml(clips, selectedId, ko, attr) {
+    const mixed = new Set(clips.map(c => c.storage || 'local')).size > 1;
+    let lastDay = '';
+    return clips.map(c => {
+      const s = toDate(c.started_at);
+      const k = s ? dayKey(s) : '';
+      const head = k && k !== lastDay ? `<div class="nvr-day">${esc(dayLabel(s, this.lang))}</div>` : '';
+      lastDay = k;
+      return head + this._rowHtml(c, c.id === selectedId, ko, mixed, attr);
+    }).join('');
+  }
+
+  // Thumbnails: one small JPEG per clip (front camera, a few seconds in), fetched once and cached.
+  // Served by GET .../clips/{clip_id}/thumbnail (generated once by HA with ffmpeg; 404 when unavailable).
+  _loadThumbs() {
+    const ids = [...new Set([...this.host.querySelectorAll('[data-thumb]')].map(el => el.dataset.thumb))]
+      .filter(id => !this._thumbs.has(id) && !this._thumbPending.has(id));
+    const entry = encodeURIComponent(this.entryId);
+    for (const id of ids) {
+      this._thumbPending.add(id);
+      this.card._hass.fetchWithAuth(`/api/carrot_ha/v1/parking_recordings/${entry}/clips/${encodeURIComponent(id)}/thumbnail`)
+        .then(async res => {
+          if (!res.ok) { this._thumbs.set(id, ''); return; }
+          const url = URL.createObjectURL(await res.blob());
+          this._thumbs.set(id, url);
+          const roots = [this.host, this._fsPortal?.shadowRoot].filter(Boolean);
+          for (const r of roots) r.querySelectorAll(`[data-thumb="${CSS.escape(id)}"]`).forEach(box => {
+            if (box.querySelector('img')) return;
+            const img = document.createElement('img');
+            img.alt = '';
+            img.onload = () => img.classList.add('ok');
+            img.src = url;
+            box.prepend(img);
+          });
+        })
+        .catch(() => { this._thumbs.set(id, ''); })
+        .finally(() => this._thumbPending.delete(id));
+    }
   }
 
   render() {
@@ -617,248 +736,142 @@ export class ParkingNvrController {
     const ko = this.lang !== 'en';
     const st = this.state;
     const status = st?.status || 'idle';
-    const active = st?.active_session;
     const settings = st?.settings || { preset_seconds: 72000, storage_target: 'local', local_path: '/media/carrot_ha/parking_recordings', nas_path: '', fifo_enabled: false };
     const clips = st?.clips || [];
     const clip = this._currentClip();
     const isDriving = Boolean(this.card?.v?.onroad || this.card?.v?.driving);
     const cameraReady = Boolean(st?.camera_ready) && !isDriving;
     const totalBytes = clips.reduce((a, c) => a + Number(c.size_bytes || 0), 0);
+    const line = this._statusLine(st, settings, isDriving);
+    const storageInfo = (st?.storage || {})[settings.storage_target === 'nas' ? 'nas' : 'local'];
 
-    let badgeHtml = '';
-    if (isDriving) {
-      badgeHtml = `<span class="nvr-live-pill driving"><i class="dot"></i>${ko ? '주행 중 · 안전 인터락' : 'Driving · Safety Interlock'}</span>`;
-    } else if (status === 'recording' && active) {
-      badgeHtml = `<span class="nvr-live-pill recording"><span class="nvr-dot-pulse"></span>REC ${fmtHMS(active.elapsed_s)} · ${fmtSize(active.size_bytes)}</span>`;
-    } else if (status === 'reconnecting' && active) {
-      badgeHtml = `<span class="nvr-live-pill reconnecting"><span class="nvr-dot-pulse warn"></span>${ko ? `재연결 대기 (${active.reconnect_elapsed_s}초) · 직전까지 보존됨` : `Reconnecting (${active.reconnect_elapsed_s}s) · Saved`}</span>`;
-    } else {
-      const targetTxt = settings.storage_target === 'nas' ? 'NAS' : (ko ? 'HAOS 로컬' : 'HAOS Local');
-      const capTxt = settings.preset_seconds >= 72000 ? (ko ? '20시간' : '20h') : fmtDur(settings.preset_seconds, this.lang);
-      badgeHtml = `<span class="nvr-live-pill idle"><i class="dot"></i>${ko ? `대기 중 · ${targetTxt} · 상한 ${capTxt}` : `Standby · ${targetTxt} · Max ${capTxt}`}</span>`;
-    }
-
-    const filteredClips = clips.filter(c => {
+    const filtered = clips.filter(c => {
       if (this.filter === 'locked') return c.locked;
       if (this.filter === 'poweroff') return c.end_reason === 'poweroff';
       if (this.filter === 'recovered') return (c.gaps || []).length > 0;
       return true;
     });
 
-    const flushBar = status === 'recording' && active
-      ? `<div class="nvr-flush-bar"><span>${ko ? `실시간 디스크 안전 저장 정상${active.last_flush_ago_s != null ? ` (${active.last_flush_ago_s}초 전)` : ''} · 콤마 전원이 꺼져도 직전 1~2초 전까지 보존됩니다.` : 'Real-time disk flush active · Footage up to last 1-2s preserved on power-off.'}</span><span>${ko ? '콤마 디스크 쓰기 0' : '0 Comma Disk Writes'}</span></div>`
-      : status === 'reconnecting' && active
-        ? `<div class="nvr-flush-bar warn"><span>${ko ? '통신 끊김 감지: 직전까지의 녹화가 HA에 안전하게 보존되었습니다. 재연결 시 자동으로 이어서 녹화합니다.' : 'Connection lost: prior footage safely saved. Will auto-resume on reconnect.'}</span><span>${active.reconnect_elapsed_s}s</span></div>`
-        : '';
-
     const dur = Math.max(1, Number(clip?.duration_s || 1));
     const pct = Math.min(100, (this.playheadSec / dur) * 100);
-    const gapMarkers = (clip?.gaps || []).map(g => {
-      const left = Math.min(98, (Number(g.at_s || 0) / dur) * 100);
-      return `<div class="nvr-scrubber-gap" style="left:${left}%;width:1.4%;" title="${ko ? '통신 복구 구간' : 'Reconnected gap'}"></div>`;
-    }).join('');
-    const endCap = clip?.end_reason === 'poweroff' ? `<div class="nvr-scrubber-endcap" title="${ko ? '전원 꺼짐 시점' : 'Power-off point'}"></div>` : '';
+    const wall = clip ? this._wallAt(clip, this.playheadSec) : null;
+    const gaps = (clip?.gaps || []).map(g => `<div class="nvr-tl-gap" style="left:${Math.min(99, (Number(g.at_s || 0) / dur) * 100)}%;width:${Math.max(0.3, (Number(g.dur_s || 20) / dur) * 100)}%"></div>`).join('');
+    const endCap = clip?.end_reason === 'poweroff' ? '<div class="nvr-tl-end"></div>' : '';
+    const camName = c => c === 'front' ? (ko ? '전방' : 'Front') : (ko ? '실내' : 'Cabin');
+
+    const recBtn = status === 'idle'
+      ? `<button type="button" class="nvr-btn rec" data-nvr="start" ${cameraReady ? '' : 'disabled'}>${I.dot}${ko ? '녹화 시작' : 'Record'}</button>`
+      : `<button type="button" class="nvr-btn stop" data-nvr="stop">${I.stop}${ko ? '중지' : 'Stop'}</button>`;
+
+    const viewport = !clip ? `
+        <div class="nvr-empty-stage">${I.camera}
+          <b>${ko ? '아직 녹화된 영상이 없습니다' : 'No recordings yet'}</b>
+          <span>${ko ? '주차한 뒤 녹화 시작을 누르면 전방·실내 카메라가 함께 기록됩니다.' : 'Park and press Record to capture the front and cabin cameras.'}</span>
+        </div>`
+      : this.enable360 ? `
+        <video id="nvrWideVid" playsinline muted style="display:none"></video>
+        <video id="nvrDriverVid" playsinline muted style="display:none"></video>
+        <canvas id="nvr360Canvas" width="960" height="540"></canvas>
+        <div class="nvr-osd bl">${ko ? '드래그해서 둘러보기 · 더블클릭하면 수평' : 'Drag to look around · double-click to level'}</div>`
+      : this.camLayout === 'split' ? `
+        <div class="nvr-split-grid">
+          <div class="nvr-split-pane"><video id="nvrWideVid" playsinline muted></video><div class="nvr-osd bl">${camName('front')}</div></div>
+          <div class="nvr-split-pane"><video id="nvrDriverVid" playsinline muted></video><div class="nvr-osd bl">${camName('cabin')}</div></div>
+        </div>`
+      : this.camLayout === 'front' ? `
+        <video id="nvrWideVid" playsinline muted></video><video id="nvrDriverVid" playsinline muted style="display:none"></video><div class="nvr-osd bl">${camName('front')}</div>`
+      : `
+        <video id="nvrWideVid" playsinline muted style="display:none"></video><video id="nvrDriverVid" playsinline muted></video><div class="nvr-osd bl">${camName('cabin')}</div>`;
+
+    const view = this.enable360 ? '360' : this.camLayout;
+    const views = [['split', ko ? '분할' : 'Split'], ['front', ko ? '전방' : 'Front'], ['cabin', ko ? '실내' : 'Cabin'], ['360', '360°']];
+    const fsTitle = this.fullscreen ? (ko ? '전체화면 닫기 (Esc)' : 'Exit fullscreen (Esc)') : (ko ? '전체화면' : 'Fullscreen');
 
     this.host.innerHTML = `
       <div class="nvr-shell">
         ${this.error ? `<div class="nvr-err">${esc(this.error)}</div>` : ''}
-        <div class="nvr-topbar">
-          <div class="nvr-topbar-left">
-            ${status === 'idle' ? `
-              <button type="button" class="nvr-rec-btn start" data-nvr="start" ${cameraReady ? '' : 'disabled'}>
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><circle cx="12" cy="12" r="7"/></svg>
-                ${isDriving ? (ko ? '주행 중 녹화 불가' : 'Disabled while Driving') : (ko ? '주차 녹화 시작' : 'Start Recording')}
-              </button>
-            ` : `
-              <button type="button" class="nvr-rec-btn stop" data-nvr="stop">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
-                ${ko ? '녹화 중지' : 'Stop Recording'}
-              </button>
-            `}
-            ${badgeHtml}
-          </div>
-          <div class="nvr-topbar-right">
-            <button type="button" class="nvr-chip-btn" data-nvr="open-live360" ${cameraReady ? '' : 'disabled'}>
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="10" ry="4"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
-              ${ko ? '실시간 360°' : 'Live 360°'}
-            </button>
-            <button type="button" class="nvr-chip-btn" data-nvr="open-settings">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-              ${ko ? '녹화 설정' : 'Settings'}
-            </button>
+        <div class="nvr-status">
+          <div class="nvr-status-text"><span class="nvr-state ${line.cls}"><i></i>${line.label}</span><span class="nvr-status-meta">${line.meta}</span></div>
+          <div class="nvr-status-actions">
+            <button type="button" class="nvr-btn ghost" data-nvr="open-live360" ${cameraReady ? '' : 'disabled'}>${I.live}${ko ? '실시간 보기' : 'Live view'}</button>
+            <button type="button" class="nvr-btn ghost" data-nvr="open-settings">${I.gear}${ko ? '설정' : 'Settings'}</button>
+            ${recBtn}
           </div>
         </div>
-        ${flushBar}
 
-        <div class="nvr-workspace">
-          <section class="nvr-monitor-card ${this.fullscreen ? 'is-fullscreen' : ''}" id="nvrMonitorCard">
+        <div class="nvr-panel">
+          <section class="nvr-monitor-card" id="nvrMonitorCard">
             <div class="nvr-monitor-header">
-              <div style="font-size:12.5px;font-weight:700;color:var(--ink);">
-                ${clip ? esc(fmtClipRange(clip.started_at, clip.ended_at, this.lang)) : (ko ? '녹화 클립을 선택하거나 녹화를 시작하세요' : 'Select a clip or start recording')}
-              </div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <div class="nvr-seg-switch">
-                  <button type="button" class="nvr-seg-btn ${!this.enable360 && this.camLayout === 'split' ? 'active' : ''}" data-nvr-layout="split">${ko ? '전방+실내 분할' : '2-Split'}</button>
-                  <button type="button" class="nvr-seg-btn ${!this.enable360 && this.camLayout === 'front' ? 'active' : ''}" data-nvr-layout="front">${ko ? '전방 광각' : 'Front'}</button>
-                  <button type="button" class="nvr-seg-btn ${!this.enable360 && this.camLayout === 'cabin' ? 'active' : ''}" data-nvr-layout="cabin">${ko ? '실내 광각' : 'Cabin'}</button>
-                </div>
-                <button type="button" class="nvr-360-toggle" role="switch" aria-checked="${this.enable360 ? 'true' : 'false'}" data-nvr="toggle-360">
-                  <span class="nvr-switch-track"><span class="nvr-switch-thumb"></span></span>
-                  <span>${ko ? '360° 뷰' : '360° View'}</span>
-                </button>
-                ${clips.length ? `
-                  <button type="button" class="nvr-chip-btn nvr-fs-clip-btn" style="padding:5px 10px;font-size:11.5px;" data-nvr="toggle-fs-drawer">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                    ${ko ? `클립 (${clips.length})` : `Clips (${clips.length})`}
-                  </button>
-                ` : ''}
-                ${clip ? `
-                  <button type="button" class="nvr-chip-btn" style="padding:5px 10px;font-size:11.5px;" aria-pressed="${this.fullscreen ? 'true' : 'false'}" data-nvr="toggle-fs">
-                    ${this.fullscreen
-                      ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>${ko ? '축소' : 'Exit'}`
-                      : `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>${ko ? '전체화면' : 'Fullscreen'}`}
-                  </button>
-                ` : ''}
+              <strong>${clip && wall ? esc(`${dayLabel(toDate(clip.started_at), this.lang)} ${hhmm(toDate(clip.started_at))} – ${clip.ended_at ? hhmm(toDate(clip.ended_at)) : ''}`) : ''}</strong>
+              <div class="nvr-ctrl-group">
+                ${clips.length ? `<button type="button" class="nvr-btn ghost" data-nvr="toggle-fs-drawer">${I.list}${ko ? '녹화 기록' : 'Recordings'}</button>` : ''}
+                <button type="button" class="nvr-ib" data-nvr="toggle-fs" title="${fsTitle}">${I.close}</button>
               </div>
             </div>
-
             <div class="nvr-viewport ${this.enable360 ? 'draggable' : ''}" id="nvrViewport">
-              ${!clip ? `
-                <div class="nvr-empty-stage">
-                  <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>
-                  <span>${ko ? '저장된 주차 녹화 클립이 없습니다. 상단 [주차 녹화 시작]을 눌러 기록을 시작하세요.' : 'No saved parking recordings yet. Click Start Recording above.'}</span>
-                </div>
-              ` : this.enable360 ? `
-                <video id="nvrWideVid" playsinline muted style="display:none"></video>
-                <video id="nvrDriverVid" playsinline muted style="display:none"></video>
-                <canvas id="nvr360Canvas" width="960" height="540"></canvas>
-                <div class="nvr-cam-label">360°</div>
-                <div class="nvr-hud-bl">${ko ? '드래그하여 360° 회전 · 더블클릭 시 수평 초기화' : 'Drag to rotate 360° · Double-click to level'}</div>
-              ` : this.camLayout === 'split' ? `
-                <div class="nvr-split-grid">
-                  <div class="nvr-split-pane">
-                    <video id="nvrWideVid" playsinline muted></video>
-                    <div class="nvr-cam-label">CH1 · ${ko ? '전방 광각' : 'Front'}</div>
-                  </div>
-                  <div class="nvr-split-pane">
-                    <video id="nvrDriverVid" playsinline muted></video>
-                    <div class="nvr-cam-label">CH2 · ${ko ? '실내 광각' : 'Cabin'}</div>
-                  </div>
-                </div>
-              ` : this.camLayout === 'front' ? `
-                <video id="nvrWideVid" playsinline muted></video>
-                <video id="nvrDriverVid" playsinline muted style="display:none"></video>
-                <div class="nvr-cam-label">CH1 · ${ko ? '전방 광각' : 'Front Wide'}</div>
-              ` : `
-                <video id="nvrWideVid" playsinline muted style="display:none"></video>
-                <video id="nvrDriverVid" playsinline muted></video>
-                <div class="nvr-cam-label">CH2 · ${ko ? '실내 광각' : 'Cabin Wide'}</div>
-              `}
-              ${clip ? `<div class="nvr-hud-tr">${this.speed}x</div>` : ''}
+              ${viewport}
+              ${clip && wall ? `<div class="nvr-osd tl" id="nvrOsdTime">${dayKey(wall)} ${hhmmss(wall)}</div>` : ''}
+              ${clip && this.speed !== 1 ? `<div class="nvr-osd tr">${this.speed}×</div>` : ''}
             </div>
-
+            ${clip ? `
             <div class="nvr-transport-wrap">
-              ${clip ? `
-                <div class="nvr-timeline-meta">
-                  <span><strong id="nvrPlayheadText">${fmtHMS(this.playheadSec)}</strong> / ${fmtHMS(dur)}</span>
-                  <span>${esc(reasonLabel(clip.end_reason, clip.gaps, this.lang))}</span>
+              <div class="nvr-tl" id="nvrScrubberRail" title="">
+                <div class="nvr-tl-ruler">${this._ticks(clip)}</div>
+                <div class="nvr-tl-bar"><div class="nvr-tl-fill" id="nvrScrubberFill" style="width:${pct}%"></div>${gaps}${endCap}</div>
+                <div class="nvr-tl-head" id="nvrScrubberHead" style="left:${pct}%"></div>
+                <div class="nvr-tl-tip" id="nvrTlTip"></div>
+              </div>
+              <div class="nvr-controls-row">
+                <div class="nvr-ctrl-group">
+                  <button type="button" class="nvr-ib primary" data-nvr="play-toggle" title="${this.isPlaying ? (ko ? '일시정지' : 'Pause') : (ko ? '재생' : 'Play')}">${this.isPlaying ? I.pause : I.play}</button>
+                  <button type="button" class="nvr-ib" data-nvr="skip-back" title="${ko ? '10초 뒤로' : 'Back 10s'}">${I.back}</button>
+                  <button type="button" class="nvr-ib" data-nvr="skip-fwd" title="${ko ? '10초 앞으로' : 'Forward 10s'}">${I.fwd}</button>
+                  <span class="nvr-time"><b id="nvrPlayheadText">${wall ? hhmmss(wall) : fmtHMS(this.playheadSec)}</b><small id="nvrElapsedText">${fmtHMS(this.playheadSec)} / ${fmtHMS(dur)}</small></span>
                 </div>
-                <div class="nvr-scrubber-wrap">
-                  <div class="nvr-time-scale">
-                    <span>00:00:00</span><span>${fmtHMS(dur * 0.25)}</span><span>${fmtHMS(dur * 0.5)}</span><span>${fmtHMS(dur * 0.75)}</span><span>${fmtHMS(dur)}</span>
+                <div class="nvr-ctrl-group">
+                  <div class="nvr-views" role="group" aria-label="${ko ? '화면' : 'View'}">
+                    ${views.map(([k, l]) => `<button type="button" class="nvr-view ${view === k ? 'active' : ''}" data-nvr-view="${k}">${l}</button>`).join('')}
                   </div>
-                  <div class="nvr-scrubber-rail" id="nvrScrubberRail">
-                    <div class="nvr-scrubber-track">
-                      <div class="nvr-scrubber-fill" id="nvrScrubberFill" style="width:${pct}%"></div>
-                      ${gapMarkers}${endCap}
+                  <select class="nvr-select" data-nvr="speed" aria-label="${ko ? '재생 속도' : 'Speed'}">
+                    ${SPEEDS.map(sp => `<option value="${sp}" ${this.speed === sp ? 'selected' : ''}>${sp}×</option>`).join('')}
+                  </select>
+                  <details class="nvr-menu">
+                    <summary class="nvr-ib" title="${ko ? '내려받기' : 'Download'}">${I.download}</summary>
+                    <div class="nvr-menu-pop">
+                      <small>${ko ? `${(clip.segments?.length || 1) > 1 ? 'ZIP' : 'MP4'}로 내려받기` : `Download as ${(clip.segments?.length || 1) > 1 ? 'ZIP' : 'MP4'}`}</small>
+                      <button type="button" data-nvr="dl-wide">${ko ? '전방 카메라' : 'Front camera'}</button>
+                      <button type="button" data-nvr="dl-driver">${ko ? '실내 카메라' : 'Cabin camera'}</button>
                     </div>
-                    <div class="nvr-scrubber-head" id="nvrScrubberHead" style="left:${pct}%"></div>
-                  </div>
+                  </details>
+                  <button type="button" class="nvr-ib" data-nvr="toggle-fs" title="${fsTitle}">${this.fullscreen ? I.shrink : I.expand}</button>
                 </div>
-                <div class="nvr-controls-row">
-                  <div class="nvr-ctrl-group">
-                    <button type="button" class="nvr-chip-btn" data-nvr="play-toggle">${this.isPlaying ? (ko ? '일시정지' : 'Pause') : (ko ? '재생' : 'Play')}</button>
-                    <button type="button" class="nvr-chip-btn" data-nvr="skip-back">-10s</button>
-                    <button type="button" class="nvr-chip-btn" data-nvr="skip-fwd">+10s</button>
-                    <div class="nvr-speed-group" role="group">
-                      ${SPEEDS.map(sp => `<button type="button" class="nvr-speed-btn ${this.speed === sp ? 'active' : ''}" data-nvr-speed="${sp}">${sp}x</button>`).join('')}
-                    </div>
-                  </div>
-                  <div class="nvr-ctrl-group">
-                    <button type="button" class="nvr-chip-btn" data-nvr="dl-wide">${ko ? '전방 MP4' : 'Front MP4'}</button>
-                    <button type="button" class="nvr-chip-btn" data-nvr="dl-driver">${ko ? '실내 MP4' : 'Cabin MP4'}</button>
-                  </div>
-                </div>
-              ` : ''}
-            </div>
-            <!-- Collapsible Clip Drawer inside Fullscreen -->
+              </div>
+            </div>` : ''}
             <div class="nvr-fs-drawer ${this.fsDrawerOpen ? 'open' : ''}" id="nvrFsDrawer">
-              <div class="nvr-fs-drawer-head">
-                <strong>${ko ? `녹화 클립 (${clips.length})` : `Clips (${clips.length})`}</strong>
-                <button type="button" class="nvr-chip-btn" style="padding:4px 9px;font-size:11px;" data-nvr="close-fs-drawer">${ko ? '접기' : 'Hide'}</button>
-              </div>
-              <div class="nvr-fs-drawer-list">
-                ${clips.map(c => {
-                  const sel = clip && clip.id === c.id;
-                  const rCls = c.end_reason === 'poweroff' ? 'poweroff' : (c.gaps?.length ? 'recovered' : 'ok');
-                  return `
-                    <button type="button" class="nvr-fs-drawer-item ${sel ? 'active' : ''}" data-nvr-fs-pick="${esc(c.id)}">
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;">
-                        <b style="font-size:12.5px;">${esc(fmtClipRange(c.started_at, c.ended_at, this.lang))}</b>
-                        <span class="nvr-tag ${c.storage === 'nas' ? 'nas' : 'local'}">${c.storage === 'nas' ? 'NAS' : (ko ? '로컬' : 'Local')}</span>
-                      </div>
-                      <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#9aa3ad;flex-wrap:wrap;">
-                        <strong style="color:#f3f4f4;">${fmtDur(c.duration_s, this.lang)}</strong>
-                        <span>·</span>
-                        <span>${fmtSize(c.size_bytes)}</span>
-                        <span class="nvr-tag ${rCls}">${esc(reasonLabel(c.end_reason, c.gaps, this.lang))}</span>
-                      </div>
-                    </button>`;
-                }).join('')}
-              </div>
+              <div class="nvr-sidebar-head"><h3>${ko ? '녹화 기록' : 'Recordings'}<span>${clips.length}</span></h3><button type="button" class="nvr-ib" data-nvr="close-fs-drawer" title="${ko ? '닫기' : 'Close'}">${I.close}</button></div>
+              <div class="nvr-clip-scroll">${this._listHtml(clips, clip?.id, ko, 'data-nvr-fs-pick')}</div>
             </div>
           </section>
 
           <aside class="nvr-sidebar">
             <div class="nvr-sidebar-head">
-              <div class="nvr-sidebar-title-row">
-                <h3>${ko ? `녹화 클립함 (${clips.length})` : `Recordings (${clips.length})`}</h3>
-                <span>${fmtSize(totalBytes)} · ${settings.fifo_enabled ? 'FIFO' : (ko ? '수동 관리' : 'Manual')}</span>
-              </div>
-              <div class="nvr-filter-row">
-                <button type="button" class="nvr-fbtn ${this.filter === 'all' ? 'active' : ''}" data-nvr-filter="all">${ko ? '전체' : 'All'}</button>
-                <button type="button" class="nvr-fbtn ${this.filter === 'locked' ? 'active' : ''}" data-nvr-filter="locked">${ko ? '잠금' : 'Locked'}</button>
-                <button type="button" class="nvr-fbtn ${this.filter === 'poweroff' ? 'active' : ''}" data-nvr-filter="poweroff">${ko ? '전원 종료' : 'Power Off'}</button>
-                <button type="button" class="nvr-fbtn ${this.filter === 'recovered' ? 'active' : ''}" data-nvr-filter="recovered">${ko ? '자동 복구' : 'Recovered'}</button>
-              </div>
+              <h3>${ko ? '녹화 기록' : 'Recordings'}<span>${clips.length}</span></h3>
+              <select class="nvr-select" data-nvr="filter" aria-label="${ko ? '필터' : 'Filter'}">
+                <option value="all" ${this.filter === 'all' ? 'selected' : ''}>${ko ? '전체' : 'All'}</option>
+                <option value="locked" ${this.filter === 'locked' ? 'selected' : ''}>${ko ? '잠금' : 'Locked'}</option>
+                <option value="poweroff" ${this.filter === 'poweroff' ? 'selected' : ''}>${ko ? '전원 꺼짐' : 'Power off'}</option>
+                <option value="recovered" ${this.filter === 'recovered' ? 'selected' : ''}>${ko ? '연결 끊김' : 'Dropouts'}</option>
+              </select>
             </div>
             <div class="nvr-clip-scroll">
-              ${!filteredClips.length ? `<div class="empty">${ko ? '표시할 녹화 클립이 없습니다.' : 'No recordings found.'}</div>` : filteredClips.map(c => {
-                const sel = clip && clip.id === c.id;
-                const rCls = c.end_reason === 'poweroff' ? 'poweroff' : (c.gaps?.length ? 'recovered' : 'ok');
-                return `
-                  <div class="nvr-clip-card ${sel ? 'selected' : ''}" data-nvr-clip="${esc(c.id)}">
-                    <div class="nvr-clip-top">
-                      <b>${esc(fmtClipRange(c.started_at, c.ended_at, this.lang))}</b>
-                      <span class="nvr-tag ${c.storage === 'nas' ? 'nas' : 'local'}">${c.storage === 'nas' ? 'NAS' : (ko ? '로컬' : 'Local')}</span>
-                    </div>
-                    <div class="nvr-clip-sub">
-                      <strong style="color:var(--ink)">${fmtDur(c.duration_s, this.lang)}</strong>
-                      <span>·</span>
-                      <span>${fmtSize(c.size_bytes)}</span>
-                    </div>
-                    <div class="nvr-clip-foot">
-                      <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                        <span class="nvr-tag ${rCls}">${esc(reasonLabel(c.end_reason, c.gaps, this.lang))}</span>
-                        ${c.locked ? `<span class="nvr-tag locked">${ko ? '잠금' : 'Locked'}</span>` : ''}
-                      </div>
-                      <div style="display:flex;gap:4px;">
-                        <button type="button" class="nvr-icon-btn" data-nvr-lock="${esc(c.id)}">${c.locked ? (ko ? '해제' : 'Unlock') : (ko ? '잠금' : 'Lock')}</button>
-                        <button type="button" class="nvr-icon-btn danger" data-nvr-del="${esc(c.id)}">${ko ? '삭제' : 'Del'}</button>
-                      </div>
-                    </div>
-                  </div>`;
-              }).join('')}
+              ${filtered.length ? this._listHtml(filtered, clip?.id, ko, 'data-nvr-clip') : `<div class="nvr-list-empty">${clips.length ? (ko ? '조건에 맞는 영상이 없습니다.' : 'Nothing matches this filter.') : (ko ? '녹화하면 여기에 쌓입니다.' : 'Recordings will appear here.')}</div>`}
+            </div>
+            <div class="nvr-sidebar-foot">
+              <div style="flex:1">
+                <div style="display:flex;justify-content:space-between;gap:8px"><span>${fmtSize(totalBytes)} ${ko ? '사용' : 'used'}</span><span>${storageInfo?.available ? `${fmtSize(storageInfo.free_bytes)} ${ko ? '남음' : 'free'}` : ''}</span></div>
+                ${storageInfo?.available ? `<div class="nvr-meter"><i style="width:${Math.min(100, totalBytes / Math.max(1, totalBytes + Number(storageInfo.free_bytes || 0)) * 100).toFixed(1)}%"></i></div>` : ''}
+                <div style="margin-top:6px">${settings.storage_target === 'nas' ? 'NAS' : (ko ? 'HA 로컬' : 'HA local')} · ${settings.fifo_enabled ? (ko ? `${settings.fifo_limit_gb} GB 넘으면 오래된 것부터 삭제` : `Oldest deleted past ${settings.fifo_limit_gb} GB`) : (ko ? '자동 삭제 안 함' : 'No auto-delete')}</div>
+              </div>
             </div>
           </aside>
         </div>
@@ -866,281 +879,212 @@ export class ParkingNvrController {
         ${this.settingsOpen ? this._settingsModalHtml(settings, st?.storage || {}, ko) : ''}
       </div>
     `;
-
     this._bindEvents(clip);
+    this._loadThumbs();
     if (wasFullscreen) this.setFullscreen(true);
   }
 
   _settingsModalHtml(settings, storage, ko) {
-    const localFree = storage.local?.available ? `${fmtSize(storage.local.free_bytes)} ${ko ? '여유' : 'free'}` : (ko ? '확인 중' : 'Checking');
-    const nasFree = storage.nas?.available ? `${fmtSize(storage.nas.free_bytes)} ${ko ? '여유' : 'free'}` : (ko ? '경로 미설정' : 'Not set');
+    const free = s => s?.available ? `${fmtSize(s.free_bytes)} ${ko ? '남음' : 'free'}` : (ko ? '연결 안 됨' : 'Not connected');
+    const nas = settings.storage_target === 'nas';
     return `
       <div class="nvr-set-overlay" id="nvrSetOverlay">
         <div class="nvr-set-modal" role="dialog" aria-modal="true">
-          <div class="nvr-set-head">
-            <strong style="font-size:15px;">${ko ? '주차 녹화 설정' : 'Parking Recording Settings'}</strong>
-            <button type="button" class="nvr-icon-btn" data-nvr="close-settings">${ko ? '닫기' : 'Close'}</button>
-          </div>
+          <div class="nvr-set-head"><strong>${ko ? '주차 녹화 설정' : 'Parking recording'}</strong><button type="button" class="nvr-ib" data-nvr="close-settings" title="${ko ? '닫기' : 'Close'}">${I.close}</button></div>
           <div class="nvr-set-body">
-            <div>
-              <div class="nvr-set-label"><span>${ko ? '최대 녹화 시간 프리셋' : 'Max Recording Duration'}</span><small>${ko ? '최대 20시간 · ~540 MB/시간' : 'Up to 20h · ~540 MB/h'}</small></div>
-              <div class="nvr-set-pills">
-                ${PRESETS.map(p => `<button type="button" class="nvr-set-pill ${Number(settings.preset_seconds) === p.id ? 'active' : ''}" data-set-preset="${p.id}">${ko ? p.ko : p.en}</button>`).join('')}
+            <div class="nvr-set-row">
+              <div class="nvr-set-label"><span>${ko ? '녹화 시간' : 'Duration'}</span><small>${ko ? '시간당 약 540 MB' : '~540 MB per hour'}</small></div>
+              <div class="nvr-set-pills">${PRESETS.map(p => `<button type="button" class="nvr-set-pill ${Number(settings.preset_seconds) === p.id ? 'active' : ''}" data-set-preset="${p.id}">${ko ? p.ko : p.en}</button>`).join('')}</div>
+            </div>
+            <div class="nvr-set-row">
+              <div class="nvr-set-label"><span>${ko ? '저장 위치' : 'Save to'}</span></div>
+              <div>
+                <button type="button" class="nvr-set-radio ${!nas ? 'active' : ''}" data-set-storage="local"><span class="r"></span><span><b>${ko ? 'HA 로컬' : 'HA local'}</b><small>${esc(settings.local_path)}</small></span><em>${free(storage.local)}</em></button>
+                <button type="button" class="nvr-set-radio ${nas ? 'active' : ''}" data-set-storage="nas"><span class="r"></span><span><b>NAS</b><small>${esc(settings.nas_path || '/media/nas/carrot_parking')}</small></span><em>${free(storage.nas)}</em></button>
+                ${nas ? `<div class="nvr-set-nas"><input type="text" class="nvr-set-input" id="nvrNasInput" value="${esc(settings.nas_path || '')}" placeholder="/media/nas/carrot_parking"><button type="button" class="nvr-btn" style="height:32px" data-set-save-nas="1">${ko ? '확인' : 'Check'}</button></div>` : ''}
               </div>
             </div>
-            <div>
-              <div class="nvr-set-label"><span>${ko ? '저장 위치 선택' : 'Storage Location'}</span><small>${ko ? 'HAOS 로컬 또는 NAS' : 'HAOS Local or NAS'}</small></div>
-              <div class="nvr-set-grid">
-                <button type="button" class="nvr-set-card ${settings.storage_target !== 'nas' ? 'active' : ''}" data-set-storage="local">
-                  <b>${ko ? 'HAOS 로컬' : 'HAOS Local'}</b>
-                  <small>${esc(settings.local_path)}</small>
-                  <small style="color:var(--green);font-weight:600;">${localFree}</small>
-                </button>
-                <button type="button" class="nvr-set-card ${settings.storage_target === 'nas' ? 'active' : ''}" data-set-storage="nas">
-                  <b>${ko ? 'NAS 네트워크 저장소' : 'NAS Storage'}</b>
-                  <small>${esc(settings.nas_path || '/media/nas/carrot_parking')}</small>
-                  <small style="color:var(--green);font-weight:600;">${nasFree}</small>
-                </button>
-              </div>
-              ${settings.storage_target === 'nas' ? `
-                <div style="display:flex;gap:8px;margin-top:8px;">
-                  <input type="text" class="nvr-set-input" id="nvrNasInput" value="${esc(settings.nas_path || '')}" placeholder="/media/nas/carrot_parking">
-                  <button type="button" class="nvr-set-pill active" data-set-save-nas="1">${ko ? '경로 저장·검증' : 'Save & Verify'}</button>
-                </div>
-              ` : ''}
-            </div>
-            <div>
-              <div class="nvr-set-label"><span>${ko ? '파일 용량 관리' : 'Storage Management'}</span><small>${ko ? '기본: 수동 관리' : 'Default: Manual'}</small></div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                <span style="font-size:12px;color:var(--muted);">${settings.fifo_enabled ? (ko ? `자동 정리(FIFO · ${settings.fifo_limit_gb} GB 상한)` : `Auto FIFO (${settings.fifo_limit_gb} GB cap)`) : (ko ? '수동 관리 (자동 삭제 꺼짐)' : 'Manual management (auto-delete off)')}</span>
-                <button type="button" class="nvr-set-pill ${settings.fifo_enabled ? 'active' : ''}" data-set-fifo="1">${settings.fifo_enabled ? 'FIFO ON' : (ko ? '수동 관리' : 'Manual')}</button>
+            <div class="nvr-set-row">
+              <div class="nvr-set-toggle">
+                <div><div class="nvr-set-label"><span>${ko ? '오래된 영상 자동 삭제' : 'Delete old recordings'}</span></div>
+                <p>${settings.fifo_enabled ? (ko ? `${settings.fifo_limit_gb} GB를 넘으면 잠금하지 않은 오래된 영상부터 지웁니다.` : `Unlocked recordings are removed oldest-first past ${settings.fifo_limit_gb} GB.`) : (ko ? '꺼져 있으면 직접 지울 때까지 보관합니다.' : 'When off, recordings stay until you delete them.')}</p></div>
+                <button type="button" class="nvr-switch" role="switch" aria-checked="${settings.fifo_enabled ? 'true' : 'false'}" data-set-fifo="1"></button>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    `;
+      </div>`;
+  }
+
+  _pickClip(id) {
+    this.selectedClipId = id;
+    this.playheadSec = 0;
+    this.activeSegIdx = 0;
+    this._loadedKey = '';
+    this.isPlaying = true;
+    this.confirmDelId = null;
+    this.render();
   }
 
   _bindEvents(clip) {
     const h = this.host;
     if (!h) return;
+    const on = (sel, fn, ev = 'click') => h.querySelectorAll(sel).forEach(el => el.addEventListener(ev, e => fn(e, el)));
 
-    h.querySelector('[data-nvr="start"]')?.addEventListener('click', async () => {
+    on('[data-nvr="start"]', async () => {
       const res = await this._apiPost('/start', { preset_seconds: this.state?.settings?.preset_seconds || 72000 });
       if (res) { this.state = res; this.render(); }
     });
-    h.querySelector('[data-nvr="stop"]')?.addEventListener('click', async () => {
+    on('[data-nvr="stop"]', async () => {
       const res = await this._apiPost('/stop', {});
-      if (res) {
-        this.state = res;
-        if (res.clips?.length) this.selectedClipId = res.clips[0].id;
-        this.render();
-      }
+      if (res) { this.state = res; if (res.clips?.length) this.selectedClipId = res.clips[0].id; this.render(); }
     });
-    h.querySelector('[data-nvr="open-live360"]')?.addEventListener('click', () => {
-      this.card?.openCamera360?.();
-    });
-    h.querySelector('[data-nvr="open-settings"]')?.addEventListener('click', () => {
-      this.settingsOpen = true;
-      this.render();
-    });
-    h.querySelector('[data-nvr="close-settings"]')?.addEventListener('click', () => {
-      this.settingsOpen = false;
-      this.render();
-    });
-    h.querySelector('#nvrSetOverlay')?.addEventListener('click', e => {
-      if (e.target.id === 'nvrSetOverlay') { this.settingsOpen = false; this.render(); }
-    });
+    on('[data-nvr="open-live360"]', () => this.card?.openCamera360?.());
+    on('[data-nvr="open-settings"]', () => { this.settingsOpen = true; this.render(); });
+    on('[data-nvr="close-settings"]', () => { this.settingsOpen = false; this.render(); });
+    on('#nvrSetOverlay', e => { if (e.target.id === 'nvrSetOverlay') { this.settingsOpen = false; this.render(); } });
+    on('[data-set-preset]', async (e, b) => { const r = await this._apiPost('/settings', { preset_seconds: Number(b.dataset.setPreset) }); if (r?.state) { this.state = r.state; this.render(); } });
+    on('[data-set-storage]', async (e, b) => { const r = await this._apiPost('/settings', { storage_target: b.dataset.setStorage }); if (r?.state) { this.state = r.state; this.render(); } });
+    on('[data-set-save-nas]', async () => { const val = h.querySelector('#nvrNasInput')?.value?.trim() || ''; const r = await this._apiPost('/settings', { storage_target: 'nas', nas_path: val }); if (r?.state) { this.state = r.state; this.render(); } });
+    on('[data-set-fifo]', async () => { const r = await this._apiPost('/settings', { fifo_enabled: !this.state?.settings?.fifo_enabled }); if (r?.state) { this.state = r.state; this.render(); } });
 
-    h.querySelectorAll('[data-set-preset]').forEach(b => b.addEventListener('click', async () => {
-      const res = await this._apiPost('/settings', { preset_seconds: Number(b.dataset.setPreset) });
-      if (res?.state) { this.state = res.state; this.render(); }
-    }));
-    h.querySelectorAll('[data-set-storage]').forEach(b => b.addEventListener('click', async () => {
-      const res = await this._apiPost('/settings', { storage_target: b.dataset.setStorage });
-      if (res?.state) { this.state = res.state; this.render(); }
-    }));
-    h.querySelector('[data-set-save-nas]')?.addEventListener('click', async () => {
-      const val = h.querySelector('#nvrNasInput')?.value?.trim() || '';
-      const res = await this._apiPost('/settings', { storage_target: 'nas', nas_path: val });
-      if (res?.state) { this.state = res.state; this.render(); }
-    });
-    h.querySelector('[data-set-fifo]')?.addEventListener('click', async () => {
-      const res = await this._apiPost('/settings', { fifo_enabled: !this.state?.settings?.fifo_enabled });
-      if (res?.state) { this.state = res.state; this.render(); }
-    });
-
-    h.querySelectorAll('[data-nvr-layout]').forEach(b => b.addEventListener('click', () => {
-      this.enable360 = false;
-      this.camLayout = b.dataset.nvrLayout;
-      cancelAnimationFrame(this._raf);
-      this.render();
-    }));
-    h.querySelector('[data-nvr="toggle-360"]')?.addEventListener('click', () => {
-      this.enable360 = !this.enable360;
-      if (!this.enable360) cancelAnimationFrame(this._raf);
+    on('[data-nvr-view]', (e, b) => {
+      const v = b.dataset.nvrView;
+      this.enable360 = v === '360';
+      if (!this.enable360) { this.camLayout = v; cancelAnimationFrame(this._raf); }
       this.render();
     });
-    h.querySelector('[data-nvr="toggle-fs"]')?.addEventListener('click', () => {
-      this.fsDrawerOpen = false;
-      this.setFullscreen(!this.fullscreen);
-    });
+    on('[data-nvr="speed"]', (e, s) => {
+      this.speed = Number(s.value);
+      for (const v of [this._wideVideo, this._driverVideo]) if (v) v.playbackRate = this.speed;
+      this.render();
+    }, 'change');
+    on('[data-nvr="filter"]', (e, s) => { this.filter = s.value; this.render(); }, 'change');
+    on('[data-nvr="toggle-fs"]', () => { this.fsDrawerOpen = false; this.setFullscreen(!this.fullscreen); });
     const setDrawer = open => {
       this.fsDrawerOpen = Boolean(open);
-      const dr = this._activeMonitor()?.querySelector('#nvrFsDrawer');
-      if (dr) dr.classList.toggle('open', this.fsDrawerOpen);
+      this._activeMonitor()?.querySelector('#nvrFsDrawer')?.classList.toggle('open', this.fsDrawerOpen);
       this._bumpHud();
     };
-    h.querySelector('[data-nvr="toggle-fs-drawer"]')?.addEventListener('click', () => setDrawer(!this.fsDrawerOpen));
-    h.querySelector('[data-nvr="close-fs-drawer"]')?.addEventListener('click', () => setDrawer(false));
-    h.querySelectorAll('[data-nvr-fs-pick]').forEach(btn => btn.addEventListener('click', () => {
-      const clipId = btn.dataset.nvrFsPick;
+    on('[data-nvr="toggle-fs-drawer"]', () => setDrawer(!this.fsDrawerOpen));
+    on('[data-nvr="close-fs-drawer"]', () => setDrawer(false));
+    on('[data-nvr-fs-pick]', (e, el) => {
+      const id = el.dataset.nvrFsPick;
       this.fsDrawerOpen = false;
-      if (clipId && clipId !== this.selectedClipId) {
-        this.selectedClipId = clipId;
-        this.playheadSec = 0;
-        this.activeSegIdx = 0;
-        this._loadedKey = '';
-        this.isPlaying = true;
-        this.render();
-      } else {
-        setDrawer(false);
-      }
-    }));
-    const monCard = h.querySelector('#nvrMonitorCard');
-    if (monCard) {
-      monCard.addEventListener('pointermove', () => { if (this.fullscreen) this._bumpHud(); });
-      monCard.addEventListener('pointerdown', () => { if (this.fullscreen) this._bumpHud(); });
-      if (this.fullscreen) this._bumpHud();
+      if (id && id !== this.selectedClipId) this._pickClip(id); else setDrawer(false);
+    });
+    const mon = h.querySelector('#nvrMonitorCard');
+    if (mon) {
+      mon.addEventListener('pointermove', () => { if (this.fullscreen) this._bumpHud(); });
+      mon.addEventListener('pointerdown', () => { if (this.fullscreen) this._bumpHud(); });
     }
-    h.querySelectorAll('[data-nvr-filter]').forEach(b => b.addEventListener('click', () => {
-      this.filter = b.dataset.nvrFilter;
-      this.render();
-    }));
-    h.querySelectorAll('[data-nvr-clip]').forEach(el => el.addEventListener('click', e => {
-      if (e.target.closest('button')) return;
-      this.selectedClipId = el.dataset.nvrClip;
-      this.playheadSec = 0;
-      this.activeSegIdx = 0;
-      this._loadedKey = '';
-      this.isPlaying = true;
-      this.render();
-    }));
-    h.querySelectorAll('[data-nvr-lock]').forEach(b => b.addEventListener('click', async e => {
+    on('[data-nvr-clip]', (e, el) => { if (e.target.closest('button')) return; if (el.dataset.nvrClip !== this.selectedClipId) this._pickClip(el.dataset.nvrClip); });
+    on('[data-nvr-lock]', async (e, b) => { e.stopPropagation(); const r = await this._apiPost(`/clips/${encodeURIComponent(b.dataset.nvrLock)}/lock`, {}); if (r) await this.refresh(true).then(() => this.render()); });
+    on('[data-nvr-del]', (e, b) => { e.stopPropagation(); this.confirmDelId = b.dataset.nvrDel; this.render(); });
+    on('[data-nvr-del-no]', e => { e.stopPropagation(); this.confirmDelId = null; this.render(); });
+    on('[data-nvr-del-yes]', async (e, b) => {
       e.stopPropagation();
-      const res = await this._apiPost(`/clips/${encodeURIComponent(b.dataset.nvrLock)}/lock`, {});
-      if (res) await this.refresh(true);
-    }));
-    h.querySelectorAll('[data-nvr-del]').forEach(b => b.addEventListener('click', async e => {
-      e.stopPropagation();
+      const clipId = b.dataset.nvrDelYes;
       const id = encodeURIComponent(this.entryId);
       try {
-        const res = await this.card._hass.callApi('DELETE', `carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(b.dataset.nvrDel)}`);
+        const res = await this.card._hass.callApi('DELETE', `carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(clipId)}`);
         if (res) {
           this.state = res;
-          if (this.selectedClipId === b.dataset.nvrDel) {
-            this.selectedClipId = res.clips?.[0]?.id || null;
-            this._loadedKey = '';
-          }
+          this.confirmDelId = null;
+          const t = this._thumbs.get(clipId); if (t) URL.revokeObjectURL(t); this._thumbs.delete(clipId);
+          if (this.selectedClipId === clipId) { this.selectedClipId = res.clips?.[0]?.id || null; this._loadedKey = ''; this.playheadSec = 0; }
           this.render();
         }
       } catch (err) {
         this.error = err?.body?.error || err?.message || 'Delete failed';
         this.render();
       }
-    }));
+    });
+    // close export menu when clicking elsewhere in the card
+    const menu = h.querySelector('.nvr-menu');
+    if (menu) h.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
 
-    if (clip) {
-      this._wideVideo = h.querySelector('#nvrWideVid');
-      this._driverVideo = h.querySelector('#nvrDriverVid');
-      const bounds = this._segBounds(clip);
-
-      const primary = this._wideVideo || this._driverVideo;
-      if (primary) {
-        primary.ontimeupdate = () => {
-          const b = bounds[this.activeSegIdx];
-          if (!b) return;
-          this.playheadSec = b.start + primary.currentTime;
-          this._syncScrubberDom();
-        };
-        primary.onended = () => {
-          if (this.activeSegIdx + 1 < bounds.length) {
-            this._loadSegmentMedia(clip, this.activeSegIdx + 1, 0, true);
-          } else {
-            this.isPlaying = false;
-            this.render();
-          }
-        };
-      }
-
-      if (this.enable360) {
-        this._start360Loop(h.querySelector('#nvr360Canvas'));
-      } else {
-        cancelAnimationFrame(this._raf);
-      }
-      this.seekGlobal(this.playheadSec, this.isPlaying);
-
-      h.querySelector('[data-nvr="play-toggle"]')?.addEventListener('click', () => {
-        this.isPlaying = !this.isPlaying;
-        for (const v of [this._wideVideo, this._driverVideo]) {
-          if (!v || !v.src) continue;
-          v.playbackRate = this.speed;
-          if (this.isPlaying) v.play().catch(() => {});
-          else v.pause();
-        }
-        this.render();
-      });
-      h.querySelector('[data-nvr="skip-back"]')?.addEventListener('click', () => this.seekGlobal(this.playheadSec - 10, this.isPlaying));
-      h.querySelector('[data-nvr="skip-fwd"]')?.addEventListener('click', () => this.seekGlobal(this.playheadSec + 10, this.isPlaying));
-      h.querySelectorAll('[data-nvr-speed]').forEach(b => b.addEventListener('click', () => {
-        this.speed = Number(b.dataset.nvrSpeed);
-        for (const v of [this._wideVideo, this._driverVideo]) {
-          if (v) v.playbackRate = this.speed;
-        }
-        this.render();
-      }));
-
-      const dl = async cam => {
-        const id = encodeURIComponent(this.entryId);
-        const res = await this.card._hass.fetchWithAuth(`/api/carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(clip.id)}/download/${cam}`);
-        if (!res.ok) return;
-        const url = URL.createObjectURL(await res.blob());
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${clip.id}_${cam}.${(clip.segments?.length || 1) > 1 ? 'zip' : 'mp4'}`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+    if (!clip) return;
+    this._wideVideo = h.querySelector('#nvrWideVid');
+    this._driverVideo = h.querySelector('#nvrDriverVid');
+    const bounds = this._segBounds(clip);
+    const primary = this._wideVideo || this._driverVideo;
+    if (primary) {
+      primary.ontimeupdate = () => {
+        const b = bounds[this.activeSegIdx];
+        if (!b) return;
+        this.playheadSec = b.start + primary.currentTime;
+        this._syncScrubberDom();
       };
-      h.querySelector('[data-nvr="dl-wide"]')?.addEventListener('click', () => dl('wide'));
-      h.querySelector('[data-nvr="dl-driver"]')?.addEventListener('click', () => dl('driver'));
+      primary.onended = () => {
+        if (this.activeSegIdx + 1 < bounds.length) this._loadSegmentMedia(clip, this.activeSegIdx + 1, 0, true);
+        else { this.isPlaying = false; this.render(); }
+      };
+    }
+    if (this.enable360) this._start360Loop(h.querySelector('#nvr360Canvas'));
+    else cancelAnimationFrame(this._raf);
+    this.seekGlobal(this.playheadSec, this.isPlaying);
 
-      const rail = h.querySelector('#nvrScrubberRail');
-      if (rail) {
-        const seekFrom = e => {
-          const rect = rail.getBoundingClientRect();
-          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
-          this.seekGlobal(ratio * Number(clip.duration_s || 1), this.isPlaying);
-        };
-        let drag = false;
-        rail.addEventListener('pointerdown', e => { drag = true; rail.setPointerCapture(e.pointerId); seekFrom(e); });
-        rail.addEventListener('pointermove', e => { if (drag) seekFrom(e); });
-        rail.addEventListener('pointerup', () => { drag = false; });
+    on('[data-nvr="play-toggle"]', () => {
+      this.isPlaying = !this.isPlaying;
+      for (const v of [this._wideVideo, this._driverVideo]) {
+        if (!v || !v.src) continue;
+        v.playbackRate = this.speed;
+        if (this.isPlaying) v.play().catch(() => {}); else v.pause();
       }
+      const btn = h.querySelector('[data-nvr="play-toggle"]');
+      if (btn) btn.innerHTML = this.isPlaying ? I.pause : I.play;
+      this._bumpHud();
+    });
+    on('[data-nvr="skip-back"]', () => this.seekGlobal(this.playheadSec - 10, this.isPlaying));
+    on('[data-nvr="skip-fwd"]', () => this.seekGlobal(this.playheadSec + 10, this.isPlaying));
 
-      const vp = h.querySelector('#nvrViewport');
-      if (vp && this.enable360) {
-        let drag = false, lx = 0, ly = 0;
-        vp.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; vp.setPointerCapture(e.pointerId); });
-        vp.addEventListener('pointermove', e => {
-          if (!drag) return;
-          this._yaw -= (e.clientX - lx) * 0.006;
-          this._pitch = Math.max(-20 * Math.PI / 180, Math.min(25 * Math.PI / 180, this._pitch + (e.clientY - ly) * 0.005));
-          lx = e.clientX; ly = e.clientY;
-        });
-        vp.addEventListener('pointerup', () => { drag = false; });
-        vp.addEventListener('dblclick', () => { this._pitch = 0; });
-      }
+    const dl = async cam => {
+      h.querySelector('.nvr-menu')?.removeAttribute('open');
+      const id = encodeURIComponent(this.entryId);
+      const res = await this.card._hass.fetchWithAuth(`/api/carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(clip.id)}/download/${cam}`);
+      if (!res.ok) return;
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${clip.id}_${cam}.${(clip.segments?.length || 1) > 1 ? 'zip' : 'mp4'}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    };
+    on('[data-nvr="dl-wide"]', () => dl('wide'));
+    on('[data-nvr="dl-driver"]', () => dl('driver'));
+
+    const rail = h.querySelector('#nvrScrubberRail');
+    const tip = h.querySelector('#nvrTlTip');
+    if (rail) {
+      const ratioOf = e => { const r = rail.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))); };
+      let drag = false;
+      rail.addEventListener('pointerdown', e => { drag = true; rail.setPointerCapture(e.pointerId); this.seekGlobal(ratioOf(e) * dur(clip), this.isPlaying); });
+      rail.addEventListener('pointermove', e => {
+        const ratio = ratioOf(e);
+        if (tip) {
+          const w = this._wallAt(clip, ratio * dur(clip));
+          tip.textContent = w ? hhmmss(w) : fmtHMS(ratio * dur(clip));
+          tip.style.left = `${ratio * 100}%`;
+        }
+        if (drag) this.seekGlobal(ratio * dur(clip), this.isPlaying);
+      });
+      rail.addEventListener('pointerup', () => { drag = false; });
+    }
+    function dur(c) { return Number(c.duration_s || 1); }
+
+    const vp = h.querySelector('#nvrViewport');
+    if (vp && this.enable360) {
+      let drag = false, lx = 0, ly = 0;
+      vp.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; vp.setPointerCapture(e.pointerId); });
+      vp.addEventListener('pointermove', e => {
+        if (!drag) return;
+        this._yaw -= (e.clientX - lx) * 0.006;
+        this._pitch = Math.max(-20 * Math.PI / 180, Math.min(25 * Math.PI / 180, this._pitch + (e.clientY - ly) * 0.005));
+        lx = e.clientX; ly = e.clientY;
+      });
+      vp.addEventListener('pointerup', () => { drag = false; });
+      vp.addEventListener('dblclick', () => { this._pitch = 0; });
     }
   }
 }
