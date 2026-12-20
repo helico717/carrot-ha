@@ -6,7 +6,7 @@
 - 기존 썸네일: HA 재시작 전이라 서버에 만들어진 `thumb.jpg`가 없음을 확인(`/media/carrot_ha/parking_recordings`, `/media/nas`, `/share` 검색). 파일 이름은 그대로 둠.
 - 테스트: `tests/test_parking_recorder.py` 기대값을 중간 지점으로 갱신(300초 클립 → 150초, 2초 클립 → 1초)하고 2건 추가(3개 조각 720초 → 둘째 조각 60초, 중간 조각에 전방 파일이 없을 때 가장 가까운 전방 조각의 가운데). 테스트 작성 중 기대값 계산을 한 번 잘못해 고친 뒤 통과.
 - 검증: `python -m unittest tests.test_parking_recorder tests.test_camera_session tests.test_history_cache` 25건 통과, `py_compile`·`git diff --check` 통과. 실제 ffmpeg 추출은 HA 재시작 후 확인 필요.
-- 배포: 대기.
+- 배포: `main` 커밋 `384156b` 푸시. HA 서버(`192.168.0.140`)에 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/384156b/before/parking_recorder.py`, 이전 해시 `33602808…` = `c20cba4` 반영본) 후 직접 반영, SHA256 일치 확인(`parking_recorder.py` `3e00e201b376f712a16b6c61e41baeca020040185099030b6ed95a915e49ad8a`). 백엔드 변경이라 HA Core 재시작 후 적용되며 재시작은 사용자 대기. 릴리즈 발행 없음.
 
 ## 2026-12-20 — 주차 녹화 탭의 기존 차량 상세 상태·ID.4 진단 정보 항목 제거
 
