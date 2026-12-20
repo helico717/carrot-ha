@@ -621,21 +621,31 @@ class ParkingRecorder:
     def thumbnail_paths(self, clip_id: str) -> tuple[Path, Path | None, float]:
         """Return (thumbnail path, source video, seek seconds) for an ended clip.
 
-        The source is the first front (wide) segment, falling back to the cabin camera.
+        The frame is taken at the middle of the whole clip, not the start: parked
+        cameras begin dark and adjust exposure during the first seconds. The front
+        (wide) camera is preferred; the cabin camera is used when the front has no file.
         """
         clip = self._find_clip(clip_id)
         if clip.get("state") != "ended":
             raise FileNotFoundError("Clip is still recording")
         clip_dir = Path(clip.get("root_path", "")) / clip["id"]
         thumb = clip_dir / THUMBNAIL_NAME
+        segments = sorted((s for s in clip.get("segments", []) if isinstance(s, dict)), key=lambda s: s.get("index", 0))
+        spans = []
+        start = 0.0
+        for seg in segments:
+            dur = max(0.0, float(seg.get("duration_s") or 0.0))
+            spans.append((seg, start, dur))
+            start += dur
+        middle = start / 2
         for key in ("wide_file", "driver_file"):
-            for seg in clip.get("segments", []):
-                if not seg.get(key):
-                    continue
-                src = clip_dir / seg[key]
-                if src.is_file():
-                    dur = float(seg.get("duration_s") or 0.0)
-                    return thumb, src, round(min(3.0, dur / 2), 2) if dur > 0 else 0.0
+            usable = [(seg, s0, dur) for seg, s0, dur in spans if seg.get(key) and (clip_dir / seg[key]).is_file()]
+            if not usable:
+                continue
+            # The part that contains the middle, or the part whose centre is closest to it.
+            seg, s0, dur = min(usable, key=lambda item: 0.0 if item[1] <= middle < item[1] + item[2] else abs(item[1] + item[2] / 2 - middle))
+            local = middle - s0 if s0 <= middle < s0 + dur else dur / 2
+            return thumb, clip_dir / seg[key], round(max(0.0, local), 2)
         return thumb, None, 0.0
 
     def _resolve_ffmpeg(self) -> list[str] | None:

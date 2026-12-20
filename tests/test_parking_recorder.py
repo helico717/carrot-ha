@@ -288,7 +288,7 @@ class ParkingThumbnailTests(unittest.IsolatedAsyncioTestCase):
             calls = log.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(calls), 1)
             self.assertIn("part_0001_wide.mp4", calls[0])
-            self.assertIn("-ss 3.00", calls[0])
+            self.assertIn("-ss 150.00", calls[0])  # middle of a 300 s clip
             self.assertIn("scale=320:-2", calls[0])
             # cached: no second ffmpeg run, and the thumbnail is not mistaken for a segment
             await rec.ensure_thumbnail("rec_20261219_000000")
@@ -303,7 +303,7 @@ class ParkingThumbnailTests(unittest.IsolatedAsyncioTestCase):
             await rec.ensure_thumbnail("rec_20261219_000001")
             calls = log.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(calls), 2)
-            self.assertIn("-ss 1.00", calls[0])
+            self.assertIn("-ss 1.00", calls[0])  # middle of a 2 s clip
             self.assertIn("-ss 0.00", calls[1])
             self.assertIn("driver", calls[1])
 
@@ -327,6 +327,34 @@ class ParkingThumbnailTests(unittest.IsolatedAsyncioTestCase):
                 await rec.ensure_thumbnail("../etc")
             with self.assertRaises(FileNotFoundError):
                 await rec.ensure_thumbnail("rec_20991231_000000")
+
+    async def test_frame_comes_from_the_middle_of_a_multi_part_clip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            segs = [
+                {"index": 1, "wide_file": "part_0001_wide.mp4", "duration_s": 300},
+                {"index": 2, "wide_file": "part_0002_wide.mp4", "duration_s": 300},
+                {"index": 3, "wide_file": "part_0003_wide.mp4", "duration_s": 120},
+            ]
+            rec, media, log = self._make(tmp, [self._clip("rec_20261219_000007", segs)])
+            # total 720 s -> middle 360 s -> 60 s into part 2
+            thumb, src, seek = rec.thumbnail_paths("rec_20261219_000007")
+            self.assertEqual((src.name, seek), ("part_0002_wide.mp4", 60.0))
+            await rec.ensure_thumbnail("rec_20261219_000007")
+            self.assertIn("part_0002_wide.mp4", log.read_text(encoding="utf-8"))
+            self.assertIn("-ss 60.00", log.read_text(encoding="utf-8"))
+
+    def test_middle_part_without_front_file_uses_nearest_front_part(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            segs = [
+                {"index": 1, "wide_file": "part_0001_wide.mp4", "driver_file": "part_0001_driver.mp4", "duration_s": 100},
+                {"index": 2, "wide_file": None, "driver_file": "part_0002_driver.mp4", "duration_s": 300},
+                {"index": 3, "wide_file": "part_0003_wide.mp4", "driver_file": "part_0003_driver.mp4", "duration_s": 300},
+            ]
+            rec, media, log = self._make(tmp, [self._clip("rec_20261219_000008", segs)])
+            # total 700 s, middle 350 s falls in part 2 (no front file);
+            # part 3 centre (550 s) is closer than part 1 centre (50 s) -> middle of part 3
+            thumb, src, seek = rec.thumbnail_paths("rec_20261219_000008")
+            self.assertEqual((src.name, seek), ("part_0003_wide.mp4", 150.0))
 
     async def test_no_ffmpeg_binary_raises_not_found(self):
         with tempfile.TemporaryDirectory() as tmp:
