@@ -15,7 +15,7 @@
   - `carrot-parking-nvr.js`: 마운트할 때 루트 요소의 `parking-nvr-root` 클래스가 사라졌으면 새 루트로 다시 그림(방어 코드).
 - 테스트: `tests/dashboard-view-state.test.mjs`에 회귀 테스트 1건 추가(수정 전 코드에서 실패·수정 후 통과 확인).
 - 검증: `node --check` 4개 파일, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs tests/camera-360-lifecycle.test.mjs` 33건 통과. 프리뷰(운영 모듈)에서 `주차 녹화 → 내 차 → 주차 녹화` 후 같은 NVR 루트가 호스트에 붙어 있고 차량 그림이 없음을 확인. 재생 중 대시보드 `render()`를 두 번 호출해도 같은 `<video>` 요소가 붙은 채 재생이 이어짐을 확인(1.21초 → 2.04초). 영어 대시보드는 같은 변경을 구문 검사만 함.
-- 배포: 대기.
+- 배포: `44dff0b`(이 수정)와 `96aa6ee`(접이식 항목 제거) 푸시 후 HA 서버(`192.168.0.140`)에 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/96aa6ee/before/`, 이전 해시 `carrot-view-state.js` `8bb3c0b7…`, `carrot-dashboard-ko.js` `67e03fad…`, `carrot-dashboard-en.js` `7f5140bf…`, `carrot-parking-nvr.js` `c3d29038…` = `c20cba4` 반영본) 후 직접 반영, SHA256 일치 확인(`carrot-view-state.js` `c09ffaecbd78d3960310c216ed106cd29e42cd62f1627a3bba321eab14dd2fb3`, `carrot-dashboard-ko.js` `b4ea03935655cdcfa4585bedd192638111f1eaf544e09d2eba288a82edc5add3`, `carrot-dashboard-en.js` `b2ef31fe25d8c1f536818a27731e0e62047006410cff9df954a2d19b1c8df08f`, `carrot-parking-nvr.js` `5b51cffc2ba563f77e92c1ff8b4ae47757be520413e8920b5cf3e4af16c3b407`). 프론트엔드 전용이지만 같은 날 썸네일 API(`c20cba4`)를 위해 HA Core 재시작이 필요하며 재시작은 사용자 대기. 실제 HA 화면 확인은 재시작·`Ctrl+F5` 후 필요. 릴리즈 발행 없음.
 
 ## 2026-12-20 — 주차 녹화 탭 화면 개편·클립 썸네일 API
 
