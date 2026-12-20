@@ -335,6 +335,11 @@ export class ParkingNvrController {
 
   mount(hostEl) {
     if (!hostEl) return;
+    // If a dashboard DOM update ever repurposed our root element, start from a fresh one.
+    if (!this.rootEl.classList.contains('parking-nvr-root')) {
+      this.rootEl = document.createElement('div');
+      this.rootEl.className = 'parking-nvr-root';
+    }
     const rootNode = hostEl.getRootNode?.();
     if (rootNode && rootNode.querySelector && !rootNode.querySelector('#carrot-parking-nvr-style')) {
       const st = document.createElement('style');

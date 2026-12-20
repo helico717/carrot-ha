@@ -1143,7 +1143,7 @@ ${BATTERY_LINE_CHART_CSS}
 
     const fieldCount=Object.keys(v||{}).length;
     const legacyHtml=`<h2 class="section" style="margin-top:0">차량 정보</h2><div class="status-groups">${group('배터리 & 전력','battery-charging',batteryItems)}${group('주행 & 운행 기록','steering',drivingItems)}${group('공조 & 실내 환경','fan',climateItems)}${group('ID.4 진단','wrench',diagnosticItems)}</div><p class="notice">— 는 정보 없음입니다. SOC 계산 용량은 계기판 표시 보정에 사용합니다. 총 주행거리와 기록된 누적 거리는 서로 다른 값입니다.</p><details class="raw-data-card panel"><summary><div class="raw-summary-content"><span class="raw-summary-title">${icon('code-json')} 수신 데이터 전체 보기</span><span class="raw-toggle-hint">JSON 원본 데이터</span></div></summary><div class="raw-content"><div class="raw-toolbar"><span class="raw-count">수신된 원본 데이터 (${fieldCount}개 필드)</span><button type="button" class="copy-raw-btn" aria-label="수신 데이터 전체 복사">${icon('content-copy')}<span>모두 복사</span></button></div><pre>${esc(JSON.stringify(v,null,2))}</pre></div></details>`;
-    return `<div class="parking-nvr-host"></div><details class="nvr-legacy"><summary><span>기존 차량 상세 상태 · ID.4 진단 정보 보기</span><span style="font-size:11.5px;color:var(--muted);font-weight:500;">펼치기</span></summary><div class="nvr-legacy-body">${legacyHtml}</div></details>`;
+    return `<div class="parking-nvr-host" data-nvr-host="1"></div><details class="nvr-legacy"><summary><span>기존 차량 상세 상태 · ID.4 진단 정보 보기</span><span style="font-size:11.5px;color:var(--muted);font-weight:500;">펼치기</span></summary><div class="nvr-legacy-body">${legacyHtml}</div></details>`;
   }
   batteryWindow(){
     const all=this.v?.battery_history||[];

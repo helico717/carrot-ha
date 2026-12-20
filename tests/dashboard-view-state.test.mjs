@@ -29,3 +29,15 @@ for(const lang of ['ko','en']){
     assert.equal(card.map,map);assert.equal(replaced,container);
   });
 }
+test('parking NVR host is never morphed into another tab or rewritten by dashboard refresh',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const view=await readFile(new URL('../custom_components/carrot_ha/frontend/carrot-view-state.js',import.meta.url),'utf8');
+  // updateView matches nodes by tag + data-* attributes; a bare <div> host would be reused as the next tab's first <div>.
+  assert.match(view,/const owned=\[[^\]]*'parking-nvr-host'[^\]]*\]/);
+  for(const lang of ['ko','en']){
+    const src=await readFile(new URL(`../custom_components/carrot_ha/frontend/carrot-dashboard-${lang}.js`,import.meta.url),'utf8');
+    const hosts=src.match(/<div class="parking-nvr-host"[^>]*>/g)||[];
+    assert.ok(hosts.length>=1,`${lang}: host template present`);
+    for(const tag of hosts)assert.match(tag,/\sdata-[\w-]+="/,`${lang}: host needs a data-* identity: ${tag}`);
+  }
+});
