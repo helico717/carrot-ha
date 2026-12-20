@@ -1080,70 +1080,9 @@ ${BATTERY_LINE_CHART_CSS}
 
     return `<div class="tiles">${tiles}</div><div class="layout"><section class="panel"><div class="paneltitle"><h2>${panelTitle}</h2><span class="sub">${panelTime}</span></div><div class="map"></div><div class="route-caption">${routeCaption}</div></section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'en'):''}${!isTrip?`<h2 class="section">Vehicle condition</h2><div class="tiles">${metric('Outside temperature',n(v.outside_temp_c),'°C','thermometer')}${metric('12V battery',n(v.aux_voltage,2),'V','car-battery')}${metric('Air conditioning',v.ac_on==null?'—':v.ac_on?'ON':'OFF','','snowflake')}${metric('Blower level',n(v.blower_level,0),'','fan')}</div>`:''}`;
   }
-  vehicleStatusView(v){
-    const row=(ico,label,val,unit='',isBadge=false,badgeType='dim')=>{
-      let valHtml;
-      if(isBadge){
-        valHtml=`<span class="status-badge ${badgeType}">${esc(val)}</span>`;
-      }else{
-        const isNone=val==='—'||val==null;
-        const uText=(!isNone&&unit)?`<small>${esc(unit)}</small>`:'';
-        valHtml=`<b class="status-val">${esc(val)}${uText}</b>`;
-      }
-      return `<div class="status-row"><div class="status-label-wrap"><span class="status-icon">${icon(ico)}</span><span class="status-label">${label}</span></div>${valHtml}</div>`;
-    };
-
-    const batteryItems=[
-      row(batteryIconName(v.soc_percent),'Battery level',n(socDisplay(v.soc_percent),0),'%'),
-      row('car-electric','Range (estimated)',n(v.range_km),'km'),
-      row('flash','Battery energy',n(v.battery_kwh),'kWh'),
-      row('ev-station','Charging power',n(v.charge_power_kw??(v.charge_power_w==null?null:v.charge_power_w/1000),v.charge_mode==='dc_charging'?0:1),'kW'),
-      ...(v.charging?[
-        row('timer-sand','Time to 80%',v.time_to_80_s!=null?shortDuration(v.time_to_80_s):'—',''),
-        row('clock-end','80% completion time',time(v.eta_80),''),
-        row('timer-sand','Time to 100%',v.time_to_100_s!=null?shortDuration(v.time_to_100_s):'—',''),
-        row('clock-end','100% completion time',time(v.eta_100),'')
-      ]:[])
-    ];
-
-    const drivingItems=[
-      row('counter','Odometer',n(v.odometer_km,0),'km'),
-      row('routes','Distance this month',n(v.month_distance_km),'km'),
-      row('car-multiple','Trips this month',n(v.month_trip_count,0),'trips'),
-      row('speedometer','Current speed',n(v.speed_kph),'km/h'),
-      row('compass-outline','Heading',n(v.bearing_deg),'°'),
-      row('car-cruise-control','Driving assistance',v.enabled==null?'Unavailable':v.enabled?'Enabled':'Disabled','',true,v.enabled==null?'dim':v.enabled?'on':'off'),
-      row('map-clock-outline','Recorded distance',n(v.recorded_distance_km),'km')
-    ];
-
-    const climateItems=[
-      row('thermometer','Outside temperature',n(v.outside_temp_c),'°C'),
-      row('snowflake','Air conditioning',v.ac_on==null?'Unavailable':v.ac_on?'On':'Off','',true,v.ac_on==null?'dim':v.ac_on?'on':'off'),
-      row('car-seat-heater','Driver seat heating',n(v.seat_heat_left,0)),
-      row('car-seat-heater','Passenger seat heating',n(v.seat_heat_right,0))
-    ];
-
-    const diagnosticItems=[
-      row('car-battery','12V auxiliary battery',n(v.aux_voltage,2),'V'),
-      row('flash-outline','HV battery voltage',n(v.hv_voltage,1),'V'),
-      row('alert-octagon','Emergency charging (est.)',v.emergency_charging?'Detected':'Normal','',true,v.emergency_charging?'off':'on'),
-      row('car-shift-pattern','Gear',v.gear!=null?v.gear:'—'),
-      row('thermometer-chevron-up','DCDC inverter temp',n(v.dcdc_temperature_c,1),'°C'),
-      row('crosshairs-gps','GPS accuracy',n(v.gps_accuracy_m,1),'m'),
-      row('parking','Parking recorded time',v.parking_at?time(v.parking_at,this._hass?.config?.time_zone):'—'),
-      row('cloud-check','HA sync time',v.last_sync?time(v.last_sync,this._hass?.config?.time_zone):'—'),
-      row('cloud-outline','Vehicle server status',v.cloud_status||'—'),
-      row('calculator','SOC calculation capacity',n(v.soc_capacity_kwh,1),'kWh'),
-      row('fan','Blower level',n(v.blower_level,0)),
-      row('fan-auto','Blower control voltage',n(v.blower_volt,2),'V'),
-      row('air-filter','Recirculation signal',n(v.recirc,0))
-    ];
-
-    const group=(title,ico,items)=>`<div class="status-group panel"><div class="paneltitle"><h2>${icon(ico)}${title}</h2><span class="sub">${items.length} items</span></div><div class="status-list">${items.join('')}</div></div>`;
-
-    const fieldCount=Object.keys(v||{}).length;
-    const legacyHtml=`<h2 class="section" style="margin-top:0">Vehicle information</h2><div class="status-groups">${group('Battery & Power','battery-charging',batteryItems)}${group('Driving & Records','steering',drivingItems)}${group('Climate & Cabin','fan',climateItems)}${group('ID.4 Diagnostics','wrench',diagnosticItems)}</div><p class="notice">— means unavailable. SOC calculation capacity calibrates the displayed percentage. Odometer and recorded distance are different values.</p><details class="raw-data-card panel"><summary><div class="raw-summary-content"><span class="raw-summary-title">${icon('code-json')} Show all received data</span><span class="raw-toggle-hint">Raw payload</span></div></summary><div class="raw-content"><div class="raw-toolbar"><span class="raw-count">Raw received payload (${fieldCount} fields)</span><button type="button" class="copy-raw-btn" aria-label="Copy all received data">${icon('content-copy')}<span>Copy all</span></button></div><pre>${esc(JSON.stringify(v,null,2))}</pre></div></details>`;
-    return `<div class="parking-nvr-host" data-nvr-host="1"></div><details class="nvr-legacy"><summary><span>Vehicle diagnostics &amp; detailed status</span><span style="font-size:11.5px;color:var(--muted);font-weight:500;">Expand</span></summary><div class="nvr-legacy-body">${legacyHtml}</div></details>`;
+  // Parking recording tab: the NVR module renders into this host (see mountParkingNvr).
+  vehicleStatusView(){
+    return `<div class="parking-nvr-host" data-nvr-host="1"></div>`;
   }
   batteryWindow(){
     const all=this.v?.battery_history||[];
