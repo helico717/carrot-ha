@@ -1,3 +1,13 @@
+## 2026-12-20 — 주차 녹화 썸네일을 클립 중간 지점에서 추출
+
+- 요청: 주차 카메라는 녹화 초반에 어둡다가 밝아지므로 썸네일은 영상 초반이 아니라 중간 지점이어야 함.
+- 이전 동작(`c20cba4`): 첫 전방 조각의 3초 지점(조각이 6초 미만이면 그 조각의 절반)에서 추출.
+- 변경: `custom_components/carrot_ha/parking_recorder.py`의 `thumbnail_paths`가 클립 전체 길이의 중간 시각을 구해 그 시각이 들어 있는 5분 조각과 조각 안의 위치를 고른다. 그 조각에 전방 파일이 없으면 중심이 중간 시각에 가장 가까운 전방 조각의 가운데를 쓰고, 전방 파일이 아예 없으면 실내 카메라에서 같은 방식으로 고른다. 추출에 실패하면 같은 조각의 0초 지점으로 한 번 더 시도하는 동작은 그대로.
+- 기존 썸네일: HA 재시작 전이라 서버에 만들어진 `thumb.jpg`가 없음을 확인(`/media/carrot_ha/parking_recordings`, `/media/nas`, `/share` 검색). 파일 이름은 그대로 둠.
+- 테스트: `tests/test_parking_recorder.py` 기대값을 중간 지점으로 갱신(300초 클립 → 150초, 2초 클립 → 1초)하고 2건 추가(3개 조각 720초 → 둘째 조각 60초, 중간 조각에 전방 파일이 없을 때 가장 가까운 전방 조각의 가운데). 테스트 작성 중 기대값 계산을 한 번 잘못해 고친 뒤 통과.
+- 검증: `python -m unittest tests.test_parking_recorder tests.test_camera_session tests.test_history_cache` 25건 통과, `py_compile`·`git diff --check` 통과. 실제 ffmpeg 추출은 HA 재시작 후 확인 필요.
+- 배포: 대기.
+
 ## 2026-12-20 — 주차 녹화 탭의 기존 차량 상세 상태·ID.4 진단 정보 항목 제거
 
 - 요청: 주차 녹화 탭 아래 접이식 `기존 차량 상세 상태 · ID.4 진단 정보 보기`(영어 `Vehicle diagnostics & detailed status`)를 완전히 제거.
