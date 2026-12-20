@@ -1,3 +1,15 @@
+## 2026-12-20 — 주차 녹화 탭에 내 차 화면이 나오던 문제 수정
+
+- 증상: 반영 후 사용자 화면에서 `주차 녹화` 탭에 녹화 화면 대신 `주차중` 차량 그림·외기/배터리/`카메라 보기` 줄(내 차 탭 상단)이 표시됨. 프리뷰에서 `주차 녹화 → 내 차 → 주차 녹화` 순서로 재현.
+- 원인 (기존 문제, `07e845b`부터): 대시보드의 `updateView`(`carrot-view-state.js`)는 기존 DOM을 고쳐 쓰며 요소를 태그와 `data-*` 속성만으로 짝짓는다. `<div class="parking-nvr-host">`와 내 차 탭의 첫 `<div>`가 둘 다 속성 없는 `DIV`라 같은 요소로 취급되어, 탭을 옮길 때 NVR 모듈이 계속 들고 있는 루트 요소가 내 차의 `overview-col-visual`로 덮어써졌다. 돌아오면 모듈이 이 요소를 다시 붙이고, 안에 내용이 있다고 판단해 다시 그리지 않았다. 같은 이유로 주차 녹화 탭에 머무는 동안에도 대시보드가 갱신될 때마다 NVR 루트가 떼였다가 다시 붙었다.
+- 변경:
+  - `custom_components/carrot_ha/frontend/carrot-view-state.js`: `parking-nvr-host`를 지도·3D 차량처럼 자기 하위 트리를 직접 관리하는 영역으로 지정해 `updateView`가 내부를 건드리지 않음.
+  - `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`: NVR 호스트에 `data-nvr-host="1"`을 붙여 다른 탭의 `<div>`와 짝지어지지 않게 함(탭 전환 시 교체).
+  - `carrot-parking-nvr.js`: 마운트할 때 루트 요소의 `parking-nvr-root` 클래스가 사라졌으면 새 루트로 다시 그림(방어 코드).
+- 테스트: `tests/dashboard-view-state.test.mjs`에 회귀 테스트 1건 추가(수정 전 코드에서 실패·수정 후 통과 확인).
+- 검증: `node --check` 4개 파일, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs tests/camera-360-lifecycle.test.mjs` 33건 통과. 프리뷰(운영 모듈)에서 `주차 녹화 → 내 차 → 주차 녹화` 후 같은 NVR 루트가 호스트에 붙어 있고 차량 그림이 없음을 확인. 재생 중 대시보드 `render()`를 두 번 호출해도 같은 `<video>` 요소가 붙은 채 재생이 이어짐을 확인(1.21초 → 2.04초). 영어 대시보드는 같은 변경을 구문 검사만 함.
+- 배포: 대기.
+
 ## 2026-12-20 — 주차 녹화 탭 화면 개편·클립 썸네일 API
 
 - 요청: 주차 녹화 탭을 덜 AI스러운 화면으로 바꾸고, 녹화 기록 목록에 썸네일을 표시.

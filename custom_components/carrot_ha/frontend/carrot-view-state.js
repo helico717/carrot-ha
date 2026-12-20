@@ -47,8 +47,8 @@ export function updateView(root, html) {
         const replacement=wanted.cloneNode(true);parent.replaceChild(replacement,old);old=replacement.nextSibling;continue;
       }
       if(old.nodeType===1){
-        // Leaflet (.map) and the 3D vehicle (.vehicle3d) own their subtrees; the owner updates them.
-        const owned=['map','vehicle3d','mini-map'].some(name=>old.classList.contains(name)&&wanted.classList.contains(name));
+        // Leaflet (.map), the 3D vehicle (.vehicle3d) and the parking NVR host own their subtrees; the owner updates them.
+        const owned=['map','vehicle3d','mini-map','parking-nvr-host'].some(name=>old.classList.contains(name)&&wanted.classList.contains(name));
         if(!owned){
           for(const attr of Array.from(old.attributes))if(!wanted.hasAttribute(attr.name)&&!(old.tagName==='DETAILS'&&attr.name==='open'))old.removeAttribute(attr.name);
           for(const attr of Array.from(wanted.attributes))if(old.getAttribute(attr.name)!==attr.value)old.setAttribute(attr.name,attr.value);
