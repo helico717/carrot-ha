@@ -1080,70 +1080,9 @@ ${BATTERY_LINE_CHART_CSS}
 
     return `<div class="tiles">${tiles}</div><div class="layout"><section class="panel"><div class="paneltitle"><h2>${panelTitle}</h2><span class="sub">${panelTime}</span></div><div class="map"></div><div class="route-caption">${routeCaption}</div></section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'ko'):''}${!isTrip?`<h2 class="section">차량 컨디션</h2><div class="tiles">${metric('외부 온도',n(v.outside_temp_c),'°C','thermometer')}${metric('12V 배터리',n(v.aux_voltage,2),'V','car-battery')}${metric('에어컨',v.ac_on==null?'—':v.ac_on?'ON':'OFF','','snowflake')}${metric('송풍 단계',n(v.blower_level,0),'','fan')}</div>`:''}`;
   }
-  vehicleStatusView(v){
-    const row=(ico,label,val,unit='',isBadge=false,badgeType='dim')=>{
-      let valHtml;
-      if(isBadge){
-        valHtml=`<span class="status-badge ${badgeType}">${esc(val)}</span>`;
-      }else{
-        const isNone=val==='—'||val==null;
-        const uText=(!isNone&&unit)?`<small>${esc(unit)}</small>`:'';
-        valHtml=`<b class="status-val">${esc(val)}${uText}</b>`;
-      }
-      return `<div class="status-row"><div class="status-label-wrap"><span class="status-icon">${icon(ico)}</span><span class="status-label">${label}</span></div>${valHtml}</div>`;
-    };
-
-    const batteryItems=[
-      row(batteryIconName(v.soc_percent),'배터리 잔량',n(socDisplay(v.soc_percent),0),'%'),
-      row('car-electric','주행가능거리 (추정)',n(v.range_km),'km'),
-      row('flash','배터리 에너지',n(v.battery_kwh),'kWh'),
-      row('ev-station','충전 전력',n(v.charge_power_kw??(v.charge_power_w==null?null:v.charge_power_w/1000),v.charge_mode==='dc_charging'?0:1),'kW'),
-      ...(v.charging?[
-        row('timer-sand','80% 충전 남은시간',v.time_to_80_s!=null?shortDuration(v.time_to_80_s):'—',''),
-        row('clock-end','80% 충전 완료시각',time(v.eta_80),''),
-        row('timer-sand','100% 충전 남은시간',v.time_to_100_s!=null?shortDuration(v.time_to_100_s):'—',''),
-        row('clock-end','100% 충전 완료시각',time(v.eta_100),'')
-      ]:[])
-    ];
-
-    const drivingItems=[
-      row('counter','총 주행거리',n(v.odometer_km,0),'km'),
-      row('routes','이번 달 주행거리',n(v.month_distance_km),'km'),
-      row('car-multiple','이번 달 주행 횟수',n(v.month_trip_count,0),'회'),
-      row('speedometer','현재 속도',n(v.speed_kph),'km/h'),
-      row('compass-outline','진행 방향',n(v.bearing_deg),'°'),
-      row('car-cruise-control','주행 보조',v.enabled==null?'정보 없음':v.enabled?'활성':'비활성','',true,v.enabled==null?'dim':v.enabled?'on':'off'),
-      row('map-clock-outline','기록된 누적 거리',n(v.recorded_distance_km),'km')
-    ];
-
-    const climateItems=[
-      row('thermometer','외부 온도',n(v.outside_temp_c),'°C'),
-      row('snowflake','에어컨',v.ac_on==null?'정보 없음':v.ac_on?'작동':'꺼짐','',true,v.ac_on==null?'dim':v.ac_on?'on':'off'),
-      row('car-seat-heater','운전석 열선',n(v.seat_heat_left,0)),
-      row('car-seat-heater','조수석 열선',n(v.seat_heat_right,0))
-    ];
-
-    const diagnosticItems=[
-      row('car-battery','12V 보조 배터리',n(v.aux_voltage,2),'V'),
-      row('flash-outline','고전압(HV) 배터리',n(v.hv_voltage,1),'V'),
-      row('alert-octagon','비상 충전 모드 (추정)',v.emergency_charging?'감지됨':'정상','',true,v.emergency_charging?'off':'on'),
-      row('car-shift-pattern','변속 기어',v.gear!=null?v.gear:'—'),
-      row('thermometer-chevron-up','DCDC 인버터 온도',n(v.dcdc_temperature_c,1),'°C'),
-      row('crosshairs-gps','GPS 정확도',n(v.gps_accuracy_m,1),'m'),
-      row('parking','주차 기록 시각',v.parking_at?time(v.parking_at,this._hass?.config?.time_zone):'—'),
-      row('cloud-check','HA 동기화 시각',v.last_sync?time(v.last_sync,this._hass?.config?.time_zone):'—'),
-      row('cloud-outline','차량 수신기 상태',v.cloud_status||'—'),
-      row('calculator','SOC 계산 배터리 용량',n(v.soc_capacity_kwh,1),'kWh'),
-      row('fan','공조 송풍 단계',n(v.blower_level,0)),
-      row('fan-auto','공조 송풍 제어 전압',n(v.blower_volt,2),'V'),
-      row('air-filter','내기순환 신호',n(v.recirc,0))
-    ];
-
-    const group=(title,ico,items)=>`<div class="status-group panel"><div class="paneltitle"><h2>${icon(ico)}${title}</h2><span class="sub">${items.length}개 항목</span></div><div class="status-list">${items.join('')}</div></div>`;
-
-    const fieldCount=Object.keys(v||{}).length;
-    const legacyHtml=`<h2 class="section" style="margin-top:0">차량 정보</h2><div class="status-groups">${group('배터리 & 전력','battery-charging',batteryItems)}${group('주행 & 운행 기록','steering',drivingItems)}${group('공조 & 실내 환경','fan',climateItems)}${group('ID.4 진단','wrench',diagnosticItems)}</div><p class="notice">— 는 정보 없음입니다. SOC 계산 용량은 계기판 표시 보정에 사용합니다. 총 주행거리와 기록된 누적 거리는 서로 다른 값입니다.</p><details class="raw-data-card panel"><summary><div class="raw-summary-content"><span class="raw-summary-title">${icon('code-json')} 수신 데이터 전체 보기</span><span class="raw-toggle-hint">JSON 원본 데이터</span></div></summary><div class="raw-content"><div class="raw-toolbar"><span class="raw-count">수신된 원본 데이터 (${fieldCount}개 필드)</span><button type="button" class="copy-raw-btn" aria-label="수신 데이터 전체 복사">${icon('content-copy')}<span>모두 복사</span></button></div><pre>${esc(JSON.stringify(v,null,2))}</pre></div></details>`;
-    return `<div class="parking-nvr-host" data-nvr-host="1"></div><details class="nvr-legacy"><summary><span>기존 차량 상세 상태 · ID.4 진단 정보 보기</span><span style="font-size:11.5px;color:var(--muted);font-weight:500;">펼치기</span></summary><div class="nvr-legacy-body">${legacyHtml}</div></details>`;
+  // Parking recording tab: the NVR module renders into this host (see mountParkingNvr).
+  vehicleStatusView(){
+    return `<div class="parking-nvr-host" data-nvr-host="1"></div>`;
   }
   batteryWindow(){
     const all=this.v?.battery_history||[];

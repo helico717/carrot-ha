@@ -242,13 +242,6 @@ export const PARKING_NVR_CSS = `
   .nvr-fs-drawer .nvr-clip-scroll{max-height:none}
   .nvr-fs-drawer .nvr-day{background:rgba(13,15,17,.96)}
 
-  /* legacy details (kept for dashboard host) */
-  .nvr-legacy{border:1px solid var(--line);border-radius:16px;background:#131618;overflow:hidden;margin-top:14px}
-  :host([data-theme="light"]) .nvr-legacy{background:#fff}
-  .nvr-legacy>summary{list-style:none;cursor:pointer;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:var(--ink)}
-  .nvr-legacy>summary::-webkit-details-marker{display:none}
-  .nvr-legacy-body{padding:0 16px 16px;border-top:1px solid var(--line)}
-
   /* settings */
   .nvr-set-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
   .nvr-set-modal{width:min(500px,100%);max-height:90vh;overflow-y:auto;background:var(--nv-panel);border:1px solid var(--line);border-radius:18px;color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.5)}
