@@ -1,3 +1,24 @@
+## 2026-12-20 — 주차 녹화 탭 화면 개편·클립 썸네일 API
+
+- 요청: 주차 녹화 탭을 덜 AI스러운 화면으로 바꾸고, 녹화 기록 목록에 썸네일을 표시.
+- 사전 프리뷰: `.preview/parking-nvr-redesign/`에서 실제 `carrot-dashboard-ko.js`에 현재/제안 모듈을 바꿔 끼워 대기·녹화 중·연결 끊김·주행 중·기록 없음, 다크/라이트, 데스크톱/태블릿/모바일 폭을 비교했고, 사용자가 썸네일 추가를 요청한 뒤 적용을 승인.
+- 변경 (`custom_components/carrot_ha/frontend/carrot-parking-nvr.js`, 화면 전면 개편, 재생·360°·전체화면 포털 로직 유지):
+  - 그라데이션 녹화 버튼·알약 배지·디스크 저장 안내 띠를 테두리 없는 상태 한 줄로 교체(`대기 · NAS · 최대 20시간` / `REC 01:23:15 · 732 MB · 1초 전 저장됨` / `연결 끊김 · N초째 재연결 중`). 녹화 버튼은 무채색 버튼에 빨간 점, 중지 버튼만 빨간색.
+  - 영상과 기록 목록을 한 패널에 넣음(카드 겹침 제거). 영상 왼쪽 위에 실제 촬영 시각 표시(블랙박스 방식). 카메라 이름은 작은 글자로만 표시.
+  - 타임라인을 실제 시각 눈금으로 바꾸고, 마우스를 올리면 그 지점의 시각을 표시. 끊긴 구간은 빗금, 전원 꺼짐 지점은 빨간 끝선.
+  - 재생·10초 이동은 아이콘, 속도는 `<select>`, 전방/실내 MP4는 내려받기 메뉴 하나로 합침. 화면 선택은 분할/전방/실내/360°.
+  - 기록 목록: 날짜별로 묶음(오늘/어제/12월 18일 (금)), 시간 범위만 표시하고 자정을 넘긴 기록에는 `+1일`. 정상 종료는 표시하지 않고 전원 꺼짐(빨강)·연결 끊김 N회(주황)·주행 종료·시간 상한·HA 재시작 복구만 글자로 표시. 저장 위치는 로컬과 NAS가 섞여 있을 때만 표시. 필터는 `<select>`. 아래에 사용량·남은 공간·자동 삭제 설정 표시.
+  - 클립 썸네일(전방 카메라, 길이 표시)을 클립마다 한 번만 받아 저장해 두고 다시 그릴 때 재사용. 받지 못한 클립은 빈 자리로 두고 다시 요청하지 않음.
+  - 삭제할 때 행 안에서 한 번 더 확인. 잠금된 클립은 백엔드가 삭제를 거부하므로 삭제 버튼을 비활성화하고 `잠금을 해제해야 지울 수 있습니다` 안내(이전에는 누르면 오류 표시).
+  - 설정 창: 녹화 시간은 탭형 선택, 저장 위치는 라디오 목록, 자동 삭제는 스위치. 동작과 API는 그대로.
+  - 대시보드의 전역 `details{margin-top:18px}` 규칙이 내려받기 메뉴를 밀어내던 문제를 메뉴 쪽 `margin:0`으로 막음.
+- 변경 (백엔드):
+  - `custom_components/carrot_ha/parking_recorder.py`: `ensure_thumbnail(clip_id)` 추가. 끝난 클립의 첫 전방 조각(없으면 실내)에서 3초 지점(조각이 짧으면 절반 지점)을 ffmpeg로 잘라 320px JPEG를 클립 폴더의 `thumb.jpg`로 저장하고 이후 재사용. 실패하면 0초 지점으로 한 번 더 시도. 동시 실행 2개 제한, 클립별 잠금으로 중복 실행 방지, 20초 제한 시간, 실패한 클립은 메모리에 기록해 ffmpeg를 다시 돌리지 않음, 임시 파일은 원자적으로 교체·실패 시 삭제. ffmpeg가 없거나 미디어가 없으면 `FileNotFoundError`. `thumb.jpg`는 조각 검사(`part_*_*.mp4`) 대상이 아니며 클립 삭제 시 폴더와 함께 지워짐.
+  - `custom_components/carrot_ha/parking_recorder_http.py`: 인증된 `GET /api/carrot_ha/v1/parking_recordings/{entry_id}/clips/{clip_id}/thumbnail` 추가(`image/jpeg`, `Cache-Control: private, max-age=86400`, 만들 수 없으면 404).
+- 테스트: `tests/test_parking_recorder.py`에 `ParkingThumbnailTests` 5건 추가(가짜 ffmpeg로 전방 우선·3초 지점·한 번만 실행·캐시, 실내 대체와 0초 재시도, 손상 미디어·미디어 없음·녹화 중·잘못된 ID·없는 클립, ffmpeg 없음, 동시 요청 시 1회 실행과 삭제 시 제거).
+- 검증: `python -m unittest tests.test_parking_recorder tests.test_camera_session tests.test_history_cache` 23건 통과, `py_compile` 통과, `node --check` 통과, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs tests/camera-360-lifecycle.test.mjs` 32건 통과, `git diff --check` 통과. 프리뷰 하네스에서 운영 모듈로 렌더링·재생·삭제 확인·잠금 클립 삭제 비활성화·썸네일 표시·설정 창 확인(콘솔 오류 0건). 실제 ffmpeg 실행은 이 PC에 ffmpeg가 없어 가짜 ffmpeg로만 검증. HA Core 컨테이너의 ffmpeg 존재와 실제 fMP4 디코딩은 배포 후 확인 필요. 영어 대시보드는 같은 모듈을 쓰며 화면은 확인하지 않음. 전체화면·360°는 기존 로직을 그대로 옮겼고 이번에 직접 눌러 보지 않음.
+- 배포: 대기.
+
 ## 2026-12-18 — 주차 원격 녹화 NVR (HA 직접 저장 · 최대 20시간 · 5분 fMP4 크래시 내성)
 
 - 요청: 콤마 디스크에 저장하지 않고 사용자가 수동으로 주차 녹화(전방 광각 + 실내 광각)를 HA에 직접 저장·관리할 수 있는 NVR 기능 구현. 중간에 콤마 전원이 꺼지거나 통신이 끊겨도 직전까지 저장·재생되는 신뢰성을 최우선으로 하고, 기존 대시보드 5번째 탭(`상태` 자리)을 CCTV NVR 중심 UI로 개편하며, 최대 20시간 상한·HAOS 로컬/NAS 선택·수동 용량 관리(FIFO 선택)·`0.5x~16x` 배속·한 덩어리 연속 타임라인을 적용.
