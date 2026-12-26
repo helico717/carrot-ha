@@ -353,14 +353,17 @@ def refresh(db, device):
         FROM events WHERE device=? AND kind='state' ORDER BY observed""", (device,)).fetchall()
     samples = Samples(rows)
     old = {key: json.loads(body) for key,body in db.execute('SELECT id,body FROM trip_derivations WHERE device=?',(device,))}
-    results, windows = {}, []
+    results, windows, sources = {}, [], {}
     for key, body in trips:
         data = archive_codec.loads(body)['data']
+        sources[key] = data
         results[key] = derive(data, samples, old.get(key))
         start, end = timestamp(data.get('started_at')), timestamp(data.get('ended_at'))
         if start is not None and end is not None:
             windows.append((key, start, end))
     relax_summary_boundaries(windows, results)
+    from . import trip_start  # imports this module's helpers
+    trip_start.update(sources, results, samples, old)
     for key, result in results.items():
         db.execute('INSERT INTO trip_derivations VALUES (?,?,?) ON CONFLICT(device,id) DO UPDATE SET body=excluded.body',
                    (device,key,json.dumps(result,allow_nan=False)))
@@ -374,6 +377,9 @@ def apply(event, derived):
     if (not derived or derived.get('fingerprint') != fingerprint(data)
             or derived.get('source_fingerprint', source_fingerprint(data)) != source_fingerprint(data)):
         return event
+    # Display-only; meaningless once retention has removed the route itself.
+    if derived.get('start_estimate') and route_points(data):
+        data['estimated_start'] = derived['start_estimate']['value']
     for boundary in ('start', 'end'):
         point = derived.get(boundary+'_display_soc')
         if point and display_soc.valid(point.get('value')):

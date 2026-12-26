@@ -543,6 +543,12 @@ class CarrotDashboard extends HTMLElement {
       :host([data-theme="light"]) .pin-dot,:host([data-theme="light"]) .pin-vehicle{box-shadow:0 0 0 1px rgba(0,0,0,0.18),0 2px 5px rgba(0,0,0,0.25)}
       :host([data-theme="light"]) .legend-dot{border-color:rgba(0,0,0,0.15);box-shadow:0 1px 2px rgba(0,0,0,0.15)}
       :host([data-theme="light"]) .legend-dot.both::after{border-color:#fff}
+      .est-line{stroke:#cbd5e1}.est-case{stroke:#0c0e10}
+      :host([data-theme="light"]) .est-line{stroke:#475569}:host([data-theme="light"]) .est-case{stroke:#fff}
+      .pin-dot.start.est{background:#fff;border-color:#10b981}
+      .est-note{display:flex;gap:8px;align-items:flex-start;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+      .est-key{flex:none;width:26px;height:8px;margin-top:5px}.est-key path{fill:none;stroke:#cbd5e1;stroke-width:3;stroke-linecap:round;stroke-dasharray:.1 6}
+      :host([data-theme="light"]) .est-key path{stroke:#475569}
       :host([data-theme="dark"]) .pin-dot,:host([data-theme="dark"]) .pin-vehicle{box-shadow:0 0 0 1px rgba(0,0,0,0.7),0 3px 8px rgba(0,0,0,0.65)}
       :host([data-theme="light"]) .pin{background:#72df9b}
       :host([data-theme="light"]) .pin.end{background:#ff8a18}
@@ -956,7 +962,7 @@ ${BATTERY_LINE_CHART_CSS}
     if(this.shadowRoot.querySelector('.map')){
       const dayObj=isTrip?tripDays(this.trips,this._hass?.config?.time_zone).find(d=>d.key===this.tripDay):null;
       const dayTrips=(dayObj?.indices||[]).map(i=>this.trips[i]?.data).filter(Boolean);
-      this.drawMap(isSpecificTrip?route:[],v,(!isSpecificTrip&&isTrip)?dayTrips:[]);
+      this.drawMap(isSpecificTrip?route:[],v,(!isSpecificTrip&&isTrip)?dayTrips:[],isSpecificTrip?trip:null);
     }
   }
   body(v,trip,isTrip){
@@ -1071,6 +1077,12 @@ ${BATTERY_LINE_CHART_CSS}
       ?(isSpecificTrip?time(curTrip.started_at):(dayTrips.length?`총 ${dayTrips.length}회 주행`:'기록 없음'))
       :time(v.parking_at);
 
+    const estimates=isTrip?(isSpecificTrip?[curTrip]:dayTrips).flatMap(t=>this.estimatedStarts(t)):[];
+    const meters=m=>m>=1000?`${n(m/1000,1)}km`:`${n(m,0)}m`;
+    const estKey='<svg class="est-key" viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24"/></svg>';
+    const estNote=estimates.length?`<div class="sub est-note">${estKey}<span>${isSpecificTrip
+      ?`추정 구간 ${estimates.map(e=>`약 ${meters(e.gap_m)}${e.fix_delay_s>=5?` · GPS 수신까지 ${e.fix_delay_s>=60?Math.floor(e.fix_delay_s/60)+'분 ':''}${e.fix_delay_s%60}초`:''}`).join(', ')}`
+      :`추정 구간 ${estimates.length}곳`}<br>직전 도착 위치에서 ${estimates.every(e=>e.known)?'과거에 달린 길로':estimates.some(e=>e.known)?'과거에 달린 길 또는 직선으로':'직선으로'} 이었습니다. 주행거리에는 더하지 않습니다.</span></div>`:'';
     const routeCaption=isTrip
       ?(isSpecificTrip
           ?`<div class="legend"><span>저속 · 0 km/h</span><i class="gradient"></i><span>고속 · ${n(this.maxSpeed(curTrip.route),0)} km/h</span></div><div class="sub">${time(curTrip.started_at)} → ${time(curTrip.ended_at)}<br>${(curTrip.route||[]).length}개 경로 좌표 · <span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치</div>`
@@ -1078,7 +1090,7 @@ ${BATTERY_LINE_CHART_CSS}
         )
       :`<b>${v.parking_latitude!=null?`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`:'위치 정보 대기 중'}</b><div class="sub">최근 주차 또는 마지막 주행 도착 위치</div>`;
 
-    return `<div class="tiles">${tiles}</div><div class="layout"><section class="panel"><div class="paneltitle"><h2>${panelTitle}</h2><span class="sub">${panelTime}</span></div><div class="map"></div><div class="route-caption">${routeCaption}</div></section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'ko'):''}${!isTrip?`<h2 class="section">차량 컨디션</h2><div class="tiles">${metric('외부 온도',n(v.outside_temp_c),'°C','thermometer')}${metric('12V 배터리',n(v.aux_voltage,2),'V','car-battery')}${metric('에어컨',v.ac_on==null?'—':v.ac_on?'ON':'OFF','','snowflake')}${metric('송풍 단계',n(v.blower_level,0),'','fan')}</div>`:''}`;
+    return `<div class="tiles">${tiles}</div><div class="layout"><section class="panel"><div class="paneltitle"><h2>${panelTitle}</h2><span class="sub">${panelTime}</span></div><div class="map"></div><div class="route-caption">${routeCaption}${estNote}</div></section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'ko'):''}${!isTrip?`<h2 class="section">차량 컨디션</h2><div class="tiles">${metric('외부 온도',n(v.outside_temp_c),'°C','thermometer')}${metric('12V 배터리',n(v.aux_voltage,2),'V','car-battery')}${metric('에어컨',v.ac_on==null?'—':v.ac_on?'ON':'OFF','','snowflake')}${metric('송풍 단계',n(v.blower_level,0),'','fan')}</div>`:''}`;
   }
   // Parking recording tab: the NVR module renders into this host (see mountParkingNvr).
   vehicleStatusView(){
@@ -1602,8 +1614,9 @@ ${BATTERY_LINE_CHART_CSS}
     }
     const route=(this.trips[0]?.data?.route||[]).filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude));
     const parking=Number.isFinite(v.parking_latitude)&&Number.isFinite(v.parking_longitude)?[v.parking_latitude,v.parking_longitude]:null;
+    const estimates=route.length?this.estimatedStarts(this.trips[0]?.data):[];const joins=new Set(estimates.map(e=>e.at));
     const data=[parking,route.length?route:null];
-    const signatures=data.map(item=>JSON.stringify(item));
+    const signatures=data.map((item,i)=>JSON.stringify(i?[item,estimates]:item));
     // Do not load Leaflet or request tiles for a map whose coordinates have not arrived.
     const needsMap=nodes.some((node,i)=>node?.isConnected&&data[i]&&holders.get(node)?.signature!==signatures[i]);
     const L=needsMap?await leaflet():null;
@@ -1622,7 +1635,7 @@ ${BATTERY_LINE_CHART_CSS}
       holders.set(node,{map,signature:signatures[i]});
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
       const dot=(p,c)=>L.circleMarker(p,{radius:5,color:'#fff',weight:2,fillColor:c,fillOpacity:1}).addTo(map);
-      if(i){const coords=route.map(p=>[p.latitude,p.longitude]);const max=Math.max(...route.map(p=>p.speedMps??p.speed_mps??0),1);for(let j=1;j<route.length;j++){let t=(route[j].speedMps??route[j].speed_mps??0)/max;L.polyline([coords[j-1],coords[j]],{color:`hsl(${18+118*t},95%,40%)`,weight:4,opacity:1}).addTo(map)}map.fitBounds(coords,{padding:[16,16],maxZoom:14});dot(coords[0],'#10b981');dot(coords.at(-1),'#f97316');}
+      if(i){const coords=route.map(p=>[p.latitude,p.longitude]);const max=Math.max(...route.map(p=>p.speedMps??p.speed_mps??0),1);for(let j=1;j<route.length;j++){if(joins.has(route[j].t))continue;let t=(route[j].speedMps??route[j].speed_mps??0)/max;L.polyline([coords[j-1],coords[j]],{color:`hsl(${18+118*t},95%,40%)`,weight:4,opacity:1}).addTo(map)}for(const e of estimates)this.drawEstimate(L,map,e.line,3);const lead=estimates.find(e=>e.at===route[0].t);if(lead)coords.unshift(lead.line[0]);map.fitBounds([...coords,...estimates.flatMap(e=>e.line)],{padding:[16,16],maxZoom:14});dot(coords[0],'#10b981');dot(coords.at(-1),'#f97316');}
       else{map.setView(parking,14);dot(parking,'#2563eb');}
     });
     this.miniMaps=nodes.map(node=>holders.get(node)?.map).filter(Boolean);
@@ -1650,10 +1663,27 @@ ${BATTERY_LINE_CHART_CSS}
     return `<section class="battery-history"><div class="battery-history-heading"><h2>배터리 사용량</h2><div class="battery-page-controls"><button type="button" data-battery-page="1" aria-label="이전 7일" title="이전 7일" ${this.batteryPage>=maxPage?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" data-battery-page="-1" aria-label="다음 7일" title="다음 7일" ${this.batteryPage===0?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div></div><div class="usage-total" style="color:${color}"><strong>${d.used==null?'—':n(d.used,1)+'%'}${d.used==null?'':'<small class="usage-caption">사용됨</small>'}</strong><span>${esc(d.date)}</span></div><div class="history-plot"><div class="week-bars">${bars}</div><div class="axis"><span>${max}%</span><span>${max/2}%</span><span>0%</span></div></div><p class="chart-key">${esc(days[0].date)} ~ ${esc(days.at(-1).date)} · 날짜를 눌러 상세 보기 · 100% 초과는 노랑</p>${hoursSectionHtml}</section>`;
   }
   maxSpeed(route){const speeds=(route||[]).map(p=>p.speedMps??p.speed_mps).filter(Number.isFinite);return speeds.length?Math.max(...speeds)*3.6:null;}
-  async drawMap(route,v,dayTrips=[]){
+  estimatedStarts(trip){
+    if(!trip)return [];
+    const ok=p=>Number.isFinite(p?.latitude)&&Number.isFinite(p?.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180;
+    return (trip.merge_parts?.length?trip.merge_parts:[trip]).flatMap(part=>{
+      const est=part.estimated_start,first=(part.route||[]).find(ok);
+      if(!ok(est)||!first)return [];
+      const known=est.path?.length>1&&est.path.every(ok);
+      const pts=known?est.path:[est,first];
+      return [{line:pts.map(p=>[p.latitude,p.longitude]),at:first.t,gap_m:known&&Number.isFinite(est.path_m)?est.path_m:est.gap_m,fix_delay_s:est.fix_delay_s,known}];
+    });
+  }
+  drawEstimate(L,map,line,weight=4){
+    // Colours come from CSS so a theme change never rebuilds the map.
+    L.polyline(line,{weight:weight+3,opacity:.85,interactive:false,className:'est-case'}).addTo(map);
+    L.polyline(line,{weight,opacity:1,dashArray:'2 8',lineCap:'round',className:'est-line'}).bindTooltip('추정 구간 (GPS 기록 없음)').addTo(map);
+  }
+  async drawMap(route,v,dayTrips=[],trip=null){
     const node=this.shadowRoot.querySelector('.map');
     const mapVehicle=this.tab==='trips'?{}:v;
-    const signature=JSON.stringify([this._mapContext,route,dayTrips,mapVehicle.latitude,mapVehicle.longitude,mapVehicle.parking_latitude,mapVehicle.parking_longitude,this.tab==='trips'?null:this.vehicleStatus(v).key]);
+    const estimates=this.estimatedStarts(trip);
+    const signature=JSON.stringify([this._mapContext,route,dayTrips,mapVehicle.latitude,mapVehicle.longitude,mapVehicle.parking_latitude,mapVehicle.parking_longitude,this.tab==='trips'?null:this.vehicleStatus(v).key,...(estimates.length?[estimates]:[])]);
     if(this.map&&this._mapSignature===signature){node.replaceWith(this.map.getContainer());return;}
     if(this.map){try{this.map.remove();}catch{}this.map=null;}
     this._mapSignature=signature;
@@ -1661,7 +1691,7 @@ ${BATTERY_LINE_CHART_CSS}
       node.innerHTML='<div class="empty">'+(dayTrips.length||this.selected!==null?'이 주행의 위치 기록이 없습니다.':'선택한 날짜에 주행 기록이 없습니다.')+'</div>';return;
     }
     try{
-      const L=await leaflet();if(!node.isConnected||this._mapSignature!==signature)return;
+      const L=await leaflet();if(!node.isConnected||this._mapSignature!==signature||this.map)return;
       const points=route.filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180);
       const isDriving=this.vehicleStatus(v).key==='driving';
       const liveCoord=(isDriving&&Number.isFinite(v.latitude)&&Number.isFinite(v.longitude)&&Math.abs(v.latitude)<=90&&Math.abs(v.longitude)<=180)?[v.latitude,v.longitude]:null;
@@ -1707,20 +1737,22 @@ ${BATTERY_LINE_CHART_CSS}
       let bounds;
       if(points.length){
         const max=Math.max(this.maxSpeed(points)||0,1)/3.6;
+        const joins=new Set(estimates.map(e=>e.at));
         for(let i=1;i<points.length;i++){
-          const p=points[i],a=points[i-1],speed=p.speedMps??p.speed_mps;
+          const p=points[i],a=points[i-1],speed=p.speedMps??p.speed_mps;if(joins.has(p.t))continue; // drawn as an estimate
           const t=Number.isFinite(speed)?Math.max(0,Math.min(1,speed/max)):0;
           const stops=[[0,244,81,30],[.35,255,179,0],[.65,146,205,0],[1,0,168,67]];
           const j=t<.35?0:t<.65?1:2,lo=stops[j],hi=stops[j+1],u=(t-lo[0])/(hi[0]-lo[0]);
           const color=Number.isFinite(speed)?`rgb(${lo.slice(1).map((c,k)=>Math.round(c+(hi[k+1]-c)*u)).join(',')})`:'#92989c';
           L.polyline([[a.latitude,a.longitude],[p.latitude,p.longitude]],{color,weight:6,opacity:1}).addTo(this.map);
         }
-        const coords=points.map(p=>[p.latitude,p.longitude]);bounds=L.latLngBounds(coords);this.map.fitBounds(bounds,{padding:[32,32],maxZoom:16});
+        for(const e of estimates)this.drawEstimate(L,this.map,e.line);
+        const coords=points.map(p=>[p.latitude,p.longitude]);const lead=estimates.find(e=>e.at===points[0].t);if(lead)coords.unshift(lead.line[0]);bounds=L.latLngBounds([...coords,...estimates.flatMap(e=>e.line)]);this.map.fitBounds(bounds,{padding:[32,32],maxZoom:16});
         const startCoord=coords[0];const endCoord=coords.at(-1);
         if(areCoordsClose(startCoord,endCoord)){
           dotMarker(startCoord,'both','출발 & 도착 지점');
         }else{
-          dotMarker(startCoord,'start','출발');
+          dotMarker(startCoord,lead?'start est':'start',lead?'출발 (추정 위치)':'출발');
           dotMarker(endCoord,'end','도착');
         }
       }else if(hasDayRoutes){
@@ -1735,18 +1767,20 @@ ${BATTERY_LINE_CHART_CSS}
           const coords=vt.pts.map(p=>[p.latitude,p.longitude]);
           allDayCoords.push(...coords);
           L.polyline(coords,{color:'#3b82f6',weight:5,opacity:0.85}).addTo(this.map);
+          for(const e of this.estimatedStarts(vt.dt)){this.drawEstimate(L,this.map,e.line);allDayCoords.push(...e.line);}
         });
         if(allDayCoords.length&&validTrips.length){
           bounds=L.latLngBounds(allDayCoords);
           this.map.fitBounds(bounds,{padding:[32,32],maxZoom:16});
-          const startPt=validTrips[0].pts[0];
+          const lead=this.estimatedStarts(validTrips[0].dt)[0];
+          const startPt=lead?{latitude:lead.line[0][0],longitude:lead.line[0][1]}:validTrips[0].pts[0];
           const endPt=validTrips.at(-1).pts.at(-1);
           const startCoord=[startPt.latitude,startPt.longitude];
           const endCoord=[endPt.latitude,endPt.longitude];
           if(areCoordsClose(startCoord,endCoord)){
             dotMarker(startCoord,'both','이날 출발 & 도착 지점');
           }else{
-            dotMarker(startCoord,'start','이날 출발');
+            dotMarker(startCoord,lead?'start est':'start',lead?'이날 출발 (추정 위치)':'이날 출발');
             dotMarker(endCoord,'end','이날 도착');
           }
         }else if(targetPos){

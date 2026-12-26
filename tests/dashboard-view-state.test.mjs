@@ -28,6 +28,17 @@ for(const lang of ['ko','en']){
     await card.drawMap([],v,[]);
     assert.equal(card.map,map);assert.equal(replaced,container);
   });
+  test(`${lang}: estimated trip starts cover merged parts, prefer the driven road and need a route`,()=>{
+    const card=new Card(),p=(latitude,t)=>({latitude,longitude:127,t}),est={latitude:37,longitude:127,gap_m:600,fix_delay_s:90};
+    const path=[p(37),{latitude:37.002,longitude:127.001},p(37.005)];
+    assert.deepEqual(card.estimatedStarts(null),[]);
+    assert.deepEqual(card.estimatedStarts({route:[p(37.005,'a')]}),[]);
+    assert.deepEqual(card.estimatedStarts({route:[],estimated_start:est}),[]);
+    const [straight]=card.estimatedStarts({route:[p(37.005,'a')],estimated_start:est});
+    assert.deepEqual([straight.line,straight.gap_m,straight.known],[[[37,127],[37.005,127]],600,false]);
+    const merged=card.estimatedStarts({estimated_start:est,merge_parts:[{route:[p(37,'a')]},{route:[p(37.005,'b')],estimated_start:{...est,path,path_m:720}}]});
+    assert.equal(merged.length,1);assert.deepEqual([merged[0].at,merged[0].gap_m,merged[0].known,merged[0].line.length],['b',720,true,3]);
+  });
 }
 test('parking NVR host is never morphed into another tab or rewritten by dashboard refresh',async()=>{
   const {readFile}=await import('node:fs/promises');
