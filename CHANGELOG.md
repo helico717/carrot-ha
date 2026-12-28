@@ -3,7 +3,7 @@
 - 새 디자인(한국어·영어) 충전 탭의 충전 기록 행에서 아이콘·충전소/시간·금액 열이 위쪽에 붙어 있던 것(`align-items:start`)을 세로 가운데 정렬로 바꿨습니다(`carrot-flow-base-css.js`).
 - 선택한 날짜의 충전 기록을 시작 시각 기준 최신순으로 정렬해, 가장 마지막 충전이 맨 위에 오게 했습니다(`carrot-dashboard-ko.js`, `carrot-dashboard-en.js`). 기록 번호(`data-charge-record`)는 그대로라 수정·삭제 대상은 바뀌지 않습니다. 기존 디자인은 변경 없음.
 - 검증: 화면 테스트 176건 중 164건 통과(실패 12건은 기존과 같은 목록). 새 테스트로 정렬 순서와 정렬 규칙을 확인했고, 프리뷰에서 세 열의 세로 중심이 같음을 확인했습니다.
-- 배포: 아래 배포 기록 참고. 릴리즈 발행 없음.
+- 배포: `main` 커밋 `4807646` 푸시. HA 서버의 3개 파일이 직전 반영과 같음을 확인하고 `/config/carrot_ha/deployment-backups/4807646/before/`에 백업한 뒤 직접 반영, SHA256 일치(`carrot-dashboard-ko.js` `dc94febe…`, `carrot-dashboard-en.js` `8b568655…`, `carrot-flow-base-css.js` `a0e49af5…`). `/api/carrot_ha/frontend-version` `0.9.2-7023d2f677ab`. 새로고침으로 적용, 실제 HA 화면은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-28 — 영어 대시보드에도 새 디자인 적용, 화면 높이 채우기, 2D 이미지 제거, 지도 카드 블러 폭 통일
 
