@@ -80,3 +80,19 @@ test('English flow design: same structure, English text and formats', async () =
   const c = new En(); c._hass = {config: {time_zone: 'Asia/Seoul'}, states: {}};
   assert.equal(typeof c.overview, 'function');
 });
+
+test('charge rows are vertically centred and the newest charge of a day comes first', async () => {
+  assert.match(css, /\.o-charge-row\{[^}]*align-items:center/);
+  for (const lang of ['ko', 'en']) {
+    const {default: C} = await import('../' + FE + `carrot-dashboard-${lang}.js`);
+    const c = new C(); c._hass = {config: {time_zone: 'Asia/Seoul'}, states: {}};
+    c.charges = [
+      {data: {started_at: '2026-12-28T01:00:00Z', ended_at: '2026-12-28T02:00:00Z', energy_kwh: 10, duration_s: 3600, location: {name: 'early'}}},
+      {data: {started_at: '2026-12-28T09:00:00Z', ended_at: '2026-12-28T10:00:00Z', energy_kwh: 10, duration_s: 3600, location: {name: 'late'}}},
+    ];
+    c.chargeDay = '2026-12-28';
+    c.batteryChargeDays = () => [{key: '2026-12-28', date: new Date(Date.UTC(2026, 11, 28)), today: true, indices: [0, 1]}];
+    const html = c.chargeHistory();
+    assert.ok(html.indexOf('data-charge-record="1"') < html.indexOf('data-charge-record="0"'), lang + ': newest first');
+  }
+});

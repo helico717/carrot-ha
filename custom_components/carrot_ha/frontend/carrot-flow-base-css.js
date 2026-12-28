@@ -305,7 +305,7 @@ ha-card.ov3{position:relative;display:block;background:var(--o-bg);border:1px so
 .usage-stats>div+div{border-left:1px solid var(--o-line)}
 .usage-stats strong{display:block;margin-top:6px;font-size:22px;font-weight:650;letter-spacing:-.02em;color:var(--o-ink);font-variant-numeric:tabular-nums}
 .o-charges .o-days{margin-bottom:14px}
-.o-charge-row{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:14px 8px;border-top:1px solid var(--o-line);border-radius:12px}
+.o-charge-row{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:14px 8px;border-top:1px solid var(--o-line);border-radius:12px}
 .o-charge-row:first-child{border-top-color:transparent}
 .o-charge-row:focus-visible{outline:2px solid var(--o-accent)}
 .o-cicon{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:color-mix(in srgb,var(--o-accent) 14%,transparent);color:var(--o-accent)}
