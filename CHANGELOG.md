@@ -20,7 +20,8 @@
 - 테스트: `tests/dashboard-ko-flow.test.mjs`(신규 5건), `tests/test_parking_address.py`(신규 5건), `tests/dashboard-lazy-runtime.test.mjs`에 디자인 선택 확인 추가. 기존 디자인의 CSS·마크업 문자열을 검사하던 테스트 6개는 `carrot-dashboard-ko-classic.js`를 검사하도록 변경(기존 디자인도 계속 제공). 숫자와 단위를 다른 요소로 나눈 새 마크업에 맞춰 주행 전비·충전 실제 금액·추정 주차 문구 검사 3건을 표시 텍스트 기준으로 조정.
 - 검증: JS 168건 중 156건 통과, 실패 12건은 변경 전과 같은 목록. Python `test_cloud_live`·`test_incremental_sync`·`test_history_cache`·`test_parking_address`·`test_charge_payment_api` 47건 통과(`PYTHONUTF8=1`). `test_direct_receiver`는 이 PC에 `aiohttp`가 없어 불러오지 못함(변경과 무관). 배포 파일을 복사한 프리뷰에서 5개 탭·충전 상태·트렁크 열림·디자인 선택 칸 확인, 콘솔 오류 없음(카메라 연결 오류는 프리뷰에 서버가 없어서 생김).
 - 미확인: 실제 HA 화면, 실제 카카오 주소 응답, 실제 기기 위치 권한 동작, iPhone HA 앱. 영어 대시보드는 이전 디자인 그대로라 한국어와 디자인이 다름(기능은 같음).
-- 배포: 아래 배포 기록 참고. 릴리즈 발행 없음.
+- 배포: `main` 커밋 `56d7c0a` 푸시. HA 서버(`192.168.0.140`)의 기존 5개 파일이 직전 커밋 `19ee9f8`과 같음을 확인(`__init__.py`는 줄바꿈만 CRLF로 다르고 내용 동일)하고 `/config/carrot_ha/deployment-backups/56d7c0a/before/`에 백업(기존 한국어 대시보드 `carrot-dashboard-ko.js` `476a4b57…` 포함). 새 파일 4개는 서버에 없음을 확인한 뒤 9개 파일을 직접 반영하고 SHA256 일치 확인(`__init__.py` `600bec9f…`, `parking_ws.py` `378cc86c…`, `vehicle-3d.js` `23c860da…`, `carrot-charge-payment.js` `f152dc95…`, `carrot-dashboard-ko.js` `0f312a4c…`, `carrot-dashboard-ko-classic.js` `e2e95c51…`, `carrot-dashboard-runtime.js` `6cb54cf2…`, `carrot-flow-base-css.js` `966dc5ef…`, `carrot-flow-css.js` `f670a906…`). 서버 Python 구문 검사 통과, 새 화면 파일 HTTP 200, `/api/carrot_ha/frontend-version` `0.9.2-0112b49f1c94`.
+  - 화면은 새로고침으로 적용. 주차 주소 API는 Python 변경이라 **사용자 HA 재시작 대기**이며, 재시작 전에는 주소 대신 좌표가 표시됨. 되돌리기: 설정에서 `대시보드 디자인 → 기존`, 또는 백업 폴더의 파일을 다시 복사. 실제 화면은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-26 — 주행 출발점 보정 적용 (빈 시작 구간을 추정 점선으로 표시)
 
