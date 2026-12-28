@@ -11,7 +11,8 @@
 - **지도 카드 블러 폭:** 주차 위치·최근 주행 카드의 글자 영역 폭이 글자 길이(`max-content`)를 따라가 블러 범위가 카드마다 달랐습니다. `min(380px, 62%)`(모바일 66%)로 고정해 두 카드가 같게 했습니다.
 - 관련 파일: `custom_components/carrot_ha/frontend/carrot-dashboard-en.js`, `carrot-dashboard-en-classic.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-runtime.js`, `carrot-flow-base-css.js`, `carrot-flow-css.js`, `carrot-vehicle-3d.js`, `AGENTS.md`, 테스트(`dashboard-ko-flow`, `dashboard-lazy-runtime`, 기존 디자인 구조 검사 4개와 `vehicle-3d-integration`은 `en-classic`을 보도록 변경).
 - 검증: 화면 테스트 173건 중 161건 통과. 실패 12건은 변경 전 같은 커밋의 깨끗한 작업 트리에서도 실패하는 같은 목록입니다. 프리뷰에서 영어 새 디자인 5개 탭과 설정을 열어 화면 글자에 한글이 없음(실제 충전소 이름 제외)을 확인했고, 두 지도 카드 글자 영역 폭이 같음(271px)과 3D 로드 시 이미지가 숨겨짐을 확인했습니다. 실제 HA 화면·아이폰은 미확인.
-- 배포: 아래 배포 기록 참고. 릴리즈 발행 없음.
+- 배포: `main` 커밋 `7369a47` 푸시. HA 서버의 기존 6개 파일이 직전 반영(`f2ead8c`)과 같음을 확인하고 `/config/carrot_ha/deployment-backups/7369a47/before/`에 백업(기존 영어 대시보드 `carrot-dashboard-en.js` `9490e9d4…` 포함). 새 파일 `carrot-dashboard-en-classic.js`가 없음을 확인한 뒤 7개 파일을 직접 반영하고 SHA256 일치 확인(`carrot-dashboard-en.js` `c02df1ef…`, `carrot-dashboard-en-classic.js` `ce7f9ba7…`, `carrot-dashboard-ko.js` `bb9b9564…`, `carrot-dashboard-runtime.js` `63a51387…`, `carrot-flow-base-css.js` `1b8bcf3e…`, `carrot-flow-css.js` `f12b40e5…`, `carrot-vehicle-3d.js` `64a050bd…`). 새 파일 HTTP 200, `/api/carrot_ha/frontend-version` `0.9.2-92243a9c9d66`.
+  - 실제 HA ID.4 대시보드(좁은 창, 라이트 테마)에서 확인: 패널 보기 감지로 화면 채우기 켜짐, 3D 캔버스 표시와 PNG 숨김, 두 지도 카드 글자 영역 폭 동일(296px). 넓은 화면과 영어 대시보드는 실제 HA에서 미확인. 화면 파일만 바뀌어 새로고침으로 적용되며, 앞선 `56d7c0a`의 주차 주소 기능은 여전히 사용자 HA 재시작 대기. 릴리즈 발행 없음.
 
 ## 2026-12-28 — 한국어 차량 대시보드 디자인 개편(A 플로우) 적용, 기존 디자인은 선택 가능하게 유지
 
