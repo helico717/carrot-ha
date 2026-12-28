@@ -15,7 +15,8 @@ for(const lang of ['ko','en']){
  test(`${lang}: estimated parking label and GPS timestamp appear in location view`,()=>{
   const c=new Card();c._hass={states:{},config:{time_zone:'Asia/Seoul'}};c.tab='parking';
   const v={driving:false,parking_latitude:37,parking_longitude:127,parking_at:'2026-10-10T07:59:27Z',parking_gps_at:'2026-10-10T07:58:36Z',parking_estimated:true};
-  assert.match(c.overview(v),/주차 위치 추정 · 마지막 GPS 기준|Estimated parking · Last GPS fix/);
+  // The Korean flow design's parking tile says it more briefly: '… 주차 · 마지막 GPS 기준 추정'.
+  assert.match(c.overview(v),/주차 위치 추정 · 마지막 GPS 기준|마지막 GPS 기준 추정|Estimated parking · Last GPS fix/);
   const html=c.body(v,null,false);
   assert.match(html,/주차 위치 추정 · 마지막 GPS 기준|Estimated parking · Last GPS fix/);
   assert.match(html,/GPS 측정|GPS measured/);

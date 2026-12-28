@@ -14,7 +14,7 @@ const ctx=vm.createContext({URL,HTMLElement:Element,navigator:{language:'ko'},wi
 });
 const code=readFileSync('custom_components/carrot_ha/frontend/carrot-dashboard-runtime.js','utf8')
   .replaceAll('import.meta.url',JSON.stringify('https://example.test/carrot-dashboard-runtime.js?v=0.8.6'))
-  .replace('await import(moduleURL(filename))','await load(moduleURL(filename))');
+  .replace('await import(moduleURL(file))','await load(moduleURL(file))');
 vm.runInContext(code,ctx);
 assert.equal(imports.length,0,'registering cards must not download implementations');
 const Card=registry.get('carrot-dashboard-card');
@@ -25,18 +25,25 @@ card.hass={locale:{language:'ko'}};
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(imports.length,1);assert.match(imports[0],/carrot-dashboard-ko.js\?v=0.8.6$/);
 assert.equal(card.card.card._hass.locale.language,'ko');
-assert.equal(preloads.length,4);
+assert.equal(preloads.length,6,'Korean flow design also preloads its two stylesheets');
+assert(preloads.some(link=>/carrot-flow-css\.js/.test(link.href)));
 assert(preloads.every(link=>link.rel==='modulepreload'&&link.href.endsWith('?v=0.8.6')));
 assert(!preloads.some(link=>/camera|3d|debug/.test(link.href)));
 card.hass={locale:{language:'en'}};
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(imports.length,2);assert.match(imports[1],/carrot-dashboard-en.js/);
 assert.equal(card.card.card._hass.locale.language,'en');
-assert.equal(preloads.length,4,'shared dependencies are preloaded once');
+assert.equal(preloads.length,6,'shared dependencies are preloaded once');
 const englishCard=card.card;
 card.hass={};
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(card.card,englishCard,'missing locale during an HA update must not remount the dashboard');
 assert.equal(imports.length,2);
 assert.ok(!imports.some(url=>/debug|params/.test(url)));
+// The previous Korean design stays available: a card can pin it with `design: classic`.
+const classic=new (registry.get('carrot-dashboard-ko'))();classic.isConnected=true;
+classic.setConfig({design:'classic'});
+await new Promise(resolve=>setImmediate(resolve));
+assert.match(imports.at(-1),/carrot-dashboard-ko-classic\.js\?v=0\.8\.6$/);
+assert.ok(registry.get('carrot-dashboard-ko-classic-implementation'),'classic design gets its own implementation tag');
 console.log('PASS lazy runtime imports only requested locale; config/hass and locale switches forwarded');

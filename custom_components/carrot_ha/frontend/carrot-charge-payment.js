@@ -173,6 +173,7 @@ export function openChargePayment(card, charge, en=false) {
   const initKwh=data.billed_charge_kwh!=null?data.billed_charge_kwh:(data.energy_kwh!=null?Number(data.energy_kwh).toFixed(2):'');
 
   dialog.className='carrot-charge-dialog';
+  dialog.dataset.ov=card.dataset?.ov||'base';
   dialog.setAttribute('aria-label',en?'Edit charging record':'충전 기록 수정');
   dialog.innerHTML=`
     <style>
@@ -773,7 +774,7 @@ function bindChargeDeletion(card,en) {
 }
 export function confirmChargeDeletion(card,charge,en=false) {
   if(card._chargeDeleteDialog||!charge?.data?.payment_id)return;
-  const data=charge.data,dialog=document.createElement('dialog');card._chargeDeleteDialog=dialog;
+  const data=charge.data,dialog=document.createElement('dialog');card._chargeDeleteDialog=dialog;dialog.className='carrot-ov-delete';dialog.dataset.ov=card.dataset?.ov||'base';
   dialog.style.cssText='box-sizing:border-box;width:min(420px,calc(100vw - 32px));border:1px solid #888;border-radius:18px;padding:24px;background:var(--card-background-color,#202528);color:var(--primary-text-color,#eee);font:14px system-ui';
   dialog.innerHTML='<h2></h2><p class="summary"></p><p class="warning"></p><p class="error" role="alert"></p><button class="cancel" type="button"></button> <button class="confirm" type="button"></button>';
   dialog.querySelector('h2').textContent=en?'Permanently delete this charge?':'이 충전 기록을 영구적으로 삭제할까요?';

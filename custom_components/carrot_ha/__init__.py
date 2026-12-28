@@ -51,6 +51,8 @@ async def async_setup(hass, config):
     async_register_charge_ws(hass)
     from .assist_ws import async_register as async_register_assist_ws
     async_register_assist_ws(hass)
+    from .parking_ws import async_register as async_register_parking_ws
+    async_register_parking_ws(hass)
     from .can_capture import register as register_can_capture
     register_can_capture(hass)
     from .vehicle_journal.vehicles import setup as setup_journal_vehicles

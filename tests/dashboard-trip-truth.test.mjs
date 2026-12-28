@@ -7,6 +7,8 @@ const day=tripDays([], 'Asia/Seoul').at(-1).key;
 const t=(id,start,end,data={})=>({event_id:id,data:{started_at:`${day}T${start}:00+09:00`,ended_at:`${day}T${end}:00+09:00`,duration_s:600,distance_m:10000,...data}});
 for(const lang of ['ko','en']){
   const Card=(await import(`../custom_components/carrot_ha/frontend/carrot-dashboard-${lang}.js`)).default;
+  // Number and unit may sit in separate elements (the Korean flow design styles them apart).
+  const text=html=>html.replace(/<[^>]+>/g,' ').replace(/ +/g,' ');
   test(`${lang}: history never substitutes current SOC or recent efficiency; missing pills are red`,()=>{
     const c=new Card(); c._hass={config:{time_zone:'Asia/Seoul'}}; c.trips=[t('missing','08:00','08:10')];c.tripDay=day;
     c.v={soc_percent:92,recent_efficiency_kpl:6.1};
@@ -15,10 +17,10 @@ for(const lang of ['ko','en']){
     assert.doesNotMatch(html,/92%|6\.1 km\/kWh/);
     c.v.soc_percent=51; assert.equal(c.tripHistory(true),html);
     c.trips=[t('measured','08:00','08:10',{start_soc_percent:71,end_soc_percent:48,energy_wh:1500})];
-    assert.match(c.tripHistory(true),/71% → 48%/);assert.match(c.tripHistory(true),/6[.,]7 km\/kWh/);
+    assert.match(c.tripHistory(true),/71% → 48%/);assert.match(text(c.tripHistory(true)),/6[.,]7 km\/kWh/);
     c.trips=[t('fallback','08:00','08:10',{distance_m:60270,start_soc_percent:69,end_soc_percent:53,energy_rejected:true})];
     c.v.soc_capacity_kwh=64;
-    assert.match(c.tripHistory(true),/5[.,]9 km\/kWh/);
+    assert.match(text(c.tripHistory(true)),/5[.,]9 km\/kWh/);
     assert.doesNotMatch(c.tripHistory(true),/추정 |Estimated |순회생|Net regeneration/);
     assert.doesNotMatch(c.tripHistory(true),/전비 기록 누락|Efficiency missing/);
   });

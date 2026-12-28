@@ -351,7 +351,9 @@ export function createChargeScene(scene, model, wheelPivots) {
         state.time += dt;
         // Constant speed along the whole route: the band enters at the charger and leaves past the end of
         // the filled pack, then the next cycle starts at the charger again.
-        const phase = (state.time / state.period) % 1;
+        // Phase from the page clock, not from accumulated frame time, so the band runs in step with the
+        // dashboard's SOC-bar sweep (a CSS animation pinned to the same clock) and survives paused frames.
+        const phase = (performance.now() / 1000 / state.period) % 1;
         const center = -SWEEP_WIDTH / 2 + phase * (1 + SWEEP_WIDTH);
         packMaterial.uniforms.uCenter.value = center;
         cableMaterial.uniforms.uCenter.value = center;

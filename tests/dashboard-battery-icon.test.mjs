@@ -1,9 +1,10 @@
+// Checks the previous Korean design (carrot-dashboard-ko-classic.js), still selectable; the flow design is covered by dashboard-ko-flow.test.mjs.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
-const koCode = readFileSync(path.resolve('custom_components/carrot_ha/frontend/carrot-dashboard-ko.js'), 'utf8');
+const koCode = readFileSync(path.resolve('custom_components/carrot_ha/frontend/carrot-dashboard-ko-classic.js'), 'utf8');
 const enCode = readFileSync(path.resolve('custom_components/carrot_ha/frontend/carrot-dashboard-en.js'), 'utf8');
 const debugCode = readFileSync(path.resolve('custom_components/carrot_ha/frontend/carrot-dashboard-debug.js'), 'utf8');
 const previewHtml = readFileSync(path.resolve('preview.html'), 'utf8');

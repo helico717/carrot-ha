@@ -450,7 +450,10 @@ for (const m of mats.tail) {
     const dist = new THREE.Vector3(...v.pos).distanceTo(new THREE.Vector3(...v.look));
     const visible = 2 * dist * Math.tan((v.fov * Math.PI) / 360);
     // Views with tall poses (an open tailgate) also state the height they need.
-    const fit = Math.min(1.7, Math.max(0.8, (v.need || 5.4) / (aspect * visible), (v.needV || 0) / visible)) * (v.pad || 1);
+    // The charging view has no room for a raised tailgate or open doors; give it the same headroom as `top`.
+    const openWhileCharging = viewName === 'charge' && (state.trunk || Object.values(state.doors).some(Boolean));
+    const needV = v.needV || (openWhileCharging ? 5.2 : 0);
+    const fit = Math.min(1.7, Math.max(0.8, (v.need || 5.4) / (aspect * visible), needV / visible)) * (v.pad || 1);
     const pos = new THREE.Vector3(...v.pos);
     const look = new THREE.Vector3(...v.look);
     const dir = pos.clone().sub(look).multiplyScalar(fit * offset.zoom);
@@ -610,7 +613,8 @@ for (const m of mats.tail) {
   let drag = null;
   let pinch = null;
   let freeLook = false;
-  const clampZoom = (z) => Math.min(6, Math.max(0.12, z));
+  // Zoom stays between "just outside the body" and "car still fills a good part of the card".
+  const clampZoom = (z) => Math.min(1.5, Math.max(0.7, z));
   canvas.addEventListener('pointerdown', (e) => {
     pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (pointers.size === 2) {

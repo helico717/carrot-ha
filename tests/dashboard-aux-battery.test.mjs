@@ -1,3 +1,4 @@
+// Checks the previous Korean design (carrot-dashboard-ko-classic.js), still selectable; the flow design is covered by dashboard-ko-flow.test.mjs.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -89,7 +90,7 @@ test('label is 배터리 / Battery and the markup carries the level, tooltip and
 });
 
 test('overview row uses the shared span, keeps outside temperature aligned and has the level styles', () => {
-  for (const file of ['ko', 'en']) {
+  for (const file of ['ko-classic', 'en']) {
     const source = readFileSync(`custom_components/carrot_ha/frontend/carrot-dashboard-${file}.js`, 'utf8');
     assert.match(source, /<span class="aux-sib">(외기|Outside) <b>\$\{n\(v\.outside_temp_c\)\}°C<\/b><\/span>\$\{this\.auxBatterySpan\(v\)\}/);
     assert.doesNotMatch(source, /<span>12V <b>/);

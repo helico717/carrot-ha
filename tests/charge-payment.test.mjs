@@ -28,8 +28,10 @@ for(const lang of ['ko','en']){
     const html=card.chargeHistory();
     assert(html.includes('data-charge-payment="0"'));
     assert(html.includes(lang==='ko'?'수정':'Edit'));
-    assert(html.includes(lang==='ko'?'0원':'₩0'));
-    assert(html.includes(lang==='ko'?'(실제)':'(actual)'));
+    // The Korean flow design writes the unit and the actual marker in one small label: 0<small>원 실제</small>.
+    const text=html.replace(/<[^>]+>/g,'');
+    assert(lang==='ko'?/0원 ?\(?실제\)?/.test(text):html.includes('₩0'));
+    if(lang!=='ko')assert(html.includes('(actual)'));
     assert(html.indexOf('data-charge-payment')<html.indexOf('<strong>'));
   });
 }

@@ -1,3 +1,9 @@
+## 2026-12-28 — 차량 대시보드가 차계부의 카카오 주소 변환·키를 함께 사용
+
+- 변경: 차계부 코드는 바꾸지 않음. 한국어 차량 대시보드(새 디자인)의 설정에 카카오맵 REST API 키 칸을 두고 기존 `carrot_ha/journal/settings`로 같은 키를 저장·삭제(관리자만). 새 HA WebSocket `carrot_ha/vehicle/parking_address`(`custom_components/carrot_ha/parking_ws.py`)가 차계부의 `stations.address_lookup`을 호출해 주차 위치 주소를 표시.
+- 영향: 같은 키·같은 캐시(24시간)를 쓰므로 대시보드에서 키를 바꾸면 차계부에도 적용되고 장소 검색 캐시가 비워짐(기존 설정 저장 동작과 같음). 주소 조회는 주차 좌표가 바뀔 때만 1회.
+- 검증·배포: 저장소 `CHANGELOG.md` 2026-12-28 항목 참고.
+
 ## 2026-12-16 — vehicle-journal: 새 주유 기록 저장 후 이전 주유 비교 화면
 
 - 제목: `vehicle-journal: show previous-refuel comparison after saving a refuel record`.

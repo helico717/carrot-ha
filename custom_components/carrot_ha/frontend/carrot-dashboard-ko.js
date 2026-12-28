@@ -20,6 +20,9 @@ const [
   import(dependencyURL('./carrot-battery-chart.js')),
 ]);
 const assetBase = new URL('./carrot-assets/', import.meta.url).href;
+const OV3_CSS = (await import(dependencyURL('./carrot-flow-base-css.js'))).default;
+const {VARIANTS_CSS: OV_VARIANTS_CSS, DIALOGS_CSS: OV_DIALOGS_CSS} = await import(dependencyURL('./carrot-flow-css.js'));
+function ensureOvDialogStyle(){let st=document.getElementById('carrot-ov-dialogs');if(!st){st=document.createElement('style');st.id='carrot-ov-dialogs';document.head.append(st);}if(st.textContent!==OV_DIALOGS_CSS)st.textContent=OV_DIALOGS_CSS;}
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // 3D 차체 색 선택지(차량 색상 피커). 고른 값은 이 브라우저의 localStorage에만 저장한다.
 const VEHICLE_COLORS=[['#333234','그래파이트 그레이'],['#18191b','미스틱 블랙'],['#e8e9ea','글레이셔 화이트'],['#9a9ea1','문스톤 그레이'],['#4d5155','망간 그레이'],['#8e1b22','킹스 레드'],['#2c3b57','더스크 블루'],['#2f6290','오로라 블루']];
@@ -47,6 +50,14 @@ const formatEtaCompletion = (val, tz) => {
   else if (dayDiff === 2) dayPrefix = '모레 ';
   else if (dayDiff > 2) dayPrefix = `${targetDate.getMonth() + 1}월 ${targetDate.getDate()}일 `;
   return `${dayPrefix}${timeStr} 완료`;
+};
+// Completion clock: '오후 09:19', or '(화) 오전 02:10' when it falls on another day (HA time zone).
+const etaClock = (val, tz) => {
+  const d = new Date(val); if (Number.isNaN(d.getTime())) return '';
+  const opt = tz ? {timeZone: tz} : {};
+  const day = x => x.toLocaleDateString('en-CA', opt);
+  const t = d.toLocaleTimeString('ko-KR', {hour: '2-digit', minute: '2-digit', ...opt});
+  return day(d) === day(new Date()) ? t : `(${d.toLocaleDateString('ko-KR', {weekday: 'short', ...opt})}) ${t}`;
 };
 const tripDurationKo = s => {
   if(typeof s !== 'number' || !Number.isFinite(s) || s < 0) return '';
@@ -86,6 +97,13 @@ const icon = name => {
   return `<ha-icon icon="mdi:${name}"></ha-icon>`;
 };
 const metric = (label,value,unit,ico,sub='',cls='') => `<div class="metric ${cls}">${icon(ico)}<span class="label">${label}</span><strong>${esc(value)}<small>${esc(unit)}</small></strong>${sub?`<span class="hint">${esc(sub)}</span>`:''}</div>`;
+// --- rebuilt view primitives ---
+const OV_TABS=[['overview','내 차','car-electric'],['trips','주행','map-marker-path'],['parking','위치','map-marker-radius'],['charge','충전','ev-station'],['vehicle','주차 녹화','cctv']];
+const cell=(label,value,unit='',sub='',cls='')=>`<div class="o-cell ${cls}"><span class="o-label">${label}</span><strong>${esc(value)}${unit?`<small>${esc(unit)}</small>`:''}</strong>${sub?`<span class="o-hint">${esc(sub)}</span>`:''}</div>`;
+const chevron=dir=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${dir==='left'?'m14 6-6 6 6 6':'m10 6 6 6-6 6'}"/></svg>`;
+const arrowSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const cogSvg='<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></svg>';
+const boltSvgFor=fast=>fast?'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.2,4V12.8H5.6V20L11.2,10.4H8L11.2,4Z"/><path d="M12.8,4V12.8H15.2V20L20.8,10.4H17.6L20.8,4Z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7,2V13H10V22L17,10H13L17,2H7Z"/></svg>';
 function leaflet() {
   if (!window.__carrotLeaflet) window.__carrotLeaflet = new Promise((resolve,reject)=>{
     const script=document.createElement('script');script.src=assetBase+'leaflet.js';
@@ -297,6 +315,7 @@ class CarrotDashboard extends HTMLElement {
     }catch(e){console.warn('Carrot HA: parking NVR load failed',e);}
   }
   renderContent(){
+    ensureOvDialogStyle();if(this.dataset)this.dataset.ov='flow';
     this._renderId=(this._renderId||0)+1;
     const mapContext=JSON.stringify([this.tab,this.tripDay,this.selected===null?null:this.trips[this.selected]?.data?.started_at]);
     if(this.map&&this._mapContext===mapContext){this._mapView={center:this.map.getCenter(),zoom:this.map.getZoom()};}
@@ -337,522 +356,12 @@ class CarrotDashboard extends HTMLElement {
     const trip=isSpecificTrip?(this.trips[this.selected]?.data||{}):{};
     const route=trip.route||[];
     const state=this.vehicleStatus(v),badge=state.label;
-    updateView(this.shadowRoot,`<link rel="stylesheet" href="${assetBase}leaflet.css"><style>
-      :host{display:block;container-type:inline-size;--ink:#f3f4f4;--muted:#959b9e;--line:#2b2e30;--orange:#ff8a18;--green:#72df9b;color:var(--ink);font-family:Inter,Pretendard,'Noto Sans KR',system-ui,sans-serif}
-      *{box-sizing:border-box}ha-card{display:block;background:#0c0e10;border:1px solid #23272a;border-radius:26px;overflow:hidden;color:var(--ink)}button{font:inherit;cursor:pointer;color:inherit}button:focus-visible{outline:3px solid var(--orange);outline-offset:3px}button:disabled{opacity:.4;cursor:default}ha-icon{width:22px;height:22px;color:var(--muted)}.top{padding:28px 28px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}.brand{font-size:12px;letter-spacing:3px;color:var(--muted);font-weight:650}.top h1{margin:5px 0 0;font-size:29px;letter-spacing:-1px}.badge{display:inline-flex;align-items:center;gap:8px;background:#19221d;padding:9px 12px;border-radius:30px;font-size:12px;color:var(--green);white-space:nowrap}.badge.dim{color:#b8babd;background:#222527}.dot{width:6px;height:6px;border-radius:50%;background:currentColor}.nav{display:flex;gap:5px;margin:0 28px 22px;padding:5px;background:#181b1d;border-radius:14px}.nav button{flex:1;border:0;border-radius:10px;background:transparent;padding:12px 6px;font-size:13px;font-weight:650;color:var(--muted)}.nav button.active{background:#303538;color:white}.main{padding:0 28px 26px}.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.metric{border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#1d2022,#151719);padding:18px;min-width:0}.metric ha-icon{display:block;margin-bottom:12px}.label{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}.metric strong{font-size:27px;font-weight:700;letter-spacing:-.6px;display:block;overflow-wrap:anywhere}.metric small{font-size:13px;margin-left:5px;font-weight:450;color:#aeb3b6;letter-spacing:0}.hint{font-size:11px;display:block;margin-top:8px;color:var(--muted);line-height:1.5}.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(240px,1fr);gap:18px}.panel{background:#131618;border:1px solid var(--line);border-radius:20px;overflow:hidden}.paneltitle{padding:19px 20px;display:flex;align-items:center;justify-content:space-between;gap:8px}.paneltitle h2{font-size:16px;margin:0}.sub{color:var(--muted);font-size:12px;line-height:1.5}.map{height:380px;background:#14191c;z-index:0}.map .leaflet-tile-pane{filter:grayscale(1) invert(.91) hue-rotate(180deg) brightness(.8)}.leaflet-container{font:inherit}.leaflet-control-attribution{font-size:9px;background:#e4e7e7df!important;color:#222!important}.leaflet-control-attribution a{color:#26494a!important}.leaflet-bar a{background:#232729!important;color:white!important;border-color:#41464b!important}.pin-dot{display:block;width:14px;height:14px;border-radius:50%;background:#10b981;border:2.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,0.5),0 2px 6px rgba(0,0,0,0.5);position:relative;box-sizing:border-box;cursor:pointer;transition:transform .15s ease}.pin-dot:hover{transform:scale(1.25);z-index:1000}.pin-dot.end{background:#f97316}.pin-dot.both{width:18px;height:18px;background:#10b981;border:2.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,0.5),0 2px 6px rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;cursor:pointer}.pin-dot.both .pin-core{width:8px;height:8px;border-radius:50%;background:#f97316;border:1.5px solid #fff;display:block;box-sizing:border-box}.pin-vehicle{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#2563eb;color:#fff;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,0.5),0 2px 6px rgba(0,0,0,0.5);position:relative;font-size:12px;font-weight:750;box-sizing:border-box;cursor:pointer}.pin-vehicle.driving{background:#10b981}.pin-vehicle svg{display:block;pointer-events:none}.pin-vehicle b{line-height:1;font-family:inherit;pointer-events:none}.pin-vehicle .pin-pulse{position:absolute;inset:-5px;border-radius:50%;border:2px solid #10b981;animation:pin-vehicle-pulse 1.8s infinite;pointer-events:none}@keyframes pin-vehicle-pulse{0%{transform:scale(0.85);opacity:0.9}100%{transform:scale(1.55);opacity:0}}.legend-dot{display:inline-block;width:9px;height:9px;border-radius:50%;vertical-align:middle;margin:0 3px 2px 1px;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,0.35);box-sizing:border-box}.legend-dot.start{background:#10b981}.legend-dot.end{background:#f97316}.legend-dot.both{width:13px;height:13px;background:#10b981;position:relative;display:inline-flex;align-items:center;justify-content:center}.legend-dot.both::after{content:'';width:5px;height:5px;border-radius:50%;background:#f97316;border:1px solid #fff;box-sizing:border-box}.pin{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--green);color:#07130b;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);font-size:11px;font-weight:bold}.pin.end{background:var(--orange)}.route-caption{padding:16px 20px;border-top:1px solid var(--line)}.legend{display:flex;align-items:center;gap:10px;font-size:11px;color:#bcc1c3;margin-bottom:10px}.gradient{height:5px;background:linear-gradient(90deg,#f4511e 0%,#ffb300 35%,#92cd00 65%,#00a843 100%);flex:1;border-radius:10px}.tripbtn{width:100%;text-align:left;padding:17px 18px;border:0;border-top:1px solid var(--line);background:transparent;display:flex;justify-content:space-between;gap:12px;align-items:center}.tripbtn.selected{background:#29251e;border-left:3px solid var(--orange)}.tripbtn b{display:flex;align-items:baseline;flex-wrap:wrap;font-size:13px;margin-bottom:6px}.tripbtn strong{font-size:21px;white-space:nowrap}.tripbtn small{font-size:11px;color:var(--muted)}.trip-dur{font-weight:400;font-size:12px;color:var(--muted);margin-left:6px}.trip-soc{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#34d399;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.28);padding:2px 7px;border-radius:6px;letter-spacing:-.2px;white-space:nowrap;line-height:1.2}:host([data-theme="light"]) .trip-soc{background:#dcfce7;color:#15803d;border-color:#86efac}.trip-soc ha-icon{--mdc-icon-size:14px;width:14px;height:14px;display:inline-block;color:currentColor;vertical-align:middle}.trip-eff{font-weight:600;font-size:11.5px;color:#38bdf8;background:rgba(56,189,248,.12);padding:2px 7px;border-radius:6px;border:1px solid rgba(56,189,248,.25);letter-spacing:-.2px;white-space:nowrap;line-height:1.2}:host([data-theme="light"]) .trip-eff{background:#e0f2fe;color:#0284c7;border-color:#bae6fd}.scroll{max-height:480px;overflow:auto}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.section{font-size:16px;margin:26px 0 14px}.row{display:flex;justify-content:space-between;gap:15px;padding:15px 20px;border-top:1px solid var(--line);font-size:13px}.row span{color:var(--muted)}.row b{text-align:right}.empty{padding:50px 24px;text-align:center;color:var(--muted);line-height:1.8;font-size:13px}.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;color:var(--muted);font-size:11px}.refresh,.page{background:#202528;border:1px solid #343a3e;border-radius:10px;padding:10px 13px;white-space:nowrap;font-size:12px}.error{border:1px solid #814f25;background:#32241b;color:#ffd8af;padding:14px;border-radius:12px;margin-bottom:16px;font-size:13px}.pages{padding:12px;display:flex;justify-content:space-between;align-items:center}.batterybar{height:6px;background:#2d3433;border-radius:8px;margin:12px 0 4px;overflow:hidden}.batterybar i{display:block;height:100%;background:var(--green)}.allvalues{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}.table-row{display:flex;justify-content:space-between;gap:12px;padding:15px 0;border-bottom:1px solid var(--line);font-size:13px}.table-row span{color:var(--muted)}.notice{margin:14px 0;color:var(--muted);font-size:12px;line-height:1.7}.detailstats{margin-top:16px}.mono{font-variant-numeric:tabular-nums}details{margin-top:18px;color:var(--muted);font-size:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}.resetmap{font:inherit;background:#232729;color:white;border:0;padding:8px;cursor:pointer}
-       @container(max-width:650px){.top{padding:23px 18px 16px}.top h1{font-size:25px}.brand{font-size:10px}.badge{font-size:10px;padding:8px}.nav{margin:0 18px 18px}.main{padding:0 18px 22px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric{padding:16px;border-radius:17px}.metric strong{font-size:26px}.layout{grid-template-columns:1fr}.map{height:370px}.allvalues{grid-template-columns:1fr}.scroll{max-height:320px}.foot{align-items:flex-start}.paneltitle{padding:16px}.row{padding:14px 16px}.grid2{gap:10px}}@container(min-width:1000px){.map{height:440px}.top h1{font-size:32px}.metric strong{font-size:31px}}
- 
-       :host{width:100%;min-width:0}ha-card{max-width:1440px;margin:auto}.top{padding:20px 24px 12px}.top h1{font-size:25px}.brand{font-size:10px}.nav{margin:0 24px 16px}.main{padding:0 24px 18px}.foot{margin-top:14px}.foot div{line-height:1.6}.cockpit{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}.hero{position:relative;min-height:350px;overflow:hidden;border-radius:20px;background:radial-gradient(ellipse at 65% 80%,#c2cdd0,#e5e9e6 75%);color:#17272d}.hero-copy{position:relative;z-index:1;padding:24px}.hero-copy small{font-size:11px;letter-spacing:2px}.hero-copy h2{font-size:36px;line-height:1.15;margin:10px 0 0;letter-spacing:-1.5px}.hero .car-image{position:absolute;width:100%;height:100%;object-fit:cover;inset:0 0 auto;pointer-events:none}.quick{display:flex;flex-direction:column;gap:12px;min-width:0}.energy{background:#18221f;border:1px solid #34463e;border-radius:18px;padding:18px}.energy-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.energy-head strong{font-size:42px;line-height:1}.energy-head strong small{font-size:16px;color:#a9bdb0}.energy-head span{font-size:12px;color:#a9bdb0}.energy p{margin:8px 0 0;font-size:12px;color:#b8c9bf}.quick-metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.quick-metrics .metric{padding:13px}.quick-metrics .metric strong{font-size:22px}.quick-metrics .metric ha-icon{display:none}.quick-metrics .label{margin-bottom:6px}.shortcut{display:flex;align-items:center;text-align:left;justify-content:space-between;width:100%;padding:15px;border-radius:15px;border:1px solid var(--line);background:#181c1e;gap:12px}.shortcut b{display:block;font-size:13px}.shortcut small{display:block;color:var(--muted);font-size:11px;margin-top:5px}.shortcut em{font-style:normal;color:var(--green)}.overview-links{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.mini-condition{display:flex;justify-content:space-around;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:13px;margin-top:14px;color:#b9c0c3;font-size:12px}.mini-condition span{white-space:nowrap}.mini-condition b{color:var(--ink)}
-       @container(max-width:700px){.top{padding:15px 16px 10px}.top h1{font-size:22px}.brand{font-size:9px;letter-spacing:2px}.nav{margin:0 16px 12px}.nav button{padding:10px 4px;font-size:12px}.main{padding:0 16px 14px}.cockpit{grid-template-columns:1fr;gap:12px}.hero{min-height:160px}.hero-copy{padding:17px}.hero-copy h2{font-size:28px;max-width:160px}.hero .car-image{width:83%;height:250px;left:20%;top:-48px;object-fit:cover}.energy{padding:13px 15px}.energy-head strong{font-size:34px}.batterybar{margin:10px 0 4px}.quick{gap:10px}.quick-metrics .metric{padding:11px 13px}.quick-metrics .metric strong{font-size:21px}.quick-metrics .label{font-size:11px}.quick-metrics .metric:nth-child(n+3){display:none}.overview-links{margin-top:10px}.shortcut{padding:12px}.shortcut small{line-height:1.5}.mini-condition{margin-top:10px;padding-top:10px;font-size:11px}.foot{font-size:10px;gap:8px}.foot .refresh{padding:9px}.map{height:310px}.metric ha-icon{margin-bottom:7px}.metric{padding:12px}.metric strong{font-size:23px}}@container(max-width:360px){.hero .car-image{left:15%;width:90%}.hero-copy h2{font-size:24px}.mini-condition{flex-wrap:wrap}.overview-links{grid-template-columns:1fr}.badge{font-size:9px}}
- 
-    .trip-days,.charge-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 10px 15px}.charge-days{max-width:480px;margin:0 auto 12px;gap:4px}.trip-day,.charge-day{max-width:54px;margin:0 auto;width:100%;min-width:0;border:1px solid transparent;border-radius:13px;padding:6px 2px;background:rgba(255,255,255,.025);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;transition:all .18s ease}.trip-day:hover,.charge-day:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.08)}.trip-day[aria-pressed="true"],.charge-day[aria-pressed="true"]{background:linear-gradient(180deg,#1d4ed8 0%,#1e40af 100%);border-color:#60a5fa;box-shadow:0 3px 10px rgba(29,78,216,.45);color:#fff}.trip-day[aria-pressed="true"] b,.charge-day[aria-pressed="true"] b{color:#fff;font-weight:700}.trip-day[aria-pressed="true"] .trip-today,.charge-day[aria-pressed="true"] .charge-today{color:#e0f2fe;font-weight:750}.trip-day[aria-pressed="true"] .trip-count,.charge-day[aria-pressed="true"] .charge-count{color:#dbeafe;font-weight:600}.trip-day[aria-pressed="true"] .trip-count ha-icon,.charge-day[aria-pressed="true"] .charge-count ha-icon{color:#dbeafe}:host([data-theme="light"]) .trip-day[aria-pressed="true"],:host([data-theme="light"]) .charge-day[aria-pressed="true"]{background:#dbeafe;border-color:#3b82f6;box-shadow:0 2px 8px rgba(59,130,246,.25);color:#1e3a8a}:host([data-theme="light"]) .trip-day[aria-pressed="true"] b,:host([data-theme="light"]) .charge-day[aria-pressed="true"] b{color:#1e3a8a}:host([data-theme="light"]) .trip-day[aria-pressed="true"] .trip-today,:host([data-theme="light"]) .charge-day[aria-pressed="true"] .charge-today{color:#1d4ed8}:host([data-theme="light"]) .trip-day[aria-pressed="true"] .trip-count,:host([data-theme="light"]) .charge-day[aria-pressed="true"] .charge-count{color:#1e40af}:host([data-theme="light"]) .trip-day[aria-pressed="true"] .trip-count ha-icon,:host([data-theme="light"]) .charge-day[aria-pressed="true"] .charge-count ha-icon{color:#1e40af}.trip-day b,.charge-day b{font-size:11px;white-space:nowrap;color:#d1d5db}.trip-today,.charge-today{height:12px;line-height:12px;font-size:10px;color:#60a5fa;font-weight:600}:host([data-theme="light"]) .trip-today,:host([data-theme="light"]) .charge-today{color:#2563eb}.trip-count,.charge-count{display:flex;align-items:center;justify-content:center;gap:3px;font-size:11px;line-height:12px;color:var(--muted)}.trip-count ha-icon{--mdc-icon-size:10px;width:10px;height:12px}.charge-count ha-icon{--mdc-icon-size:11px;width:11px;height:12px}.trip-day-heading{padding:13px 22px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.charge-row{display:flex;justify-content:space-between;align-items:flex-start;padding:14px 20px;border-top:1px solid var(--line);font-size:13px;gap:10px}.charge-meta{display:flex;align-items:flex-start;gap:12px;text-align:left;min-width:0;flex:1 1 0;overflow:hidden}.charge-meta>div{min-width:0;flex:1 1 0;overflow:hidden;text-align:left}.charge-icon-wrap,:host([data-theme="light"]) .charge-icon-wrap{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#edf4fe;color:#2563eb;flex-shrink:0;align-self:center}:host([data-theme="dark"]) .charge-icon-wrap{background:#162235;color:#60a5fa}.charge-icon-wrap.fast,:host([data-theme="light"]) .charge-icon-wrap.fast{background:#dbeafe;color:#1d4ed8}:host([data-theme="dark"]) .charge-icon-wrap.fast{background:#1e355b;color:#93c5fd}.charge-bolt{width:20px;height:20px;display:block;fill:currentColor}.charge-date{font-size:14px;font-weight:650;display:block;margin-bottom:4px;text-align:left!important;white-space:normal;overflow-wrap:anywhere}.charge-date.charge-loc-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.charge-info-sub{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);text-align:left!important;flex-wrap:wrap;max-width:100%;min-width:0}.charge-info-sub.charge-soc-line{margin-top:5px}.charge-row>.charge-meta{align-self:center}.charge-loc-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0;overflow:hidden;font-size:11px;font-weight:600;color:#60a5fa;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.28);padding:3px 8px;border-radius:7px;line-height:1.3}:host([data-theme="light"]) .charge-loc-chip{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}.charge-loc-viewport{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap}.charge-loc-text{display:inline-block;white-space:nowrap;will-change:transform}.charge-dur{color:var(--muted);font-size:12px;white-space:nowrap;flex-shrink:0}.speed-badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:-0.2px;line-height:15px;white-space:nowrap;flex-shrink:0}.speed-badge.slow,:host([data-theme="light"]) .speed-badge.slow{background:#edf4fe;color:#2563eb}:host([data-theme="dark"]) .speed-badge.slow{background:#162235;color:#60a5fa}.speed-badge.fast,:host([data-theme="light"]) .speed-badge.fast{background:#dbeafe;color:#1e40af}:host([data-theme="dark"]) .speed-badge.fast{background:#1e355b;color:#93c5fd}.merge-badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:-0.2px;line-height:15px;background:#f3e8ff;color:#6b21a8;white-space:nowrap;flex-shrink:0}:host([data-theme="dark"]) .merge-badge{background:#3b1d54;color:#e9d5ff}.charge-row .charge-soc{display:inline-flex;align-items:center;gap:4px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);color:#34d399;font-size:11.5px;font-weight:750;padding:2px 8px;border-radius:6px;white-space:nowrap;line-height:15px;flex-shrink:0}:host([data-theme="light"]) .charge-row .charge-soc{background:#d1fae5;border-color:#86efac;color:#047857}.charge-row .charge-soc.retro-mode{background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.35);color:#fbbf24}:host([data-theme="light"]) .charge-row .charge-soc.retro-mode{background:#fef3c7;border-color:#fde68a;color:#b45309}.charge-row .charge-soc-icon{--mdc-icon-size:12px !important;width:12px !important;height:12px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;line-height:0 !important;margin:0 !important;padding:0 !important;color:inherit !important;fill:currentColor !important;flex-shrink:0 !important}.charge-row .charge-soc-icon svg,.charge-row svg.charge-soc-icon{display:block !important;width:12px !important;height:12px !important;margin:auto !important} .charge-row[data-charge-record]{position:relative;overflow:hidden;touch-action:pan-y}.charge-row[data-charge-record]>.charge-meta,.charge-row[data-charge-record]>.charge-val{transition:transform .15s}.charge-swipe-open>.charge-meta,.charge-swipe-open>.charge-val{transform:translateX(-84px)}.charge-delete-action{position:absolute;right:0;top:0;bottom:0;width:76px;border:0;background:#c62828;color:#fff;font:inherit;font-weight:700;cursor:pointer}.charge-delete-action[hidden]{display:none}.charge-menu{position:relative;align-self:flex-end}.charge-menu summary{cursor:pointer;list-style:none;font-size:20px;padding:2px 10px;border-radius:8px}.charge-menu summary::-webkit-details-marker{display:none}.charge-menu button{position:absolute;right:0;top:100%;z-index:3;background:#c62828;color:#fff;border:0;border-radius:8px;padding:10px 18px;cursor:pointer;white-space:nowrap}@media(hover:none) and (pointer:coarse){.charge-menu{display:none}} .charge-val{text-align:right;flex-shrink:0;max-width:55%;display:flex;flex-direction:column;align-items:flex-end;gap:2px}.charge-val strong{font-size:14px;font-weight:700;color:var(--ink);line-height:1.25;display:flex;align-items:baseline;justify-content:flex-end;gap:3px;white-space:nowrap}.charge-val strong small{font-size:11px;font-weight:500;color:var(--muted);margin-left:2px}.charge-sub{display:block;font-size:11px;font-weight:normal;color:var(--muted);margin-top:1px;word-break:keep-all;line-height:1.2;white-space:nowrap}@media(min-width:901px){.layout:has(.trip-history){grid-template-columns:minmax(0,1.15fr) minmax(460px,1fr)!important}}@media(max-width:420px){.trip-days,.charge-days{padding-left:3px;padding-right:3px;gap:2px}.trip-day,.charge-day{border-radius:10px;padding:5px 1px}.trip-day b,.charge-day b{font-size:10px}.trip-today,.charge-today{font-size:9px;height:10px;line-height:10px}.trip-count,.charge-count{font-size:10px;line-height:10px}}
-.day-timeline-wrap{padding:10px 14px 12px;background:rgba(0,0,0,0.18);border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
-:host([data-theme="light"]) .day-timeline-wrap{background:rgba(0,0,0,0.025)}
-.day-timeline-topline{display:flex;justify-content:space-between;align-items:center;font-size:12px;flex-wrap:wrap;gap:6px}
-.day-timeline-title strong{color:var(--ink);font-weight:750;font-size:12px}
-.day-timeline-merge-sub{color:var(--muted);font-size:11px;margin-left:4px}
-.merge-toggle-badge{background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.35);font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;cursor:pointer;transition:all .15s ease}
-:host([data-theme="light"]) .merge-toggle-badge{background:#f3e8ff;color:#7e22ce;border-color:#d8b4fe}
-.merge-toggle-badge:hover{background:rgba(168,85,247,0.3);transform:translateY(-1px)}
-.merge-toggle-badge.off{background:rgba(148,163,184,0.15);color:#94a3b8;border-color:rgba(148,163,184,0.3)}
-.day-timeline-scale{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);font-weight:700;padding:0 1px;user-select:none}
-.day-timeline-rail{position:relative;width:100%;height:20px;background:rgba(255,255,255,0.05);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
-:host([data-theme="light"]) .day-timeline-rail{background:rgba(0,0,0,0.04)}
-.timeline-trip-segment{position:absolute;top:2px;bottom:2px;border-radius:4px;background:linear-gradient(135deg,#2563eb,#38bdf8);cursor:pointer;transition:all .15s ease;box-shadow:0 1px 4px rgba(37,99,235,0.3)}
-.timeline-trip-segment:hover,.timeline-trip-segment.selected{background:#ff8a18;box-shadow:0 0 10px rgba(255,138,24,0.9);z-index:5}
-.trip-grid-container{padding:12px 14px 14px;display:flex;flex-direction:column;justify-content:space-between;min-height:340px}
-.trip-grid-2x4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-@container(max-width:500px){.trip-grid-2x4{grid-template-columns:1fr;gap:6px}}
-.sleek-trip-card{background:var(--surface,rgba(255,255,255,0.03));border:1px solid var(--line);border-radius:12px;padding:9px 12px;display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:all .16s ease;text-align:left;position:relative}
-:host([data-theme="light"]) .sleek-trip-card{background:#ffffff}
-.sleek-trip-card:hover{border-color:rgba(56,189,248,0.5);background:rgba(255,255,255,0.06);transform:translateY(-1px)}
-:host([data-theme="light"]) .sleek-trip-card:hover{background:#f8fafc}
-.sleek-trip-card.selected{border-color:#ff8a18;background:rgba(255,138,24,0.1);box-shadow:0 0 0 1px #ff8a18}
-.card-top-row{display:flex;justify-content:space-between;align-items:baseline}
-.card-time{font-size:12px;font-weight:750;color:var(--ink)}
-.card-dur{font-size:11px;color:var(--muted);font-weight:500;margin-left:4px}
-.card-dist{font-size:15px;font-weight:850;color:var(--ink);letter-spacing:-0.3px;white-space:nowrap}
-.card-dist small{font-size:10.5px;font-weight:500;color:var(--muted)}
-.card-badges-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.soc-used-tag{font-size:10px;color:#6ee7b7;font-weight:600;opacity:0.95;margin-left:2px}
-:host([data-theme="light"]) .soc-used-tag{color:#166534}
-.trip-merge-badge{display:inline-flex;align-items:center;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.3);white-space:nowrap;line-height:1.2}
-:host([data-theme="light"]) .trip-merge-badge{background:#f3e8ff;color:#7e22ce;border-color:#d8b4fe}
-.panel-pagination{display:flex;justify-content:space-between;align-items:center;padding:10px 4px 0;margin-top:10px;border-top:1px solid var(--line)}
-.page-nav-btn{border:1px solid var(--line);background:rgba(255,255,255,0.04);color:var(--ink);font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:8px;cursor:pointer;transition:all .15s ease}
-:host([data-theme="light"]) .page-nav-btn{background:#f1f5f9}
-.page-nav-btn:hover:not(:disabled){background:#2563eb;color:#fff;border-color:#3b82f6}
-.page-nav-btn:disabled{opacity:0.3;cursor:not-allowed}
-.page-indicator-text{font-size:11px;font-weight:700;color:var(--muted)}
-.charge-date span{display:inline-block;white-space:nowrap}
-@container(max-width:500px){.charge-row{flex-wrap:nowrap;padding:14px}.charge-meta{flex:1 1 0;min-width:0;gap:8px}.charge-icon-wrap{width:32px;height:32px}.charge-val{max-width:46%;flex-shrink:0}.charge-row .charge-soc{max-width:100%;overflow:hidden;text-overflow:ellipsis}}
-.charge-payment-pill{align-self:flex-end;border:1px solid var(--line);border-radius:999px;background:rgba(128,128,128,.16);color:var(--muted);padding:4px 10px;font:inherit;font-size:11px;cursor:pointer;margin-bottom:3px}.charge-payment-pill:hover{background:rgba(128,128,128,.28)}
-.charge-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}.charge-actions .charge-payment-pill{margin-bottom:0}.charge-actions .charge-menu summary{line-height:20px}.charge-row .charge-payment-pill{display:inline-flex;align-items:center;padding:2px 9px;font-size:11.5px;font-weight:700;line-height:16px;letter-spacing:-.1px;border:1px solid rgba(147,197,253,.45);background:rgba(96,165,250,.2);color:#dbeafe}.charge-row .charge-payment-pill:hover{background:rgba(96,165,250,.32);color:#fff}:host([data-theme="light"]) .charge-row .charge-payment-pill{background:#dbeafe;border-color:#93c5fd;color:#1e3a8a}:host([data-theme="light"]) .charge-row .charge-payment-pill:hover{background:#bfdbfe;color:#1e3a8a}.charge-row .charge-payment-pill.needs-input,:host([data-theme="light"]) .charge-row .charge-payment-pill.needs-input{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.charge-row .charge-payment-pill.needs-input:hover,:host([data-theme="light"]) .charge-row .charge-payment-pill.needs-input:hover{background:#1e40af;border-color:#1e40af;color:#fff}.charge-actions .charge-menu{order:2;margin:0}.charge-menu summary{font-size:18px;line-height:24px;padding:0 6px}.charge-menu button{top:0;right:100%;margin-right:4px}
-@media(hover:hover) and (pointer:fine){.charge-actions{align-self:flex-end}.charge-row{padding-top:12px;padding-bottom:12px}.charge-val>.charge-sub{margin-top:0}}
-.charge-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(360px,1fr);gap:18px;align-items:start;width:100%}
-.charge-layout .battery-history{margin-bottom:0;width:100%}
-.charge-sidebar{display:flex;flex-direction:column;gap:16px;min-width:0;width:100%}
-.charge-sidebar-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px;margin-bottom:0;width:100%}
-.charge-sidebar .charge-history{width:100%}
-.charge-sidebar .charge-history .scroll{max-height:380px}
-.charge-sidebar .charge-days{max-width:100%;margin:0 0 10px;padding:0 8px 10px;width:100%}
-@container(max-width:750px){.charge-layout{display:flex;flex-direction:column;gap:16px;align-items:stretch;width:100%}.charge-sidebar{width:100%}.charge-sidebar-tiles{width:100%;gap:10px}.charge-sidebar .charge-history{width:100%}.charge-sidebar .charge-history .scroll{max-height:320px}}
-.parking-chip-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(18,96,232,0.18);color:#5ea2ff;border:1px solid rgba(18,96,232,0.35);padding:6px 14px;border-radius:22px;font-size:14.5px;font-weight:700;letter-spacing:-.3px}
-.parking-chip-badge.driving{background:rgba(19,120,69,0.22);color:#72df9b;border-color:rgba(114,223,155,0.4)}
-.parking-chip-badge .dot{width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 7px currentColor}
-.parking-chip-badge .dot.pulse{animation:pulse-dot 1.5s infinite}
-@keyframes pulse-dot{0%{transform:scale(0.9);opacity:.8}50%{transform:scale(1.3);opacity:1}100%{transform:scale(0.9);opacity:.8}}
-.parking-heading-wrap{display:flex;align-items:center;justify-content:space-between;width:100%;flex-wrap:wrap;gap:10px}
-.parking-heading-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.parking-heading-left h2{font-size:18px;margin:0}
-.parking-tiles{margin-top:18px}
-
-:host{
-  --c-load-accent:#60a5fa;
-  --c-load-accent-soft:rgba(96,165,250,0.28);
-  --c-load-ring:rgba(96,165,250,0.45);
-  --c-load-glow:0 0 14px rgba(96,165,250,0.35);
-}
-:host([data-theme="light"]){
-  --c-load-accent:#2563eb;
-  --c-load-accent-soft:rgba(37,99,235,0.20);
-  --c-load-ring:rgba(37,99,235,0.38);
-  --c-load-glow:0 0 12px rgba(37,99,235,0.25);
-}
-@keyframes carrotBorderBeamSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
-@-webkit-keyframes carrotBorderBeamSpin{from{-webkit-transform:rotate(0deg);}to{-webkit-transform:rotate(360deg);}}
-.nav{border:2px solid transparent;position:relative;border-radius:14px;transition:border-color 0.2s ease,box-shadow 0.2s ease}
-.nav>*{position:relative!important;z-index:2!important}
-:host([data-loading="true"]) .nav{
-  position:relative!important;
-  isolation:isolate!important;
-  overflow:hidden!important;
-  border-radius:14px!important;
-  border:2px solid transparent!important;
-  box-shadow:var(--c-load-glow)!important;
-}
-:host([data-loading="true"]) .nav::before{
-  content:""!important;
-  position:absolute!important;
-  top:50%!important;
-  left:50%!important;
-  width:1400px!important;
-  height:1400px!important;
-  margin-top:-700px!important;
-  margin-left:-700px!important;
-  background:conic-gradient(from 0deg,transparent 0deg,transparent 260deg,var(--c-load-accent-soft) 310deg,var(--c-load-accent) 360deg)!important;
-  animation:carrotBorderBeamSpin 1.4s linear infinite!important;
-  -webkit-animation:carrotBorderBeamSpin 1.4s linear infinite!important;
-  z-index:0!important;
-  pointer-events:none!important;
-}
-:host([data-loading="true"]) .nav::after{
-  content:""!important;
-  position:absolute!important;
-  inset:2px!important;
-  background:#181b1d!important;
-  border-radius:12px!important;
-  z-index:1!important;
-  pointer-events:none!important;
-}
-:host([data-theme="light"][data-loading="true"]) .nav::after{
-  background:#e9eef0!important;
-}
-.carrot-floating-bubble{
-  position:fixed;
-  top:max(72px,calc(env(safe-area-inset-top,0px) + 64px));
-  left:50%;
-  transform:translate(-50%,-24px) scale(0.92);
-  z-index:99998;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:6.5px;
-  min-width:66px;
-  height:38px;
-  padding:0 18px;
-  border-radius:999px;
-  background:rgba(15,23,31,0.92);
-  backdrop-filter:blur(16px);
-  -webkit-backdrop-filter:blur(16px);
-  border:1.5px solid var(--c-load-ring);
-  box-shadow:0 10px 28px rgba(0,0,0,0.55),0 0 16px var(--c-load-accent-soft);
-  pointer-events:none;
-  opacity:0;
-  visibility:hidden;
-  transition:opacity 0.28s cubic-bezier(0.16,1,0.3,1),transform 0.28s cubic-bezier(0.16,1,0.3,1),visibility 0.28s;
-}
-:host([data-theme="light"]) .carrot-floating-bubble{
-  background:rgba(255,255,255,0.92);
-  box-shadow:0 10px 24px rgba(0,0,0,0.14),0 0 12px var(--c-load-accent-soft);
-}
-:host([data-loading="true"][data-tabs-scrolled-out="true"]) .carrot-floating-bubble{
-  opacity:1;
-  visibility:visible;
-  transform:translate(-50%,0) scale(1);
-}
-.carrot-floating-bubble .bubble-dot{
-  width:7.5px;
-  height:7.5px;
-  border-radius:50%;
-  background:var(--c-load-accent);
-  box-shadow:0 0 8px var(--c-load-accent);
-  display:inline-block;
-  animation:carrotBubbleDotBounce 1.2s ease-in-out infinite;
-  -webkit-animation:carrotBubbleDotBounce 1.2s ease-in-out infinite;
-}
-.carrot-floating-bubble .bubble-dot:nth-child(1){animation-delay:-0.32s;-webkit-animation-delay:-0.32s;}
-.carrot-floating-bubble .bubble-dot:nth-child(2){animation-delay:-0.16s;-webkit-animation-delay:-0.16s;}
-.carrot-floating-bubble .bubble-dot:nth-child(3){animation-delay:0s;-webkit-animation-delay:0s;}
-@keyframes carrotBubbleDotBounce{
-  0%,80%,100%{transform:scale(0.7);opacity:0.45;}
-  40%{transform:scale(1.22);opacity:1;}
-}
-@-webkit-keyframes carrotBubbleDotBounce{
-  0%,80%,100%{-webkit-transform:scale(0.7);opacity:0.45;}
-  40%{-webkit-transform:scale(1.22);opacity:1;}
-}
-@media(prefers-reduced-motion:reduce){
-  :host([data-loading="true"]) .nav::before{animation:none!important;}
-  .carrot-floating-bubble .bubble-dot{animation:none!important;opacity:1;}
-}
-.trip-soc.trip-missing,.trip-eff.trip-missing,:host([data-theme="dark"]) .trip-soc.trip-missing,:host([data-theme="dark"]) .trip-eff.trip-missing{background:rgba(239,68,68,.12)!important;border-color:rgba(239,68,68,.4)!important;color:#fca5a5!important}:host([data-theme="light"]) .trip-soc.trip-missing,:host([data-theme="light"]) .trip-eff.trip-missing{background:#fee2e2!important;border-color:#fca5a5!important;color:#b91c1c!important}.trip-missing .soc-used-tag,:host([data-theme="light"]) .trip-missing .soc-used-tag{color:inherit!important}
-</style><div class="carrot-floating-bubble" aria-hidden="true"><span class="bubble-dot"></span><span class="bubble-dot"></span><span class="bubble-dot"></span></div><ha-card><header class="top"><div><h1>${esc(this.config?.vehicle_name||this.v?.vehicle_model||'Volkswagen MEB')}</h1></div><span class="badge ${state.key}"><i class="dot"></i>${badge}</span></header><nav class="nav">${[['overview','내 차'],['trips','주행'],['parking','위치'],['charge','충전'],['vehicle','주차 녹화']].map(([key,label])=>`<button data-tab="${key}" class="${this.tab===key?'active':''}">${label}</button>`).join('')}</nav><main class="main">${this.error||this.liveError?`<div class="error">${esc(this.error||this.liveError)}</div>`:''}${this.body(v,trip,isTrip)}<footer class="foot"><div>차량 수신기 · ${esc(v.live_status||v.cloud_status||(this.busy?'연결 확인 중…':'연결 확인 중'))}<br>최신 확인 ${time(v.live_checked_at||v.last_sync)}<br>차량 정보 수신 ${time(v.measured_at)}${this.isFromCache?' (최신 확인 중…)':''}</div><button class="refresh">${this.busy?'조회 중…':'↻ 새로고침'}</button></footer></main></ha-card>`);
+    updateView(this.shadowRoot,`<link rel="stylesheet" href="${assetBase}leaflet.css"><style>${BATTERY_LINE_CHART_CSS}${OV3_CSS}${OV_VARIANTS_CSS}</style><div class="carrot-floating-bubble" aria-hidden="true"><span class="bubble-dot"></span><span class="bubble-dot"></span><span class="bubble-dot"></span></div><ha-card class="ov3"><header class="o-top"><div class="o-id"><h1>${esc(this.config?.vehicle_name||this.v?.vehicle_model||'Volkswagen MEB')}</h1><span class="o-state ${state.key}"><i></i>${badge}</span></div><div class="o-tools"><span class="o-conn ${(v.live_status||v.cloud_status)==='ok'?'ok':''}" title="차량 정보 수신 ${esc(time(v.measured_at))}"><i></i><span>수신기 ${esc(v.live_status||v.cloud_status||'확인 중')} · ${esc(timeOnly(v.live_checked_at||v.last_sync))}</span></span><details class="o-settings"><summary aria-label="표시 설정">${cogSvg}</summary><div class="o-settings-pop"><b>표시 설정</b></div></details></div></header><nav class="nav o-tabs" aria-label="대시보드 탭">${OV_TABS.map(([key,label,ic])=>`<button data-tab="${key}" class="${this.tab===key?'active':''}" aria-current="${this.tab===key?'page':'false'}"><ha-icon icon="mdi:${ic}" aria-hidden="true"></ha-icon><span>${label}</span></button>`).join('')}</nav><main class="main o-main">${this.error||this.liveError?`<div class="error">${esc(this.error||this.liveError)}</div>`:''}${this.body(v,trip,isTrip)}</main></ha-card>`);
     this.shadowRoot.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='trips'&&this.tab!=='trips'){this.selected=null;this.tripDay=null;}if(b.dataset.tab==='charge'&&this.tab!=='charge'){this.chargeDay=null;this.batteryDay=null;}this.tab=b.dataset.tab;this.render();this.saveViewState();});
     this.setupTabsObserver();
-    const themeStyle=document.createElement('style');
-    themeStyle.textContent=`
-      .theme-control{display:flex;align-items:center;gap:8px;margin-top:14px;color:var(--muted);font-size:12px}.display-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px 20px;margin-top:14px}.display-controls .theme-control{margin-top:0}.vehicle-color-control{position:relative;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.vc-trigger{display:inline-flex;align-items:center;gap:8px;font:inherit;color:var(--ink);background:#202528;border:1px solid var(--line);border-radius:8px;padding:6px 10px 6px 8px;min-height:34px;box-sizing:border-box;cursor:pointer}.vc-trigger:focus-visible,.vc-swatch:focus-visible,.vc-swatch:focus-within,.vc-reset:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}.vc-dot{width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 0 0 1px rgba(0,0,0,.25);flex:none}.vc-pop{position:absolute;right:0;bottom:calc(100% + 8px);z-index:1100;width:228px;box-sizing:border-box;padding:12px;border-radius:12px;background:#202528;border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.35)}.vc-pop[hidden]{display:none}.vc-swatches{display:grid;grid-template-columns:repeat(5,32px);justify-content:space-between;gap:10px 0}.vc-swatch{position:relative;display:block;width:32px;height:32px;padding:0;border-radius:50%;border:0;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),0 0 0 1px rgba(0,0,0,.3);cursor:pointer;overflow:hidden}.vc-swatch[aria-pressed="true"]{box-shadow:0 0 0 2px #202528,0 0 0 4px #3b82f6}.vc-custom{background:conic-gradient(#ef4444,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#a855f7,#ef4444)}.vc-custom[style*="--c"]{background:var(--c)}.vc-custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}.vc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.vc-foot small{color:var(--muted);font-size:11px}.vc-reset{font:inherit;font-size:12px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}:host([data-theme="light"]) .vc-trigger,:host([data-theme="light"]) .vc-pop{background:#fff}:host([data-theme="light"]) .vc-swatch[aria-pressed="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px #2563eb}:host([data-theme="light"]) .vc-pop{box-shadow:0 12px 32px rgba(15,23,42,.16)}.theme-control select{font:inherit;color:var(--ink);background:#202528;border:1px solid var(--line);border-radius:8px;padding:7px;min-height:34px}
-      :host([data-theme="dark"]){color-scheme:dark}
-      :host([data-theme="light"]){color-scheme:light;--ink:#1b292f;--muted:#5b686e;--line:#d6dfe2;--green:#187845;--orange:#b85a00}
-      :host([data-theme="light"]) ha-card{background:#f6f8f9;border-color:var(--line)}
-      :host([data-theme="light"]) .nav,:host([data-theme="light"]) .shortcut{background:#e9eef0}
-      :host([data-theme="light"]) .nav button.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px #17272d18}
-      :host([data-theme="light"]) .metric{background:linear-gradient(145deg,#fff,#f0f4f5)}
-      :host([data-theme="light"]) .panel{background:#fff}
-      :host([data-theme="light"]) .energy,:host([data-theme="light"]) .badge{background:#e6f2ea;border-color:#bed7c7}
-      :host([data-theme="light"]) .energy-head span,:host([data-theme="light"]) .energy-head small,:host([data-theme="light"]) .energy p,:host([data-theme="light"]) .metric small,:host([data-theme="light"]) .mini-condition,:host([data-theme="light"]) .legend{color:var(--muted)}
-      :host([data-theme="light"]) .badge.dim{color:#58666d;background:#e5eaed}
-      :host([data-theme="light"]) .batterybar{background:#cbdcd1}
-      :host([data-theme="light"]) .tripbtn.selected{background:#fff0df}
-      :host([data-theme="light"]) .refresh,:host([data-theme="light"]) .page,:host([data-theme="light"]) select{background:#fff;border-color:var(--line)}
-      :host([data-theme="light"]) .error{background:#fff0e0;color:#773e10;border-color:#d8a574}
-      :host([data-theme="light"]) .map{background:#e6ebed}
-      :host([data-theme="light"]) .map .leaflet-tile-pane{filter:none}
-      :host([data-theme="light"]) .leaflet-bar a,:host([data-theme="light"]) .resetmap{background:#fff!important;color:#1b292f!important;border-color:#cbd5da!important}
-      :host([data-theme="light"]) .pin-dot,:host([data-theme="light"]) .pin-vehicle{box-shadow:0 0 0 1px rgba(0,0,0,0.18),0 2px 5px rgba(0,0,0,0.25)}
-      :host([data-theme="light"]) .legend-dot{border-color:rgba(0,0,0,0.15);box-shadow:0 1px 2px rgba(0,0,0,0.15)}
-      :host([data-theme="light"]) .legend-dot.both::after{border-color:#fff}
-      .est-line{stroke:#cbd5e1}.est-case{stroke:#0c0e10}
-      :host([data-theme="light"]) .est-line{stroke:#475569}:host([data-theme="light"]) .est-case{stroke:#fff}
-      .pin-dot.start.est{background:#fff;border-color:#10b981}
-      .est-note{display:flex;gap:8px;align-items:flex-start;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
-      .est-key{flex:none;width:26px;height:8px;margin-top:5px}.est-key path{fill:none;stroke:#cbd5e1;stroke-width:3;stroke-linecap:round;stroke-dasharray:.1 6}
-      :host([data-theme="light"]) .est-key path{stroke:#475569}
-      :host([data-theme="dark"]) .pin-dot,:host([data-theme="dark"]) .pin-vehicle{box-shadow:0 0 0 1px rgba(0,0,0,0.7),0 3px 8px rgba(0,0,0,0.65)}
-      :host([data-theme="light"]) .pin{background:#72df9b}
-      :host([data-theme="light"]) .pin.end{background:#ff8a18}
-      :host([data-theme="light"]) .parking-chip-badge{background:#e8f0fe;color:#1a73e8;border-color:#bad3fb}
-      :host([data-theme="light"]) .parking-chip-badge.driving{background:#e6f7ec;color:#187845;border-color:#a3e2b9}
-    `;
-    themeStyle.textContent+=`
-      .mini-condition .aux-sib b::before,.mini-condition .aux-battery b::before{content:"";display:inline-block;height:8px;vertical-align:.05em}
-      .mini-condition .aux-sib b::before{width:0;margin:0 0 0 6px}
-      .mini-condition .aux-battery b::before{width:8px;border-radius:50%;margin:0 4px 0 6px;background:transparent}
-      .mini-condition .aux-battery b[data-aux="none"]::before{width:0;margin:0 0 0 6px}
-      .mini-condition .aux-battery b[data-aux="ok"]::before{background:#22c55e}
-      .mini-condition .aux-battery b[data-aux="caution"]{color:#fbbf24}.mini-condition .aux-battery b[data-aux="caution"]::before{background:#f59e0b}
-      .mini-condition .aux-battery b[data-aux="warn"]{color:#f87171}.mini-condition .aux-battery b[data-aux="warn"]::before{background:#ef4444}
-      .mini-condition .aux-battery b[data-aux="unknown"]{color:var(--muted,#8b949e)}.mini-condition .aux-battery b[data-aux="unknown"]::before{background:var(--muted,#8b949e);opacity:.6}
-      .mini-condition .aux-battery small.aux-age{font-size:11px;color:var(--muted,#8b949e);margin-left:6px;font-weight:500}
-      :host([data-theme="light"]) .mini-condition .aux-battery b[data-aux="caution"]{color:#b45309}
-      :host([data-theme="light"]) .mini-condition .aux-battery b[data-aux="warn"]{color:#dc2626}
-      .hero{background:#777b80;color:#fff;min-height:280px;display:flex;flex-direction:column;border:0;min-width:0}
-      .hero-copy{padding:16px 20px 0}.hero-copy h2{font-size:28px;margin:0;max-width:none}
-      .hero .vehicle3d,.hero .vehicle3d .v3d-stage{pointer-events:auto}.hero .hero-copy{pointer-events:none}
-      .vehicle3d{position:relative;overflow:hidden}.vehicle3d .v3d-fallback{display:block;width:100%;height:100%;object-fit:contain}.vehicle3d .v3d-stage{position:absolute;inset:0}
-      .hero .car-image{position:static;inset:auto;width:100%;max-width:100%;height:250px;object-fit:contain;object-position:center;display:block;min-width:0;flex-shrink:0;padding:12px}
-      .badge.parked{background:#363b40;color:#e0e3e5}.badge.driving{background:#133960;color:#83bdff}.badge.charging{background:#173e29;color:#83e2a4}.badge.offline{background:#483c13;color:#ffe17b}
-      .badge.stale,.badge.unknown,.badge.offline,.badge.connection_unknown{background:#49391e;color:#ffdc91}
-      :host([data-theme="light"]) .badge.parked{background:#e4e7e9;color:#4b555b}:host([data-theme="light"]) .badge.driving{background:#e0edff;color:#1356a2}:host([data-theme="light"]) .badge.charging{background:#e2f2e7;color:#156332}:host([data-theme="light"]) .badge.offline{background:#fff1bd;color:#745400}
-      :host([data-theme="light"]) .badge.stale,:host([data-theme="light"]) .badge.unknown,:host([data-theme="light"]) .badge.offline,:host([data-theme="light"]) .badge.connection_unknown{background:#fff1bd;color:#745400}
-      .energy{background:linear-gradient(90deg,#28583c 0 var(--soc),#18221f var(--soc) 100%);min-height:110px;display:flex;align-items:center}.energy-head{width:100%}
-      :host([data-theme="light"]) .energy{background:linear-gradient(90deg,#b8dec6 0 var(--soc),#e8eeeb var(--soc) 100%)}
-      .nav{margin:0 16px 12px}.theme-control{justify-content:flex-end}
-      @container(max-width:700px){.hero{min-height:190px}.hero-copy{padding:12px 16px 0}.hero-copy h2{font-size:24px}.hero .car-image{height:155px;width:100%;padding:5px 12px}.hero .car-image.vehicle3d{height:195px}.energy{min-height:95px}}
-    `;
-    themeStyle.textContent+=`
-      .hero{background:#343b42;color:var(--ink);border:0}
-      :host([data-theme="light"]) .hero{background:#f0f2f4}
-      .energy,:host([data-theme="light"]) .energy{background:linear-gradient(90deg,#1260e8 0 var(--soc),#0c43ad var(--soc) 100%);color:#fff;border:0;min-height:115px}
-      .energy-head .soc-value{display:flex;align-items:baseline;gap:8px;white-space:nowrap;flex-wrap:nowrap;font-size:48px;color:#fff}
-      .energy-head .soc-value small,:host([data-theme="light"]) .energy-head .soc-value small{display:inline;font-size:24px;color:#fff}
-      .battery-label{display:flex;align-items:center;gap:10px;min-width:0}.energy-head .battery-label span,:host([data-theme="light"]) .energy-head .battery-label span{font-size:24px;font-weight:650;color:#fff;word-break:keep-all}.battery-label ha-icon{--mdc-icon-size:26px;--iron-icon-width:26px;--iron-icon-height:26px;width:26px;height:26px;color:#fff;fill:#fff;flex-shrink:0}
-      .quick-metrics .metric.charge-eta strong{font-size:20px;line-height:1.4}
-      :host([data-theme="light"]) ha-card{background:#fff}
-      :host([data-theme="light"]) .nav button.active{color:#1260e8}
-      @container(max-width:700px){.energy{min-height:100px}.energy-head .soc-value{font-size:44px}.battery-label ha-icon{--mdc-icon-size:22px;--iron-icon-width:22px;--iron-icon-height:22px;width:22px;height:22px}.battery-label{gap:6px}.energy-head .battery-label span,:host([data-theme="light"]) .energy-head .battery-label span{font-size:20px}.energy-head .soc-value{font-size:36px;gap:4px}.energy-head .soc-value small{font-size:20px}.quick-metrics .metric.charge-eta strong{font-size:17px}}
-    `;
-    themeStyle.textContent+=`
-      .shortcut{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr auto;padding:10px 10px 10px 14px;gap:12px;overflow:hidden;min-height:124px;align-items:stretch}
-      .shortcut>span{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:flex-start;min-width:0;padding-top:2px}
-      .shortcut>span b{font-size:15px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .shortcut>span small{font-size:11px;line-height:1.35;margin-top:4px;color:var(--muted)}
-      .shortcut>em{grid-column:1;grid-row:2;padding:0;align-self:end;font-size:11.5px;font-weight:600;padding-bottom:2px}
-      .mini-map{grid-column:2;grid-row:1/3;height:100%;width:100%;min-height:104px;max-width:none;max-height:none;aspect-ratio:auto;align-self:stretch;justify-self:stretch;border-radius:12px;overflow:hidden;pointer-events:none;background:#e5e9e7;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08)}
-      .mini-map .leaflet-control-attribution{font-size:7px}
-      :host([data-theme="dark"]) .mini-map{background:#20262b}
-      :host([data-theme="dark"]) .mini-map .leaflet-tile-pane{filter:grayscale(1) invert(.91) hue-rotate(180deg) brightness(.8)}
-      :host([data-theme="light"]) .mini-map .leaflet-tile-pane{filter:none}
-      .overview-links{gap:12px}
-
-      @container (min-width: 820px) {
-        .cockpit.desktop-balanced-cockpit{display:grid;grid-template-columns:minmax(320px,1.05fr) minmax(380px,1.35fr);gap:16px 20px;align-items:stretch;margin-bottom:0}
-        .overview-col-visual{display:flex;flex-direction:column;gap:14px;min-width:0;height:100%}
-        .overview-col-visual .hero{flex:1;min-height:340px;display:flex;flex-direction:column;justify-content:space-between;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);background:#181d22;margin:0}
-        :host([data-theme="light"]) .overview-col-visual .hero{background:#f0f3f5;border-color:var(--line)}
-        .overview-col-visual .hero-copy{padding:22px 24px 0}
-        .overview-col-visual .hero-copy h2{font-size:30px;letter-spacing:-0.5px;line-height:1.2}
-        .overview-col-visual .hero .car-image{max-height:250px;width:100%;object-fit:contain;object-position:center;margin:auto 0;padding:12px 18px}
-        .overview-col-visual .mini-condition{display:flex;justify-content:space-around;align-items:center;gap:10px;padding:14px 18px;margin-top:0;border-top:none;border-radius:16px;border:1px solid var(--line);background:#14171a;font-size:12.5px;color:#9ca3af}
-        :host([data-theme="light"]) .overview-col-visual .mini-condition{background:#ffffff;border-color:var(--line);color:#5b686e}
-        .overview-col-visual .mini-condition span b{font-weight:700;color:var(--ink);font-size:13.5px;margin-left:2px}
-        .overview-col-telemetry{display:flex;flex-direction:column;gap:12px;min-width:0}
-        .overview-col-telemetry .energy,.overview-col-telemetry .energy.is-charging{margin:0}
-        .overview-col-telemetry .quick-metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-        .overview-col-telemetry .overview-links{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:0}
-        .overview-col-telemetry .shortcut{min-height:124px}
-        .overview-col-telemetry .mini-map{min-height:104px}
-      }
-
-      @container (min-width: 520px) and (max-width: 819px) {
-        .overview-links{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-      }
-
-      @container (max-width: 819px) {
-        .cockpit.desktop-balanced-cockpit{display:flex;flex-direction:column;gap:12px}
-        .overview-col-visual,.overview-col-telemetry{display:contents}
-        .hero{order:1}
-        .energy{order:2}
-        .quick-metrics{order:3}
-        .overview-links{order:4;margin-top:2px}
-        .shortcut{padding:10px 10px 10px 14px;min-height:118px}
-        .mini-map{min-height:98px}
-        .mini-condition{order:5;margin-top:4px}
-      }
-
-      @container (max-width: 700px) {
-        .overview-links{grid-template-columns:1fr}
-        .shortcut{padding:10px 10px 10px 12px;min-height:116px}
-        .mini-map{min-height:96px}
-        .shortcut b{font-size:14px}
-        .shortcut>em{font-size:11.5px}
-        .shortcut small{font-size:11px}
-      }
-    `;
-    themeStyle.textContent+=`
-      :host([data-theme="light"]) .shortcut{background:#dceaff;border-color:#d4e4fc}
-      :host([data-theme="dark"]) .shortcut{background:#203b5e;border-color:#284363}
-      .shortcut b{font-size:15px;line-height:1.3}.shortcut small{font-size:11px;margin-top:4px}
-      .shortcut em{color:#75baff}:host([data-theme="light"]) .shortcut em{color:#1260e8}
-      .tiles .metric,:host([data-theme="light"]) .tiles .metric{background:rgba(18,96,232,.5);border-color:rgba(18,96,232,.3);color:var(--ink)}
-      .tiles .metric .label,.tiles .metric small,.tiles .metric ha-icon,:host([data-theme="light"]) .tiles .metric small{color:var(--ink)}
-      .tripbtn.selected,:host([data-theme="light"]) .tripbtn.selected{background:rgba(18,96,232,.05);border-left:3px solid #1260e880;color:#173958}
-      :host([data-theme="dark"]) .tripbtn.selected{background:rgba(18,96,232,.18);color:#fff}
-      .tripbtn.selected small{color:inherit}
-      .parking-heading{background:rgba(18,96,232,.5);color:var(--ink)}.parking-heading .sub{color:inherit}
-    `;
-    themeStyle.textContent+=`
-      :host([data-theme="light"]) .tiles .metric,
-      :host([data-theme="light"]) .parking-heading,
-      :host([data-theme="light"]) .tripbtn.selected{background:#dceaff;border-color:#d4e4fc;color:var(--ink)}
-      :host([data-theme="dark"]) .tiles .metric,
-      :host([data-theme="dark"]) .parking-heading,
-      :host([data-theme="dark"]) .tripbtn.selected{background:#203b5e;border-color:#284363;color:var(--ink)}
-    `;
-    themeStyle.textContent+=`
-.battery-history{background:var(--panel,#1d1d20);border:1px solid var(--line);border-radius:24px;padding:26px;margin-bottom:20px;color:var(--ink)}
-:host([data-theme="light"]) .battery-history{background:#f3f5f8}.battery-history-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.battery-page-controls{display:flex;gap:8px}.battery-page-controls button{width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer}.battery-page-controls button svg{display:block;width:18px;height:18px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.battery-page-controls button:disabled{color:var(--muted);background:var(--line);opacity:.3;cursor:default}.battery-page-controls button:focus-visible{outline:2px solid #479cff;outline-offset:2px}.battery-history h2{margin:0;font-size:21px}.demo-note,.chart-key{font-size:11px;color:var(--muted)}.usage-total{padding:16px 0 24px;display:flex;flex-direction:column}.usage-total strong{font-size:46px}.usage-total span{font-size:17px;color:var(--muted)}.history-plot{position:relative;padding-right:45px}.week-bars,.hours{height:160px;display:flex;gap:12px;border-bottom:1px solid #8885;background:repeating-linear-gradient(to top,transparent 0,transparent calc(50% - 1px),#8884 calc(50% - 1px),#8884 50%)}.week-bars button{position:relative;flex:1;background:none;border:0;padding:0 10px;display:flex;align-items:flex-end}.week-bars i{display:block;width:100%;background:var(--bar);border-radius:7px 7px 0 0}.week-bars button[aria-pressed="true"]{color:var(--bar)}.week-bars button span{position:absolute;top:100%;left:0;right:0;text-align:center;padding-top:8px;font-size:14px}.week-bars small{display:block;font-size:10px}.axis{position:absolute;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted)}.history-plot+.chart-key{margin-top:48px}.battery-history h3{font-size:14px;margin-top:28px}.hours{gap:4px;height:160px}.hour{position:relative;flex:1;display:flex;align-items:flex-end}.hour i{width:100%;background:#77777f;border-radius:3px 3px 0 0}.hour.parked i{opacity:.4}.hour.charging{background:#54ce6530;border-top:4px solid #5ad46d}.hour.charging i{background:#5ad46d}.hour em{position:absolute;top:-22px;width:100%;text-align:center;color:#5ad46d;font-size:24px}.hours-label{display:flex;justify-content:space-between;padding-right:45px;font-size:11px;color:var(--muted);margin-top:8px}.usage-stats{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);margin-top:20px;padding-top:18px;color:var(--muted);font-size:13px}.usage-stats strong{display:block;font-size:25px;color:var(--ink);margin-top:8px}@container(max-width:700px){.battery-history{padding:18px}.week-bars{gap:4px}.week-bars button{padding:0 4px}.usage-stats strong{font-size:22px}.hours{gap:2px}}
-    `;
-    themeStyle.textContent+=`
-      .energy{position:relative;overflow:visible;margin:12px 0 16px}
-      .energy.is-charging{margin:32px 0 40px !important}
-      @container(max-width:700px){.energy.is-charging{margin:30px 0 38px !important}}
-      .energy.is-charging,:host([data-theme="light"]) .energy.is-charging{background:linear-gradient(90deg,#198346 0 var(--soc),#11562f var(--soc) 100%)}
-      .energy.is-low,:host([data-theme="light"]) .energy.is-low,
-      .energy.soc-low,:host([data-theme="light"]) .energy.soc-low{background:linear-gradient(90deg,#e5a50a 0 var(--soc),#5c3809 var(--soc) 100%)}
-      .energy.is-critical,:host([data-theme="light"]) .energy.is-critical,
-      .energy.soc-critical,:host([data-theme="light"]) .energy.soc-critical{background:linear-gradient(90deg,#dc2626 0 var(--soc),#6b1414 var(--soc) 100%)}
-      .energy.is-low .battery-head-icon,.energy.soc-low .battery-head-icon,
-      .energy.is-critical .battery-head-icon,.energy.soc-critical .battery-head-icon{filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5))}
-      .sweep-overlay{position:absolute;inset:0;border-radius:18px;overflow:hidden;pointer-events:none;z-index:2}
-      .sweep-clipper{position:absolute;top:0;left:0;bottom:0;width:var(--soc);overflow:hidden}
-      .sweep-beam{position:absolute;top:0;left:-60%;width:60%;height:100%;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,0.08) 30%,rgba(255,255,255,0.45) 50%,rgba(255,255,255,0.08) 70%,transparent 100%);filter:blur(1px);animation:chargeSweep 2.2s cubic-bezier(0.4,0,0.2,1) infinite}
-      .sweep-beam.fast{animation:chargeSweep 2.2s cubic-bezier(0.4,0,0.2,1) infinite !important}
-      .sweep-beam.slow{animation:chargeSweep 4.4s cubic-bezier(0.4,0,0.2,1) infinite !important}
-      .sweep-beam.driving,.energy.is-driving .sweep-beam{width:60%!important;height:100%!important;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,0.1) 20%,rgba(255,255,255,0.75) 50%,rgba(255,255,255,0.1) 80%,transparent 100%)!important;filter:blur(1px)!important;animation:driveSweep 2.2s cubic-bezier(0.4,0,0.2,1) infinite!important}
-      @keyframes chargeSweep{0%{left:-60%;opacity:0.15}20%{opacity:1}80%{opacity:1}100%{left:100%;opacity:0.1}}
-      @keyframes driveSweep{0%{left:100%;opacity:0.1}15%{opacity:1}85%{opacity:1}100%{left:-60%;opacity:0.1}}
-      .charge-marker{position:absolute;top:-6px;bottom:-6px;width:2px;background:rgba(255,255,255,0.9);box-shadow:0 0 5px rgba(255,255,255,0.4);z-index:4;pointer-events:none;border-radius:999px}
-      .charge-marker.marker-80{left:80%;transform:translateX(-50%)}
-      .charge-marker.marker-100{left:100%;transform:translateX(-100%)}
-      .charge-marker::before{content:attr(data-top);position:absolute;bottom:100%;right:5px;left:auto;transform:none;margin-bottom:2px;font-size:11px;font-weight:700;letter-spacing:-0.3px;color:#4ade80;text-shadow:0 1px 3px rgba(0,0,0,0.9);white-space:nowrap;text-align:right}
-      .charge-marker::after{content:attr(data-bottom);position:absolute;top:100%;right:4px;left:auto;transform:none;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:-0.2px;color:#f8fafc;background:rgba(15,23,42,0.92);backdrop-filter:blur(4px);padding:1.5px 7px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.35)}
-      :host([data-theme="light"]) .charge-marker::before{color:#156332;text-shadow:none}
-      :host([data-theme="light"]) .charge-marker::after{color:#1e293b;background:rgba(255,255,255,0.95);border-color:rgba(0,0,0,0.12);box-shadow:0 2px 6px rgba(0,0,0,0.08)}
-      .marker-cap{position:absolute;left:50%;transform:translateX(-50%);width:4px;height:4px;padding:0 !important;margin:0 !important;box-sizing:border-box !important;border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(74,222,128,0.7)}
-      .marker-cap.cap-top{top:-2px}
-      .marker-cap.cap-bottom{bottom:-2px}
-      .energy-head{position:relative;z-index:5}
-      .energy-head.charging-left{display:flex;align-items:center;justify-content:flex-start;position:relative;z-index:5}
-      .energy-head.charging-left .charge-info-stack{display:flex;flex-direction:column;gap:1px}
-      .energy-head.charging-left .charge-status-label{font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:13px;font-weight:700;color:rgba(255,255,255,0.95);letter-spacing:0.3px;text-shadow:0 1px 2px rgba(0,0,0,0.35)}
-      :host([data-theme="light"]) .energy-head.charging-left .charge-status-label{color:#ffffff}
-      .energy-head .soc-value,.energy-head.charging-left .soc-value{font-family:Inter,Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif !important;display:flex;align-items:baseline;gap:4px;font-size:48px;font-weight:900;color:#fff;line-height:1;letter-spacing:-1px}
-      .energy-head .soc-value small,.energy-head.charging-left .soc-value small{font-family:Inter,Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif !important;font-size:24px;font-weight:700;color:#fff;letter-spacing:normal}
-      .energy-head .battery-label{display:flex;align-items:center;gap:10px}
-      .energy-head .battery-label span,:host([data-theme="light"]) .energy-head .battery-label span{font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:22px;font-weight:700;color:#fff;letter-spacing:-0.3px}
-      .battery-head-icon{--mdc-icon-size:26px !important;--iron-icon-width:26px !important;--iron-icon-height:26px !important;width:26px !important;height:26px !important;color:#ffffff !important;fill:#ffffff !important;flex-shrink:0;opacity:0.95;filter:drop-shadow(0 0 4px rgba(255,255,255,0.4));display:inline-flex;align-items:center;justify-content:center}
-      :host([data-theme="light"]) .battery-head-icon{color:#ffffff !important;fill:#ffffff !important}
-      .charge-head-bolt{width:26px;height:34px;fill:#4ade80 !important;flex-shrink:0;margin-right:8px;filter:drop-shadow(0 0 6px rgba(74,222,128,0.6))}
-      :host([data-theme="light"]) .charge-head-bolt{fill:#4ade80 !important}
-      @container(max-width:700px){
-        .energy-head .soc-value,.energy-head.charging-left .soc-value{font-size:38px !important}
-        .energy-head .soc-value small,.energy-head.charging-left .soc-value small{font-size:20px !important}
-        .energy-head .battery-label span{font-size:18px !important}
-        .battery-head-icon{--mdc-icon-size:22px !important;--iron-icon-width:22px !important;--iron-icon-height:22px !important;width:22px !important;height:22px !important}
-        .charge-head-bolt{width:22px;height:30px;margin-right:6px}
-        .quick-metrics .metric:nth-child(n+3){display:block !important}
-      }
-      .quick-metrics .metric.charge-power strong{color:#4ade80 !important}
-      :host([data-theme="light"]) .quick-metrics .metric.charge-power strong{color:#16a34a !important}
-      .charge-head-main{display:flex;align-items:center;gap:12px}
-      .charge-status-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px}
-      .charge-power-tag{display:inline-flex;align-items:center;font-family:Inter,Pretendard,sans-serif;font-size:12px;font-weight:750;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,0.35);color:#ffffff !important;border:1px solid rgba(255,255,255,0.22)}
-      :host([data-theme="light"]) .charge-power-tag{background:rgba(0,0,0,0.35) !important;color:#ffffff !important;border-color:rgba(255,255,255,0.22) !important}
-      .range-sub-c3{display:flex !important;align-items:center !important;gap:4px !important;margin-top:4px !important;font-size:12px !important;color:#ffffff !important;font-weight:550 !important;letter-spacing:-0.2px !important}
-      .range-sub-c3 span,.range-sub-c3 b,:host([data-theme="light"]) .energy-head .range-sub-c3,:host([data-theme="light"]) .energy-head .range-sub-c3 span,:host([data-theme="light"]) .energy-head .range-sub-c3 b{color:#ffffff !important}
-      .range-sub-c3 b{font-weight:750 !important}
-      .soc-stack-c3{display:flex !important;flex-direction:column !important;align-items:flex-end !important}
-      .quick-metrics .metric.charge-eta{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
-      .quick-metrics .metric.charge-eta strong{font-size:21px;font-weight:750;letter-spacing:-0.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .quick-metrics .metric.charge-eta .hint{font-size:11px;font-weight:550;color:#94a3b8;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      :host([data-theme="light"]) .quick-metrics .metric.charge-eta .hint{color:#64748b}
-      .quick-metrics .metric.lock-metric{display:flex !important;flex-direction:column !important;justify-content:space-between !important;position:relative !important;overflow:hidden !important;border-radius:16px;min-width:0;transition:all 0.25s ease !important;cursor:default !important}
-      .quick-metrics .metric.lock-metric ha-icon{display:inline-flex !important;width:18px !important;height:18px !important;--mdc-icon-size:18px !important}
-      .quick-metrics .metric.lock-metric .label{font-size:11.5px !important;color:var(--muted) !important;margin-bottom:2px !important;display:block !important}
-      .quick-metrics .metric.lock-metric .lock-val-row{display:flex !important;align-items:center !important;gap:9px !important;margin:2px 0 6px !important}
-      .quick-metrics .metric.lock-metric .lock-icon-badge{width:32px !important;height:32px !important;border-radius:50% !important;display:flex !important;align-items:center !important;justify-content:center !important;flex-shrink:0 !important;margin:0 !important;padding:0 !important;line-height:0 !important;box-sizing:border-box !important;transition:all 0.2s ease !important}
-      .quick-metrics .metric.lock-metric .lock-icon-badge ha-icon{display:flex !important;align-items:center !important;justify-content:center !important;width:18px !important;height:18px !important;--mdc-icon-size:18px !important;margin:0 !important;padding:0 !important;line-height:0 !important;transform:translateY(0.75px) !important}
-      .quick-metrics .metric.lock-metric .lock-icon-badge ha-icon svg,.quick-metrics .metric.lock-metric .lock-icon-badge svg{display:block !important;width:18px !important;height:18px !important;margin:0 auto !important;padding:0 !important}
-      .quick-metrics .metric.lock-metric .lock-val{font-size:22px !important;font-weight:800 !important;letter-spacing:-0.4px !important;line-height:1.2 !important;display:inline-block !important;margin:0 !important}
-      .quick-metrics .metric.lock-metric .hint{font-size:11px !important;font-weight:550 !important;margin-top:4px !important;line-height:1.3 !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}
-      .metric.lock-metric.is-locked .lock-icon-badge{background:rgba(255,255,255,0.08) !important;color:var(--ink,#ffffff) !important;border:1px solid rgba(255,255,255,0.12) !important}
-      :host([data-theme="light"]) .metric.lock-metric.is-locked .lock-icon-badge{background:rgba(0,0,0,0.06) !important;color:#0f172a !important;border:1px solid rgba(0,0,0,0.08) !important}
-      .metric.lock-metric.is-locked .lock-val,.metric.lock-metric.is-locked .locked-text{color:var(--ink,#ffffff) !important}
-      :host([data-theme="light"]) .metric.lock-metric.is-locked .lock-val,:host([data-theme="light"]) .metric.lock-metric.is-locked .locked-text{color:#0f172a !important}
-      .metric.lock-metric.is-locked .hint{color:var(--muted) !important}
-      .metric.lock-metric.mode-charging.is-unlocked .lock-icon-badge{background:rgba(16,185,129,0.16) !important;color:#34d399 !important;border:1px solid rgba(52,211,153,0.35) !important}
-      :host([data-theme="light"]) .metric.lock-metric.mode-charging.is-unlocked .lock-icon-badge{background:#dcfce7 !important;color:#15803d !important;border:1px solid rgba(22,163,74,0.35) !important}
-      .metric.lock-metric.mode-charging.is-unlocked .lock-val,.metric.lock-metric.mode-charging.is-unlocked .unlocked-text{color:#34d399 !important}
-      :host([data-theme="light"]) .metric.lock-metric.mode-charging.is-unlocked .lock-val,:host([data-theme="light"]) .metric.lock-metric.mode-charging.is-unlocked .unlocked-text{color:#15803d !important}
-      .metric.lock-metric.mode-charging.is-unlocked .hint{color:#34d399 !important}
-      :host([data-theme="light"]) .metric.lock-metric.mode-charging.is-unlocked .hint{color:#15803d !important}
-      .metric.lock-metric.mode-parked.is-unlocked .lock-icon-badge{background:rgba(56,189,248,0.16) !important;color:#38bdf8 !important;border:1px solid rgba(56,189,248,0.35) !important}
-      :host([data-theme="light"]) .metric.lock-metric.mode-parked.is-unlocked .lock-icon-badge{background:#e0f2fe !important;color:#0284c7 !important;border:1px solid rgba(2,132,199,0.35) !important}
-      .metric.lock-metric.mode-parked.is-unlocked .lock-val,.metric.lock-metric.mode-parked.is-unlocked .unlocked-text{color:#38bdf8 !important}
-      :host([data-theme="light"]) .metric.lock-metric.mode-parked.is-unlocked .lock-val,:host([data-theme="light"]) .metric.lock-metric.mode-parked.is-unlocked .unlocked-text{color:#0284c7 !important}
-      .metric.lock-metric.mode-parked.is-unlocked .hint{color:#38bdf8 !important}
-      :host([data-theme="light"]) .metric.lock-metric.mode-parked.is-unlocked .hint{color:#0284c7 !important}
-    `;
-    themeStyle.textContent+=`.battery-history{padding:20px;margin-bottom:16px}.usage-total{padding:8px 0 14px}.usage-total strong{font-size:36px}.usage-total span{font-size:14px}.week-bars{height:110px}.week-bars button{justify-content:center}.week-bars i{max-width:42px}.hours{height:110px}.battery-history h3{margin-top:16px}.usage-stats{margin-top:12px;padding-top:12px}.usage-stats strong{font-size:22px}.chart-key{margin-bottom:10px}
-`;
-    themeStyle.textContent+=`.hour.driving i{background:#bbc7d8;opacity:1}.hour.parked i{background:linear-gradient(180deg,#8e8e93,#c7c7cc);opacity:1}.hour.charging i{background:#5ad46d;opacity:1}`;
-    themeStyle.textContent+=`.usage-total strong{display:flex;align-items:baseline;gap:10px;white-space:nowrap}.usage-total .usage-caption{font-size:.55em;font-weight:600;color:inherit}.week-bars i{border-radius:10px 10px 3px 3px}.hour i{border-radius:7px 7px 2px 2px}.hour.charging{border-top:0;border-radius:7px 7px 0 0}.hour.charging:before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:#5ad46d;border-radius:999px}.hour em{top:-18px;left:50%;width:30px;height:38px;transform:translateX(-50%);z-index:2;line-height:0;pointer-events:none}.hour em svg{display:block;width:100%;height:100%}@container(max-width:700px){.hour em{width:22px;height:29px;top:-14px}}`;
-    themeStyle.textContent+=`.hour.last-known i{background:linear-gradient(180deg,#8e8e93,#c7c7cc);opacity:1}.hour.charging{background:rgba(90,212,109,.18)}.hour.charging i{background:#5ad46d;opacity:1}`;
-    themeStyle.textContent+=`
-.battery-history{--park-base:#49525e;--park-stripe:#5d6876;--bolt-outline:#17201b}
-:host([data-theme="light"]) .battery-history{--park-base:#ced4dc;--park-stripe:#b7c0cd;--bolt-outline:#fff}
-.hour.driving i{background:linear-gradient(180deg,#378bdd,#73b8ea);opacity:1}
-.hour.parked i,.hour.last-known i{background:linear-gradient(180deg,#8e8e93,#c7c7cc);opacity:1}
-.hour.soc-low i{background:linear-gradient(180deg,#f28b32,#ffc46b)}
-.hour.soc-critical i{background:linear-gradient(180deg,#ed4c53,#ff9092)}
-.hour.parked.soc-low i,.hour.last-known.soc-low i{background:linear-gradient(180deg,#f28b32,#ffc46b)}
-.hour.parked.soc-critical i,.hour.last-known.soc-critical i{background:linear-gradient(180deg,#ed4c53,#ff9092)}
-.hour.charging i{background:linear-gradient(180deg,#2acb58,#7ce88d);opacity:1}
-.hour.parked i,.hour.last-known i{background:linear-gradient(180deg,#8e8e93,#c7c7cc)}
-.hour em{width:23px;height:29px;top:-13px}
-@container(max-width:700px){.hour em{width:19px;height:24px;top:-11px}}
-.week-bars button[aria-pressed="true"] i{background:linear-gradient(180deg,var(--bar),var(--bar-end))}
-.chart-key .driving-key{color:#378bdd}.chart-key .parking-key{color:var(--muted)}
-${BATTERY_LINE_CHART_CSS}
-/* Merge adjacent charging backgrounds into one green band; bars, gaps and bolt icon stay unchanged */
-.hours .charge-run-wrap{--wrap-gap:4px;position:relative;display:flex;flex:var(--span) calc((var(--span) - 1)*var(--wrap-gap));gap:var(--wrap-gap);min-width:0;background:rgba(90,212,109,.18);border-radius:7px 7px 0 0}
-.hours .charge-run-wrap .hour{flex:1;min-width:0;height:100%;background:transparent}
-.hours .charge-run-wrap .hour.charging:before{display:none}
-.hours .charge-run-wrap:before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:#5ad46d;border-radius:999px;pointer-events:none}
-.hours .charge-run-wrap>em{position:absolute;top:-13px;left:50%;transform:translateX(-50%);width:23px;height:29px;z-index:2;line-height:0;pointer-events:none}
-.hours .charge-run-wrap>em svg{display:block;width:100%;height:100%}
-@container(max-width:700px){.hours .charge-run-wrap{--wrap-gap:2px}}
-@container(max-width:700px){.hours .charge-run-wrap>em{width:19px;height:24px;top:-11px}}
-.hours.quarter-hour{gap:1px}.hours.quarter-hour .charge-run-wrap{--wrap-gap:1px;border-radius:3px 3px 0 0}.hours.quarter-hour .hour{min-width:0}.hours.quarter-hour .hour i{border-radius:2px 2px 0 0}.hours.quarter-hour .charge-run-wrap>em{width:17px;height:22px;top:-10px}@container(max-width:700px){.hours.quarter-hour{gap:.5px}.hours.quarter-hour .charge-run-wrap{--wrap-gap:.5px}}
-
-.status-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px}
-.status-group{display:flex;flex-direction:column}
-.status-group .paneltitle{padding:14px 18px;border-bottom:1px solid var(--line)}
-.status-group .paneltitle h2{display:flex;align-items:center;gap:8px;font-size:15px;margin:0;font-weight:650}
-.status-group .paneltitle h2 ha-icon{--mdc-icon-size:20px;--iron-icon-width:20px;--iron-icon-height:20px;width:20px;height:20px;color:#1260e8;display:flex;align-items:center;justify-content:center}
-:host([data-theme="dark"]) .status-group .paneltitle h2 ha-icon{color:#60a5fa}
-.status-list{padding:4px 18px 8px;flex:1}
-.status-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
-.status-row:last-child{border-bottom:none}
-.status-label-wrap{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
-.status-icon{display:grid;place-items:center;width:32px;height:32px;min-width:32px;border-radius:50%;background:#edf4fe;color:#1260e8;flex-shrink:0}
-:host([data-theme="dark"]) .status-icon{background:#162235;color:#60a5fa}
-.status-icon ha-icon{--mdc-icon-size:18px;--iron-icon-width:18px;--iron-icon-height:18px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;color:inherit}
-.status-label{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
-.status-val{font-size:13px;font-weight:650;color:var(--ink);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.status-val small{font-size:11px;font-weight:normal;color:var(--muted);margin-left:3px}
-.status-badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:-0.2px;line-height:14px;white-space:nowrap}
-.status-badge.on{background:rgba(114,223,155,.18);color:var(--green)}
-:host([data-theme="light"]) .status-badge.on{background:#e6f9ee;color:#187845}
-.status-badge.off{background:rgba(149,155,158,.18);color:var(--muted)}
-:host([data-theme="light"]) .status-badge.off{background:#eef1f3;color:#5b686e}
-.status-badge.dim{background:rgba(149,155,158,.1);color:var(--muted)}
-
-.raw-data-card{margin-top:16px;border-radius:18px}
-.raw-data-card summary{padding:14px 18px;cursor:pointer;user-select:none;list-style:none;font-size:13px;font-weight:600;color:var(--ink)}
-.raw-data-card summary::-webkit-details-marker{display:none}
-.raw-data-card[open] summary{border-bottom:1px solid var(--line)}
-.raw-summary-content{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px}
-.raw-summary-title{display:flex;align-items:center;gap:8px}
-.raw-summary-title ha-icon{--mdc-icon-size:18px;--iron-icon-width:18px;--iron-icon-height:18px;width:18px;height:18px;color:var(--muted);display:flex;align-items:center;justify-content:center}
-.raw-toggle-hint{font-size:11px;font-weight:normal;color:var(--muted)}
-.raw-content{padding:14px 18px 18px}
-.raw-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
-.raw-count{font-size:11px;color:var(--muted)}
-.copy-raw-btn{display:inline-flex;align-items:center;gap:6px;background:#202528;border:1px solid #343a3e;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;transition:all .15s}
-.copy-raw-btn:hover{background:#2b3237;border-color:#485157}
-.copy-raw-btn.copied{background:rgba(114,223,155,.2);border-color:var(--green);color:var(--green)}
-:host([data-theme="light"]) .copy-raw-btn{background:#fff;border-color:var(--line);color:var(--ink)}
-:host([data-theme="light"]) .copy-raw-btn:hover{background:#f0f3f5}
-:host([data-theme="light"]) .copy-raw-btn.copied{background:#e6f9ee;border-color:#187845;color:#187845}
-.copy-raw-btn ha-icon{--mdc-icon-size:15px;--iron-icon-width:15px;--iron-icon-height:15px;width:15px;height:15px;display:flex;align-items:center;justify-content:center}
-.raw-content pre{margin:0;max-height:360px;overflow:auto;background:rgba(0,0,0,.28);border-radius:10px;padding:12px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;line-height:1.55;color:#c9d1d9}
-:host([data-theme="light"]) .raw-content pre{background:#f4f6f8;color:#24292f}
-@container(max-width:700px){.status-groups{grid-template-columns:1fr;gap:12px}.raw-content{padding:12px 14px 14px}}
-`;
-    themeStyle.textContent+=`
-      .mini-condition-camera-btn{display:inline-flex !important;align-items:center !important;gap:6px !important;background:linear-gradient(135deg,#1260e8 0%,#0c43ad 100%) !important;color:#ffffff !important;border:1px solid rgba(255,255,255,0.25) !important;box-shadow:0 2px 8px rgba(18,96,232,0.35) !important;padding:6px 14px !important;border-radius:10px !important;font-size:12px !important;font-weight:700 !important;cursor:pointer !important;min-height:38px !important;min-width:44px !important;box-sizing:border-box !important;transition:all 0.18s ease !important}
-      .mini-condition-camera-btn svg{stroke:#ffffff !important}
-      .mini-condition-camera-btn:hover{background:linear-gradient(135deg,#1b6ef3 0%,#124ec2 100%) !important;border-color:rgba(255,255,255,0.4) !important;box-shadow:0 4px 14px rgba(18,96,232,0.5) !important;color:#ffffff !important;transform:translateY(-1px) !important}
-      .mini-condition-camera-btn:focus-visible{outline:2px solid #60a5fa !important;outline-offset:2px !important}
-      :host([data-theme="light"]) .mini-condition-camera-btn{background:linear-gradient(135deg,#1260e8 0%,#0c43ad 100%) !important;color:#ffffff !important;border:1px solid rgba(18,96,232,0.35) !important;box-shadow:0 2px 8px rgba(18,96,232,0.3) !important}
-      :host([data-theme="light"]) .mini-condition-camera-btn:hover{background:linear-gradient(135deg,#1b6ef3 0%,#124ec2 100%) !important;box-shadow:0 4px 14px rgba(18,96,232,0.45) !important;color:#ffffff !important}
-      .mini-condition-camera-disabled{display:inline-flex !important;align-items:center !important;gap:5px !important;color:#64748b !important;font-size:11.5px !important;cursor:not-allowed !important;padding:6px 8px !important;min-height:38px !important;box-sizing:border-box !important}
-      .mini-condition-camera.is-hidden{display:inline-block !important;visibility:hidden !important;min-width:44px !important;min-height:38px !important}
-    `;
-    this.shadowRoot.append(themeStyle);
+    this.fitMarkLabels();
+    try{for(const an of this.shadowRoot.getAnimations?.()||[])if(an.animationName==='oSweep'&&an.startTime!==0)an.startTime=0;}catch(_){}
+    /* previous theme stylesheet removed: the design system lives in carrot-ov3-css.js */
     if(this.cameraModal?.wrapper&&!this.shadowRoot.contains(this.cameraModal.wrapper)){
       this.shadowRoot.appendChild(this.cameraModal.wrapper);
     }
@@ -884,8 +393,13 @@ ${BATTERY_LINE_CHART_CSS}
     themeControl.innerHTML='화면 테마 <select aria-label="화면 테마"><option value="auto">자동 · HA 테마</option><option value="light">라이트</option><option value="dark">다크</option></select>';
     const select=themeControl.querySelector('select');select.value=this.themeMode||'auto';
     select.onchange=()=>{this.themeMode=select.value;try{localStorage.setItem('carrot-theme-'+(this.config?.device_id||'default'),this.themeMode);}catch{}this.applyTheme();};
-    const displayControls=document.createElement('div');displayControls.className='display-controls';if(this.config?.vehicle_3d!==false)displayControls.append(this.vehicleColorControl());displayControls.append(themeControl);this.shadowRoot.querySelector('main').append(displayControls);
-    this.shadowRoot.querySelector('.refresh').onclick=()=>this.load();
+    const designControl=document.createElement('label');designControl.className='theme-control design-control';
+    designControl.innerHTML='대시보드 디자인 <select aria-label="대시보드 디자인"><option value="flow">개편</option><option value="classic">기존</option></select>';
+    {const ds=designControl.querySelector('select'),fixed=['flow','classic'].includes(this.config?.design);ds.value=fixed?this.config.design:'flow';
+     if(fixed){ds.disabled=true;designControl.title='카드 설정(design)으로 고정되어 있습니다.';}
+     ds.onchange=()=>{try{localStorage.setItem('carrot-dashboard-design-'+(this.config?.device_id||'default'),ds.value);}catch{}this.dispatchEvent(new CustomEvent('carrot-design-change',{bubbles:true,composed:true,detail:{design:ds.value}}));};}
+    const displayControls=document.createElement('div');displayControls.className='display-controls';if(this.config?.vehicle_3d!==false)displayControls.append(this.vehicleColorControl());displayControls.append(themeControl);displayControls.append(designControl);displayControls.append(this._kakaoCtl||=this.kakaoKeyControl());(this.shadowRoot.querySelector('.o-settings-pop')||this.shadowRoot.querySelector('main')).append(displayControls);
+    const refreshBtn=this.shadowRoot.querySelector('.refresh');if(refreshBtn)refreshBtn.onclick=()=>this.load();
     this.shadowRoot.querySelectorAll('[data-trip-day]').forEach(b=>b.onclick=(e)=>{if(e){e.preventDefault();e.stopPropagation();}this.tripDay=b.dataset.tripDay;this.selected=null;this._tripPage=1;this.render();});
     const mergeBtn=this.shadowRoot.querySelector('#btnToggleTripMerge');
     if(mergeBtn){
@@ -976,21 +490,21 @@ ${BATTERY_LINE_CHART_CSS}
         else if(v.aux_voltage<12.4)auxStatus='보통 · 전압 안정';
       }
       const tiles=`
-        ${metric('배터리 잔량',n(socDisplay(v.soc_percent),0),'%',batteryIconName(v.soc_percent),`${n(v.battery_kwh,1)} kWh 저장`)}
-        ${metric('총 주행거리',n(v.odometer_km,0),'km','counter','계기판 누적거리')}
-        ${isDriving?metric('현재 속도',n(v.speed_kph,0),'km/h','speedometer','실시간 계기판 속도'):metric('12V 배터리',n(v.aux_voltage,1),'V','car-battery',auxStatus)}
-        ${metric('외부 온도',n(v.outside_temp_c,1),'°C','thermometer','차량 주변 기온')}
+        ${cell('배터리 잔량',n(socDisplay(v.soc_percent),0),'%',`${n(v.battery_kwh,1)} kWh 저장`)}
+        ${cell('총 주행거리',n(v.odometer_km,0),'km','계기판 누적거리')}
+        ${isDriving?cell('현재 속도',n(v.speed_kph,0),'km/h','실시간 계기판 속도'):cell('12V 배터리',n(v.aux_voltage,1),'V',auxStatus)}
       `;
+      if(!isDriving)this.ensureParkingAddress(v);
       const lat=isDriving?(v.latitude??v.parking_latitude):v.parking_latitude;
       const lng=isDriving?(v.longitude??v.parking_longitude):v.parking_longitude;
       const timeStr=isDriving?`실시간 수신 ${time(v.measured_at, this._hass?.config?.time_zone)}`:`주차 기록 ${time(v.parking_at, this._hass?.config?.time_zone)}`;
       const chipHtml=isDriving
-        ?`<span class="parking-chip-badge driving"><i class="dot pulse"></i>주행 중 (실시간)</span>`
-        :`<span class="parking-chip-badge"><i class="dot"></i>주차중${parkDur&&parkDur!=='—'?` · ${esc(parkDur)} 경과`:''}</span>`;
+        ?`<span class="o-chip drive"><i></i>주행 중 (실시간)</span>`
+        :`<span class="o-chip"><i></i>주차중${parkDur&&parkDur!=='—'?` · ${esc(parkDur)} 경과`:''}</span>`;
       const captionSub=isDriving
-        ?'현재 주행 중인 차량 위치입니다 · 운행이 종료되면 새로운 주차 위치로 자동 기록됩니다'
-        :v.parking_estimated?`주차 위치 추정 · 마지막 GPS 기준 · GPS 측정 ${time(v.parking_gps_at, this._hass?.config?.time_zone)}`:'마지막으로 기록된 주차 위치';
-      return `<section class="panel"><div class="paneltitle parking-heading"><div class="parking-heading-wrap"><div class="parking-heading-left"><h2>${isDriving?'차량 위치':'주차 위치'}</h2>${chipHtml}</div><span class="sub">${timeStr}</span></div></div><div class="map"></div><div class="route-caption"><b>${lat==null?'위치 정보 대기 중':`${n(lat,5)}, ${n(lng,5)}`}</b><p class="sub">${captionSub}</p></div></section><div class="tiles parking-tiles">${tiles}</div>`;
+        ?'실시간 차량 위치'
+        :v.parking_estimated?`주차 위치 추정 · 마지막 GPS 기준 (GPS 측정 ${time(v.parking_gps_at, this._hass?.config?.time_zone)})`:'';
+      return `<section class="o-loc"><div class="map"></div><div class="o-loc-over">${chipHtml}<h2>${isDriving?'차량 위치':'주차 위치'}</h2><p>${timeStr}</p></div><div class="o-loc-foot">${lat==null?'<b>위치 정보 대기 중</b>':isDriving?`<b>${n(lat,5)}, ${n(lng,5)}</b>`:this.parkingAddressHtml(v)}<span class="o-loc-me" data-me-distance>${esc(this._meDistance||'')}</span>${captionSub?`<span>${esc(captionSub)}</span>`:''}</div></section>`;
     }
     if(this.tab==='vehicle')return this.vehicleStatusView(v);
     if(this.tab==='charge'){
@@ -1017,7 +531,8 @@ ${BATTERY_LINE_CHART_CSS}
         if (fastKwh == null) fastKwh = hasCharges ? Math.round(fSum * 10) / 10 : 0.0;
         if (totalKwh == null) totalKwh = hasCharges ? Math.round((sSum + fSum) * 10) / 10 : 0.0;
       }
-      return `<div class="charge-layout">${this.batteryHistory()}<div class="charge-sidebar"><div class="tiles charge-sidebar-tiles">${metric('이번 달 충전량',n(totalKwh),'kWh','battery-plus')}${metric('이번 달 충전 요금',n(costKrw,0),'원','cash',chargeCostLabel(v.charge_cost_totals))}${metric('완속 분류',n(slowKwh),'kWh','power-plug')}${metric('급속 분류',n(fastKwh),'kWh','flash')}</div>${this.chargeHistory()}</div></div>`;
+      const splitTotal=(slowKwh||0)+(fastKwh||0);const slowPct=splitTotal>0?(slowKwh||0)/splitTotal*100:0;
+      return `<section class="o-strip">${cell('이번 달 충전량',n(totalKwh),'kWh')}${cell('이번 달 충전 요금',n(costKrw,0),'원',chargeCostLabel(v.charge_cost_totals))}${cell('완속 분류',n(slowKwh),'kWh')}${cell('급속 분류',n(fastKwh),'kWh')}</section><div class="o-charge-grid">${this.batteryHistory()}${this.chargeHistory()}</div>`;
     }
     const isSpecificTrip=isTrip&&this.selected!==null&&Boolean(this.trips[this.selected]);
     const curTrip=isSpecificTrip?(this.trips[this.selected]?.data||{}):{};
@@ -1039,10 +554,7 @@ ${BATTERY_LINE_CHART_CSS}
         const eff = tripDisplayEfficiency(curTrip, capacity);
         const effVal=eff!=null&&Number.isFinite(eff)?n(eff,1):'—';
         const spdVal=curTrip.route?.length?n(this.maxSpeed(curTrip.route),0):'—';
-        tiles=`${metric('주행거리',distVal,'km','map-marker-distance')}`+
-              `${metric('주행시간',durVal,'','timer-outline')}`+
-              `${metric('전비',effVal,'km/kWh','leaf')}`+
-              `${metric('최고속도',spdVal,'km/h','speedometer')}`;
+        tiles=cell('주행거리',distVal,'km')+cell('주행시간',durVal)+cell('전비',effVal,'km/kWh')+cell('최고속도',spdVal,'km/h');
       }else{
         const totalDistM=dayTrips.reduce((acc,t)=>acc+(t.distance_m||0),0);
         const totalDurS=dayTrips.reduce((acc,t)=>acc+(t.duration_s||0),0);
@@ -1061,13 +573,10 @@ ${BATTERY_LINE_CHART_CSS}
         let effVal=dayAvgEff!=null?n(dayAvgEff,1):'—';
         const spdVal=dayAvgSpeed!=null?n(dayAvgSpeed,0):'—';
 
-        tiles=`${metric('주행거리',distVal,'km','map-marker-distance')}`+
-              `${metric('주행시간',durVal,'','timer-outline')}`+
-              `${metric('평균전비',effVal,'km/kWh','leaf',distWithEnergyM < totalDistM ? '측정 구간 기준' : '')}`+
-              `${metric('평균속도',spdVal,'km/h','speedometer-medium')}`;
+        tiles=cell('주행거리',distVal,'km')+cell('주행시간',durVal)+cell('평균전비',effVal,'km/kWh',distWithEnergyM < totalDistM ? '측정 구간 기준' : '')+cell('평균속도',spdVal,'km/h');
       }
     }else{
-      tiles=`${metric('배터리 잔량',n(socDisplay(v.soc_percent),0),'%',batteryIconName(v.soc_percent),`${n(v.battery_kwh)} / ${n(v.soc_capacity_kwh)} kWh`)}${metric('총 주행거리',n(v.odometer_km,0),'km','counter',v.stale?'마지막 측정값':'차량 계기판')}${metric('이번 달 주행거리',n(v.month_distance_km),'km','routes',`${n(v.month_trip_count,0)}회 주행`)}${metric('충전 전력',n(v.charge_power_kw??(v.charge_power_w==null?null:v.charge_power_w/1000),v.charge_mode==='dc_charging'?0:1),'kW','ev-station',v.charging?'차량 CAN 측정':'관측값 기준')}`;
+      tiles=cell('배터리 잔량',n(socDisplay(v.soc_percent),0),'%',`${n(v.battery_kwh)} / ${n(v.soc_capacity_kwh)} kWh`)+cell('총 주행거리',n(v.odometer_km,0),'km',v.stale?'마지막 측정값':'차량 계기판')+cell('이번 달 주행거리',n(v.month_distance_km),'km',`${n(v.month_trip_count,0)}회 주행`)+cell('충전 전력',n(v.charge_power_kw??(v.charge_power_w==null?null:v.charge_power_w/1000),v.charge_mode==='dc_charging'?0:1),'kW',v.charging?'차량 CAN 측정':'관측값 기준');
     }
 
     const panelTitle=isTrip
@@ -1080,17 +589,18 @@ ${BATTERY_LINE_CHART_CSS}
     const estimates=isTrip?(isSpecificTrip?[curTrip]:dayTrips).flatMap(t=>this.estimatedStarts(t)):[];
     const meters=m=>m>=1000?`${n(m/1000,1)}km`:`${n(m,0)}m`;
     const estKey='<svg class="est-key" viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24"/></svg>';
-    const estNote=estimates.length?`<div class="sub est-note">${estKey}<span>${isSpecificTrip
+    const estHow=estimates.every(e=>e.known)?'과거에 달린 길로':estimates.some(e=>e.known)?'과거에 달린 길 또는 직선으로':'직선으로';
+    const estNote=estimates.length?`<div class="sub est-note" title="직전 도착 위치에서 ${estHow} 이었습니다. 주행거리에는 더하지 않습니다.">${estKey}<span>${isSpecificTrip
       ?`추정 구간 ${estimates.map(e=>`약 ${meters(e.gap_m)}${e.fix_delay_s>=5?` · GPS 수신까지 ${e.fix_delay_s>=60?Math.floor(e.fix_delay_s/60)+'분 ':''}${e.fix_delay_s%60}초`:''}`).join(', ')}`
-      :`추정 구간 ${estimates.length}곳`}<br>직전 도착 위치에서 ${estimates.every(e=>e.known)?'과거에 달린 길로':estimates.some(e=>e.known)?'과거에 달린 길 또는 직선으로':'직선으로'} 이었습니다. 주행거리에는 더하지 않습니다.</span></div>`:'';
+      :`추정 구간 ${estimates.length}곳`} · 주행거리 제외</span></div>`:'';
     const routeCaption=isTrip
       ?(isSpecificTrip
-          ?`<div class="legend"><span>저속 · 0 km/h</span><i class="gradient"></i><span>고속 · ${n(this.maxSpeed(curTrip.route),0)} km/h</span></div><div class="sub">${time(curTrip.started_at)} → ${time(curTrip.ended_at)}<br>${(curTrip.route||[]).length}개 경로 좌표 · <span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치</div>`
-          :`<div class="sub">${dayTrips.length?'선택된 날짜의 전체 주행 경로입니다 · <span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치 · 우측 목록에서 개별 주행을 선택하면 상세 정보가 표시됩니다':'해당 날짜에 기록된 주행이 없습니다'}</div>`
+          ?`<div class="legend"><span>저속 · 0 km/h</span><i class="gradient"></i><span>고속 · ${n(this.maxSpeed(curTrip.route),0)} km/h</span></div><div class="sub">${time(curTrip.started_at)} → ${time(curTrip.ended_at)} · <span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치</div>`
+          :`<div class="sub">${dayTrips.length?'<span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치':'해당 날짜에 기록된 주행이 없습니다'}</div>`
         )
       :`<b>${v.parking_latitude!=null?`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`:'위치 정보 대기 중'}</b><div class="sub">최근 주차 또는 마지막 주행 도착 위치</div>`;
 
-    return `<div class="tiles">${tiles}</div><div class="layout"><section class="panel"><div class="paneltitle"><h2>${panelTitle}</h2><span class="sub">${panelTime}</span></div><div class="map"></div><div class="route-caption">${routeCaption}${estNote}</div></section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'ko'):''}${!isTrip?`<h2 class="section">차량 컨디션</h2><div class="tiles">${metric('외부 온도',n(v.outside_temp_c),'°C','thermometer')}${metric('12V 배터리',n(v.aux_voltage,2),'V','car-battery')}${metric('에어컨',v.ac_on==null?'—':v.ac_on?'ON':'OFF','','snowflake')}${metric('송풍 단계',n(v.blower_level,0),'','fan')}</div>`:''}`;
+    return `<section class="o-strip">${tiles}</section><div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}${estNote}</div></section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'ko'):''}`;
   }
   // Parking recording tab: the NVR module renders into this host (see mountParkingNvr).
   vehicleStatusView(){
@@ -1127,7 +637,15 @@ ${BATTERY_LINE_CHART_CSS}
     }
     const selected=days.find(d=>d.key===this.chargeDay);
     const labels=d=>d.date.getUTCDate()+'일('+['일','월','화','수','목','금','토'][d.date.getUTCDay()]+')';
-    return `<section class="panel charge-history"><div class="paneltitle"><h2>충전 기록</h2></div><div class="trip-days charge-days">${days.map(d=>`<button class="trip-day charge-day" data-charge-day="${d.key}" aria-pressed="${d.key===this.chargeDay}" aria-label="${d.key}, ${d.indices.length} 회 충전"><span class="trip-today charge-today">${d.today?'오늘':'&nbsp;'}</span><b>${labels(d)}</b><span class="trip-count charge-count">${icon('power-plug')}${d.indices.length}</span></button>`).join('')}</div>${selected?`<div class="trip-day-heading">${dayTitle(selected.key)} · ${selected.indices.length}회 충전</div><div class="scroll">${selected.indices.length?selected.indices.map(i=>{const e=this.charges[i],ed=e?.data||e||{};const fast=(ed.can_mode!=null?ed.can_mode===6:Boolean(ed.energy_kwh&&ed.duration_s&&(ed.energy_kwh/(ed.duration_s/3600)>11)));const boltSvg=fast?`<svg viewBox="0 0 24 24" class="charge-bolt" fill="currentColor" aria-hidden="true"><path d="M3.2,4V12.8H5.6V20L11.2,10.4H8L11.2,4Z"/><path d="M12.8,4V12.8H15.2V20L20.8,10.4H17.6L20.8,4Z"/></svg>`:`<svg viewBox="0 0 24 24" class="charge-bolt" fill="currentColor" aria-hidden="true"><path d="M7,2V13H10V22L17,10H13L17,2H7Z"/></svg>`;const startSoc=ed.start_soc_percent!=null?socDisplay(ed.start_soc_percent):null;const endSoc=ed.end_soc_percent!=null?socDisplay(ed.end_soc_percent):null;const chargedSoc=(startSoc!=null&&endSoc!=null)?Math.max(0,endSoc-startSoc):(ed.soc_charged_percent!=null?socDisplay(ed.soc_charged_percent):null);const isRetro=Boolean(ed.soc_retroactive_estimated);const batterySocIcon = soc => `<ha-icon class="charge-soc-icon" icon="mdi:${batteryIconName(soc)}" aria-hidden="true"></ha-icon>`;const batterySvg=`<svg class="charge-soc-icon" viewBox="0 0 24 24"><path d="M16 4h-2V2h-4v2H8C6.9 4 6 4.9 6 6v14c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H8V6h8v14z"/></svg>`;const socBadgeHtml=startSoc!=null&&endSoc!=null?`<span class="charge-soc">${batterySocIcon(startSoc)} ${startSoc}% → ${batterySocIcon(endSoc)} ${endSoc}% (+${chargedSoc!=null?chargedSoc:endSoc-startSoc}%)</span>`:(chargedSoc!=null?`<span class="charge-soc ${isRetro?'retro-mode':''}">${batterySvg} +${chargedSoc}%${isRetro?' <small class="retro-tag">(소급 추산)</small>':''}</span>`:'');const chargeEnd=ed.ended_at||(ed.started_at&&ed.duration_s?new Date(new Date(ed.started_at).getTime()+(ed.duration_s*1000)).toISOString():null);const timeRangeStr=chargeEnd?`<span>${timeOnly(ed.started_at,this._hass?.config?.time_zone)}</span> ~ <span>${timeOnly(chargeEnd,this._hass?.config?.time_zone)}</span>`:timeOnly(ed.started_at,this._hass?.config?.time_zone);const displayKwh=ed.billed_charge_kwh??ed.energy_kwh;const unitPrice=ed.configured_unit_price!=null?Math.round(ed.configured_unit_price):ed.actual_cost_krw!=null?(displayKwh>0?Math.round(ed.actual_cost_krw/displayKwh):null):ed.unit_price_krw!=null?Math.round(ed.unit_price_krw):(ed.cost_krw!=null&&displayKwh>0?Math.round(ed.cost_krw/displayKwh):(fast?320:280));const cost=ed.effective_cost_krw??(ed.cost_krw!=null?Math.round(ed.cost_krw):Math.round((ed.energy_kwh||0)*unitPrice));return `<div class="row charge-row" data-charge-record="${i}" tabindex="0"><button class="charge-delete-action" data-charge-delete="${i}" hidden>${'삭제'}</button><div class="charge-meta"><span class="charge-icon-wrap ${fast?'fast':''}">${boltSvg}</span><div>${ed.location?.name?`<b class="charge-date charge-loc-title" title="${esc(ed.location.name)}">${esc(ed.location.name)}</b>`:`<b class="charge-date">${timeRangeStr}</b>`}<div class="charge-info-sub"><span class="speed-badge ${fast?'fast':'slow'}">${fast?'급속':'완속'}</span><span class="charge-dur">${ed.unknown_duration_s>0?`충전 확인 ${formatDuration(ed.confirmed_duration_s??ed.duration_s).replace(/ 소요$/,'')} · 신호 공백 ${formatDuration(ed.unknown_duration_s).replace(/ 소요$/,'')}`:formatDuration(ed.duration_s)}</span>${ed.gap_corrected?`<span class="merge-badge">공백 보정 ${n(ed.corrected_energy_kwh,2)} kWh</span>`:''}${ed.merged?`<span class="merge-badge">${ed.merge_count}회 병합</span>`:''}</div>${socBadgeHtml?`<div class="charge-info-sub charge-soc-line">${socBadgeHtml}</div>`:''}</div></div><div class="charge-val"><div class="charge-actions"><details class="charge-menu"><summary aria-label="충전 기록 메뉴">⋮</summary><button data-charge-menu-delete="${i}" type="button">삭제</button></details>${ed.payment_id?`<button class="charge-payment-pill${ed.actual_cost_krw==null?' needs-input':''}" data-charge-payment="${i}" aria-label="충전 기록 입력 또는 수정">${ed.actual_cost_krw!=null?'수정':'직접 입력'}</button>`:''}</div><strong>${n(cost,0)}원 <small>${ed.actual_cost_krw!=null?'(실제)':'(추정)'}</small></strong><strong title="${ed.merged?(ed.merge_parts||[]).map(p=>`${n(p.energy_kwh,1)} kWh`).join(' + '):''}">${n(displayKwh,2)} <small>kWh${ed.billed_charge_kwh!=null?' (청구)':''}</small></strong><span class="charge-sub">${ed.actual_cost_krw!=null?'단가':'추정 단가'} ${n(unitPrice,0)}원/kWh</span></div></div>`;}).join(''):'<div class="empty">기록된 충전이 없습니다.</div>'}</div>`:'<div class="empty">날짜를 선택하면 해당 날짜의 충전 기록이 표시됩니다.</div>'}</section>`;
+    const wd = d => ['일','월','화','수','목','금','토'][d.date.getUTCDay()];
+    const daysHtml = days.map(d => `<button type="button" class="o-day charge-day" data-charge-day="${d.key}" aria-pressed="${d.key===this.chargeDay}" aria-label="${d.key}, ${d.indices.length} 회 충전"><small>${d.today?'오늘':wd(d)}</small><b>${d.date.getUTCDate()}</b><span>${d.indices.length}회</span>${d.today?'<em>오늘</em>':''}</button>`).join('');
+    const rows = selected ? (selected.indices.length ? selected.indices.map(i => { const e=this.charges[i],ed=e?.data||e||{};
+      const fast=(ed.can_mode!=null?ed.can_mode===6:Boolean(ed.energy_kwh&&ed.duration_s&&(ed.energy_kwh/(ed.duration_s/3600)>11)));const boltSvg=fast?`<svg viewBox="0 0 24 24" class="charge-bolt" fill="currentColor" aria-hidden="true"><path d="M3.2,4V12.8H5.6V20L11.2,10.4H8L11.2,4Z"/><path d="M12.8,4V12.8H15.2V20L20.8,10.4H17.6L20.8,4Z"/></svg>`:`<svg viewBox="0 0 24 24" class="charge-bolt" fill="currentColor" aria-hidden="true"><path d="M7,2V13H10V22L17,10H13L17,2H7Z"/></svg>`;const startSoc=ed.start_soc_percent!=null?socDisplay(ed.start_soc_percent):null;const endSoc=ed.end_soc_percent!=null?socDisplay(ed.end_soc_percent):null;const chargedSoc=(startSoc!=null&&endSoc!=null)?Math.max(0,endSoc-startSoc):(ed.soc_charged_percent!=null?socDisplay(ed.soc_charged_percent):null);const isRetro=Boolean(ed.soc_retroactive_estimated);const batterySocIcon = soc => `<ha-icon class="charge-soc-icon" icon="mdi:${batteryIconName(soc)}" aria-hidden="true"></ha-icon>`;const batterySvg=`<svg class="charge-soc-icon" viewBox="0 0 24 24"><path d="M16 4h-2V2h-4v2H8C6.9 4 6 4.9 6 6v14c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H8V6h8v14z"/></svg>`;const socBadgeHtml=startSoc!=null&&endSoc!=null?`<span class="charge-soc">${batterySocIcon(startSoc)} ${startSoc}% → ${batterySocIcon(endSoc)} ${endSoc}% (+${chargedSoc!=null?chargedSoc:endSoc-startSoc}%)</span>`:(chargedSoc!=null?`<span class="charge-soc ${isRetro?'retro-mode':''}">${batterySvg} +${chargedSoc}%${isRetro?' <small class="retro-tag">(소급 추산)</small>':''}</span>`:'');const chargeEnd=ed.ended_at||(ed.started_at&&ed.duration_s?new Date(new Date(ed.started_at).getTime()+(ed.duration_s*1000)).toISOString():null);const timeRangeStr=chargeEnd?`<span>${timeOnly(ed.started_at,this._hass?.config?.time_zone)}</span> ~ <span>${timeOnly(chargeEnd,this._hass?.config?.time_zone)}</span>`:timeOnly(ed.started_at,this._hass?.config?.time_zone);const displayKwh=ed.billed_charge_kwh??ed.energy_kwh;const unitPrice=ed.configured_unit_price!=null?Math.round(ed.configured_unit_price):ed.actual_cost_krw!=null?(displayKwh>0?Math.round(ed.actual_cost_krw/displayKwh):null):ed.unit_price_krw!=null?Math.round(ed.unit_price_krw):(ed.cost_krw!=null&&displayKwh>0?Math.round(ed.cost_krw/displayKwh):(fast?320:280));const cost=ed.effective_cost_krw??(ed.cost_krw!=null?Math.round(ed.cost_krw):Math.round((ed.energy_kwh||0)*unitPrice));
+      const durText = ed.unknown_duration_s>0?`충전 확인 ${formatDuration(ed.confirmed_duration_s??ed.duration_s).replace(/ 소요$/,'')} · 신호 공백 ${formatDuration(ed.unknown_duration_s).replace(/ 소요$/,'')}`:formatDuration(ed.duration_s);
+      const socText = startSoc!=null&&endSoc!=null?`${startSoc}% → ${endSoc}% (+${chargedSoc!=null?chargedSoc:endSoc-startSoc}%)`:(chargedSoc!=null?`+${chargedSoc}%${isRetro?' (소급 추산)':''}`:'');
+      return `<div class="o-charge-row row charge-row" data-charge-record="${i}" tabindex="0"><button class="charge-delete-action" data-charge-delete="${i}" hidden>삭제</button><span class="o-cicon ${fast?'fast':''}">${boltSvgFor(fast)}</span><div class="o-cmain">${ed.location?.name?`<b class="charge-loc-title" title="${esc(ed.location.name)}">${esc(ed.location.name)}</b>`:`<b class="charge-date">${timeRangeStr}</b>`}<div class="o-cmeta"><span class="o-speed ${fast?'fast':''}">${fast?'급속':'완속'}</span><span>${durText}</span>${ed.location?.name?`<span>${timeRangeStr}</span>`:''}${ed.gap_corrected?`<span class="o-badge">공백 보정 ${n(ed.corrected_energy_kwh,2)} kWh</span>`:''}${ed.merged?`<span class="o-badge">${ed.merge_count}회 병합</span>`:''}${socText?`<span>${socText}</span>`:''}</div></div><div class="o-cval"><div class="o-cact"><details class="charge-menu"><summary aria-label="충전 기록 메뉴"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></summary><button data-charge-menu-delete="${i}" type="button">삭제</button></details>${ed.payment_id?`<button class="charge-payment-pill${ed.actual_cost_krw==null?' needs-input':''}" data-charge-payment="${i}" aria-label="충전 기록 입력 또는 수정">${ed.actual_cost_krw!=null?'수정':'직접 입력'}</button>`:''}</div><strong>${n(cost,0)}<small>원 ${ed.actual_cost_krw!=null?'실제':'추정'}</small></strong><strong title="${ed.merged?(ed.merge_parts||[]).map(p=>`${n(p.energy_kwh,1)} kWh`).join(' + '):''}">${n(displayKwh,2)}<small>kWh${ed.billed_charge_kwh!=null?' 청구':''}</small></strong><span>${ed.actual_cost_krw!=null?'단가':'추정 단가'} ${n(unitPrice,0)}원/kWh</span></div></div>`;
+    }).join('') : '<div class="empty">기록된 충전이 없습니다.</div>') : '';
+    return `<section class="o-panel o-charges charge-history"><div class="o-panel-head"><h2>충전 기록</h2>${selected?`<span>${dayTitle(selected.key)} · ${selected.indices.length}회</span>`:''}</div><div class="o-days">${daysHtml}</div>${selected?`<div class="o-list scroll">${rows}</div>`:'<div class="empty">날짜를 선택하면 해당 날짜의 충전 기록이 표시됩니다.</div>'}</section>`;
   }
   tripHistory(isTrip){
     const v = this.v || {};
@@ -1145,39 +663,20 @@ ${BATTERY_LINE_CHART_CSS}
     const labels = d => d.date.getUTCDate() + '일(' + ['일','월','화','수','목','금','토'][d.date.getUTCDay()] + ')';
     const capacity = v.soc_capacity_kwh || DEFAULT_SOC_CAPACITY_KWH;
 
-    const daysHtml = days.map(d => `
-      <button type="button" class="trip-day ${d.key === this.tripDay ? 'active' : ''}" 
-              data-trip-day="${d.key}" 
-              aria-pressed="${d.key === this.tripDay}" 
-              aria-label="${d.key}, ${d.indices.length}회 주행">
-        <span class="trip-today">${d.today ? '오늘' : '&nbsp;'}</span>
-        <b>${labels(d)}</b>
-        <span class="trip-count"><ha-icon icon="mdi:road"></ha-icon> ${d.indices.length}</span>
-      </button>
-    `).join('');
-
-    // Timeline Segments (placed inside 24H rail)
+    const wd = d => ['일','월','화','수','목','금','토'][d.date.getUTCDay()];
+    const daysHtml = days.map(d => `<button type="button" class="o-day trip-day ${d.key === this.tripDay ? 'active' : ''}" data-trip-day="${d.key}" aria-pressed="${d.key === this.tripDay}" aria-label="${d.key}, ${d.indices.length}회 주행"><small>${d.today ? '오늘' : wd(d)}</small><b>${d.date.getUTCDate()}</b><span>${d.indices.length}회</span>${d.today ? '<em>오늘</em>' : ''}</button>`).join('');
     const timelineSegmentsHtml = dayIndices.map(i => {
       const e = this.trips[i];
       const ed = e?.data || {};
       const {leftPct, widthPct} = tripTimeline(e, currentTz);
       const isSel = isTrip && i === this.selected;
-      const startSoc = ed.start_soc_percent != null
-        ? socDisplay(ed.start_soc_percent)
-        : (ed.start_battery_wh != null ? socDisplay(ed.start_battery_wh / (capacity * 1000) * 100) : null);
-      const endSoc = ed.end_soc_percent != null
-        ? socDisplay(ed.end_soc_percent)
-        : (ed.end_battery_wh != null ? socDisplay(ed.end_battery_wh / (capacity * 1000) * 100) : null);
+      const startSoc = ed.start_soc_percent != null ? socDisplay(ed.start_soc_percent) : (ed.start_battery_wh != null ? socDisplay(ed.start_battery_wh / (capacity * 1000) * 100) : null);
+      const endSoc = ed.end_soc_percent != null ? socDisplay(ed.end_soc_percent) : (ed.end_battery_wh != null ? socDisplay(ed.end_battery_wh / (capacity * 1000) * 100) : null);
       const drain = (startSoc != null && endSoc != null) ? (startSoc - endSoc) : null;
       const usedStr = drain > 0 ? `${drain}% 사용` : (drain < 0 ? `+${Math.abs(drain)}% 회생` : '0% 사용');
-      const segTitle = `${timeOnly(ed.started_at || e.observed_at, currentTz)} ~ ${timeOnly(ed.ended_at || e.observed_at, currentTz)} · ${n((ed.distance_m || 0) / 1000, 2)}km · 🔋${startSoc ?? '—'}%→${endSoc ?? '—'}% (${usedStr}) · ${n(ed.efficiency_km_kwh, 1)} km/kWh${ed.merged ? ` (${ed.merge_count}건 병합)` : ''}`;
-
-      return `<div class="timeline-trip-segment ${isSel ? 'selected' : ''}" 
-                   style="left:${leftPct.toFixed(2)}%; width:${widthPct.toFixed(2)}%;" 
-                   data-trip="${i}" 
-                   title="${esc(segTitle)}"></div>`;
+      const segTitle = `${timeOnly(ed.started_at || e.observed_at, currentTz)} ~ ${timeOnly(ed.ended_at || e.observed_at, currentTz)} · ${n((ed.distance_m || 0) / 1000, 2)}km · 배터리 ${startSoc ?? '—'}%→${endSoc ?? '—'}% (${usedStr}) · ${n(ed.efficiency_km_kwh, 1)} km/kWh${ed.merged ? ` (${ed.merge_count}건 병합)` : ''}`;
+      return `<div class="timeline-trip-segment ${isSel ? 'selected' : ''}" style="left:${leftPct.toFixed(2)}%; width:${widthPct.toFixed(2)}%;" data-trip="${i}" title="${esc(segTitle)}"></div>`;
     }).join('');
-
     // 2x4 Grid & Pagination (2 columns x max 4 rows = max 8 per page)
     const ITEMS_PER_PAGE = 8;
     const totalItems = dayIndices.length;
@@ -1200,109 +699,32 @@ ${BATTERY_LINE_CHART_CSS}
 
     let cardsHtml = '';
     if (visibleIndices.length === 0) {
-      cardsHtml = `<div class="empty" style="grid-column: 1 / -1; padding: 40px 10px;">기록된 주행이 없습니다.</div>`;
+      cardsHtml = `<div class="empty">기록된 주행이 없습니다.</div>`;
     } else {
       cardsHtml = visibleIndices.map(i => {
         const e = this.trips[i];
         const ed = e?.data || {};
         const durText = tripDurationKo(ed.duration_s);
         const startValue = tripSoc(ed, 'start', capacity), endValue = tripSoc(ed, 'end', capacity);
-          const startSoc = startValue == null ? null : socDisplay(startValue);
-          const endSoc = endValue == null ? null : socDisplay(endValue);
-          const drain = startSoc == null || endSoc == null ? null : startSoc - endSoc;
+        const startSoc = startValue == null ? null : socDisplay(startValue);
+        const endSoc = endValue == null ? null : socDisplay(endValue);
+        const drain = startSoc == null || endSoc == null ? null : startSoc - endSoc;
         const usedStr = drain > 0 ? `${drain}% 사용` : (drain < 0 ? `+${Math.abs(drain)}% 회생` : '0% 사용');
         const isSel = isTrip && i === this.selected;
-
         const eff = tripDisplayEfficiency(ed, capacity);
-
-        const socHtml = `<span class="trip-soc${drain == null ? ' trip-missing' : ''}"><ha-icon icon="mdi:${batteryIconName(startSoc)}"></ha-icon> <span>${startSoc == null ? '—' : startSoc}% → ${endSoc == null ? '—' : endSoc}%</span><small class="soc-used-tag">(${drain == null ? '기록 누락' : usedStr})</small></span>`;
-        const effHtml = eff == null ? '' : `<span class="trip-eff">${n(eff, 1)} km/kWh</span>`;
-        const mergeHtml = (ed.merged && ed.merge_count > 1)
-          ? `<span class="trip-merge-badge">${ed.merge_count}건 병합</span>`
-          : '';
-        const distStr = n((ed.distance_m || 0) / 1000, 2);
-
-        return `
-          <div class="sleek-trip-card ${isSel ? 'selected' : ''}" data-trip="${i}">
-            <div class="card-top-row">
-              <div>
-                <span class="card-time">${timeOnly(ed.started_at || e.observed_at, currentTz)}</span>
-                ${durText ? `<span class="card-dur">${durText}</span>` : ''}
-              </div>
-              <div class="card-dist">${distStr} <small>km</small></div>
-            </div>
-            <div class="card-badges-row">
-              ${socHtml}
-              ${effHtml}
-              ${mergeHtml}
-            </div>
-          </div>
-        `;
+        const lo = Math.min(startSoc ?? 0, endSoc ?? 0), hi = Math.max(startSoc ?? 0, endSoc ?? 0);
+        const socHtml = drain == null
+          ? `<span class="o-missing trip-soc trip-missing">배터리 기록 없음</span>`
+          : `<span class="o-soc-text">${startSoc}% → ${endSoc}%</span><span class="o-use ${drain < 0 ? 'gain' : ''}">${esc(usedStr)}</span>`;
+        const merged = (ed.merged && ed.merge_count > 1) ? `<span class="o-merge">${ed.merge_count}건 병합</span>` : '';
+        return `<div class="o-row sleek-trip-card ${isSel ? 'selected' : ''}" data-trip="${i}" role="button" tabindex="0" aria-pressed="${isSel}"><span class="o-rail" aria-hidden="true"><i></i></span><div class="o-row-time"><b>${timeOnly(ed.started_at || e.observed_at, currentTz)}</b>${durText ? `<span class="o-dur">${durText}</span>` : ''}${merged}</div><div class="o-row-dist">${n((ed.distance_m || 0) / 1000, 2)}<small>km</small></div><div class="o-row-meta">${socHtml}</div><div class="o-row-eff">${eff == null ? '' : `${n(eff, 1)}<small>km/kWh</small>`}</div></div>`;
       }).join('');
     }
-
-    const paginationHtml = `
-      <div class="panel-pagination">
-        <button class="page-nav-btn" data-nav-page="prev" ${this._tripPage <= 1 ? 'disabled' : ''}>
-          ◀ 이전 페이지
-        </button>
-        <span class="page-indicator-text">
-          ${this._tripPage} / ${totalPages} 페이지 (총 ${totalItems}개)
-        </span>
-        <button class="page-nav-btn" data-nav-page="next" ${this._tripPage >= totalPages ? 'disabled' : ''}>
-          다음 페이지 ▶
-        </button>
-      </div>
-    `;
-
+    const paginationHtml = `<div class="o-pager"><button data-nav-page="prev" ${this._tripPage <= 1 ? 'disabled' : ''} aria-label="이전 페이지">${chevron('left')}이전</button><span>${this._tripPage} / ${totalPages} · 총 ${totalItems}개</span><button data-nav-page="next" ${this._tripPage >= totalPages ? 'disabled' : ''} aria-label="다음 페이지">다음${chevron('right')}</button></div>`;
     const isMergeActive = this._mergeTripsEnabled !== false;
     const hasMergedTrips = dayIndices.some(i => this.trips[i]?.data?.merged);
-    const mergeSubText = isMergeActive
-      ? (hasMergedTrips ? '(30분 이하 인접 주행 병합됨)' : '')
-      : '(개별 분할 표시)';
-
-    return `
-      <section class="panel trip-history">
-        <div class="paneltitle">
-          <h2>최근 주행</h2>
-          <span class="sub">최근 7일</span>
-        </div>
-        <div class="trip-days">
-          ${daysHtml}
-        </div>
-        ${selected ? `
-          <div class="day-timeline-wrap">
-            <div class="day-timeline-topline">
-              <span class="day-timeline-title">
-                <strong>${dayTitle(selected.key)} · ${dayIndices.length}회 주행</strong>
-                <small class="day-timeline-merge-sub">${mergeSubText}</small>
-              </span>
-              <button class="merge-toggle-badge ${isMergeActive ? '' : 'off'}" id="btnToggleTripMerge" title="클릭하여 30분 이하 인접 주행 병합 토글">
-                ${isMergeActive ? '30분 이하 병합됨' : '개별 분할 표시'}
-              </button>
-            </div>
-            <div class="day-timeline-scale">
-              <span>00:00</span>
-              <span>06:00</span>
-              <span>12:00</span>
-              <span>18:00</span>
-              <span>24:00</span>
-            </div>
-            <div class="day-timeline-rail">
-              ${timelineSegmentsHtml}
-            </div>
-          </div>
-          <div class="trip-grid-container">
-            <div class="trip-grid-2x4">
-              ${cardsHtml}
-            </div>
-            ${paginationHtml}
-          </div>
-        ` : `
-          <div class="empty">날짜를 선택하면 해당 날짜의 주행 기록이 표시됩니다.</div>
-        `}
-      </section>
-    `;
+    const mergeSubText = isMergeActive ? (hasMergedTrips ? '30분 이하 인접 주행 병합됨' : '') : '개별 분할 표시';
+    return `<section class="o-panel o-trips"><div class="o-panel-head"><h2>최근 주행</h2><span>최근 7일</span></div><div class="o-days">${daysHtml}</div>${selected ? `<div class="o-tl"><div class="o-tl-head"><div><strong>${dayTitle(selected.key)} · ${dayIndices.length}회 주행</strong>${mergeSubText ? `<small>${mergeSubText}</small>` : ''}</div><button class="o-toggle ${isMergeActive ? '' : 'off'}" id="btnToggleTripMerge" title="30분 이하 인접 주행 병합 켜기/끄기">${isMergeActive ? '30분 이하 병합' : '개별 분할'}</button></div><div class="o-tl-rail">${timelineSegmentsHtml}</div><div class="o-tl-scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div><div class="o-list">${cardsHtml}</div>${paginationHtml}` : `<div class="empty">날짜를 선택하면 해당 날짜의 주행 기록이 표시됩니다.</div>`}</section>`;
   }
   overview(v){
     const tz = this._hass?.config?.time_zone;
@@ -1325,33 +747,6 @@ ${BATTERY_LINE_CHART_CSS}
     if(v.door_rear_passenger_open)openDoors.push('동승석 뒤');
     if(v.trunk_open)openDoors.push('트렁크');
     const isLocked=v.doors_locked!==false&&openDoors.length===0;
-
-    const renderLockMetric = (locked, isChargingMode, doorsList = []) => {
-      const modeClass = isChargingMode ? 'mode-charging' : 'mode-parked';
-      const lockClass = locked ? 'is-locked' : 'is-unlocked';
-      const statusText = locked ? '잠김' : '열림';
-      let hintText = '';
-      if (locked) {
-        hintText = '모든 도어 닫힘 및 잠김';
-      } else if (!doorsList || doorsList.length === 0) {
-        hintText = '도어 열림';
-      } else if (doorsList.length === 1) {
-        hintText = `${doorsList[0]} 열림`;
-      } else {
-        hintText = `${doorsList[0]} 외 ${doorsList.length - 1}개 열림`;
-      }
-      return `
-        <div class="metric lock-metric c1 ${modeClass} ${lockClass}">
-          <span class="label">차량 잠금 상태</span>
-          <div class="lock-val-row">
-            <div class="lock-icon-badge">
-              <ha-icon icon="${locked ? 'mdi:lock' : 'mdi:lock-open-variant'}"></ha-icon>
-            </div>
-            <strong class="lock-val ${locked ? 'locked-text' : 'unlocked-text'}">${statusText}</strong>
-          </div>
-          <span class="hint">${hintText}</span>
-        </div>`;
-    };
 
     // Card 2: ETA to 80% / 100%
     const isUnder80 = soc == null || socDisplay(soc) < 80;
@@ -1384,62 +779,22 @@ ${BATTERY_LINE_CHART_CSS}
 
     if(v.charge_mode_evidence?.delayed) etaCardSubText += ` · 갱신 지연 (${Math.round(v.charge_mode_evidence.measurement_age_s ?? 0)}s)`;
     if(v.charging_eta_source==='held_last_valid') etaCardSubText += ` · 마지막 추정 유지 (${v.charging_eta_hold_age_s ?? 0}s)`;
-    const quickMetrics = charging
-      ? `${renderLockMetric(isLocked, true, openDoors)}` +
-        `${metric(etaCardTitle, etaCardMainVal, '', 'clock-end', etaCardSubText, 'charge-eta')}` +
-        `${metric('실시간 충전금액', n(sessionCost, 0), '원', 'cash', sessionCostSub, 'charge-cost')}` +
-        `${metric('이번 달 충전량', n(v.month_charge_kwh), 'kWh', 'battery-plus')}`
-      : `${renderLockMetric(isLocked, false, openDoors)}` +
-        `${metric('총 주행거리', n(v.odometer_km, 0), 'km', 'counter')}` +
-        `${metric('이번 달 충전량', n(v.month_charge_kwh), 'kWh', 'battery-plus')}` +
-        `${metric('이번 달 충전요금', n(v.charge_cost_totals?.effective_cost_krw ?? v.month_charge_cost, 0), '원', 'cash', chargeCostLabel(v.charge_cost_totals))}`;
-
-    const markersHtml=charging
-      ?`${(soc==null||socDisplay(soc)<80)?`<div class="charge-marker marker-80" data-top="80%" data-bottom="${chargeDuration(v.time_to_80_s)}"><span class="marker-cap cap-top"></span><span class="marker-cap cap-bottom"></span></div>`:''}`+
-       `<div class="charge-marker marker-100" data-top="100%" data-bottom="${chargeDuration(v.time_to_100_s)}"><span class="marker-cap cap-top"></span><span class="marker-cap cap-bottom"></span></div>`
-      :'';
-
-    const sweepHtml=charging
-      ?`<div class="sweep-overlay"><div class="sweep-clipper"><div class="sweep-beam ${sweepSpeedClass}"></div></div></div>`
-      :(isDriving
-        ?`<div class="sweep-overlay"><div class="sweep-clipper"><div class="sweep-beam driving"></div></div></div>`
-        :'');
-
+    const lockCell=(()=>{const hint=isLocked?'모든 도어 닫힘 및 잠김':(!openDoors.length?'도어 열림':openDoors.length===1?`${openDoors[0]} 열림`:`${openDoors[0]} 외 ${openDoors.length-1}개 열림`);
+      return `<div class="o-cell o-lock ${isLocked?'is-locked':'is-open'}"><span class="o-label">차량 잠금</span><strong><ha-icon icon="${isLocked?'mdi:lock':'mdi:lock-open-variant'}"></ha-icon>${isLocked?'잠김':'열림'}</strong><span class="o-hint">${hint}</span></div>`;})();
+    const tMin=-5,tMax=50,bt=Number.isFinite(v.battery_temperature_c)?v.battery_temperature_c:null;
+    const tPos=t=>Math.max(0,Math.min(100,(t-tMin)/(tMax-tMin)*100));
+    const ctStatus=v.battery_charge_temperature_status,ctText={below_optimal:'적정 미만',optimal:'적정',above_optimal:'적정 초과'}[ctStatus]||'';
+    const tempCell=`<div class="o-cell o-temp-cell"><span class="o-label">배터리 온도</span><strong>${bt==null?'—':esc(n(bt,1))}<small>°C</small></strong><div class="o-temp-gauge" role="img" aria-label="배터리 온도 ${bt==null?'정보 없음':n(bt,1)+'°C'} (−5 ~ 50°C)"><div class="o-temp-track">${bt==null?'':`<b class="o-temp-dot" style="left:${tPos(bt)}%"></b>`}</div><div class="o-temp-scale"><span>−5</span><span>50°C</span></div></div><span class="o-hint">온도 ${ctText?`<em class="o-ct ${esc(ctStatus)}">${ctText}</em>`:'—'}</span></div>`;
+    const cells = charging
+      ? lockCell + tempCell + cell('실시간 충전금액', n(sessionCost, 0), '원', sessionCostSub) + cell('이번 달 충전량', n(v.month_charge_kwh), 'kWh')
+      : lockCell + cell('총 주행거리', n(v.odometer_km, 0), 'km') + cell('이번 달 충전량', n(v.month_charge_kwh), 'kWh') + cell('이번 달 충전요금', n(v.charge_cost_totals?.effective_cost_krw ?? v.month_charge_cost, 0), '원', chargeCostLabel(v.charge_cost_totals));
     const rangeSource = [v.range_km, v.estimated_range_km].find(x => typeof x === 'number' && Number.isFinite(x));
     const rangeKm = rangeSource ?? null;
     const rangeText = rangeKm != null ? `${rangeKm} km` : '—';
 
-    const energyHeadHtml = charging
-      ? `<div class="energy-head charging-left range-c3">
-           <div class="charge-head-main">
-             <svg viewBox="0 0 24 24" class="charge-head-bolt"><path d="M7 2v11h3v9l7-12h-4l3-8z"/></svg>
-             <div class="charge-info-stack">
-               <div class="charge-status-line">
-                 <span class="charge-status-label">${chargeLabel}</span>
-                 ${powerKw != null ? `<span class="charge-power-tag ${isFast ? 'fast' : 'slow'}">${n(powerKw,isFast?0:1)} kW</span>` : ''}
-               </div>
-               <strong class="soc-value">${n(socDisplay(soc), 0)}<small>%</small></strong>
-               <div class="range-sub-c3">
-                 <span>예상 주행가능거리 <b>${rangeText}</b></span>
-               </div>
-             </div>
-           </div>
-         </div>`
-      : `<div class="energy-head range-c3">
-           <div class="battery-label">
-             <ha-icon class="battery-head-icon" icon="mdi:${batteryIconName(soc)}"></ha-icon>
-             <span>배터리 잔량</span>
-           </div>
-           <div class="soc-stack-c3">
-             <strong class="soc-value">${n(socDisplay(soc), 0)}<small>%</small></strong>
-             <div class="range-sub-c3">
-               <span>주행가능거리 약 <b>${rangeText}</b></span>
-             </div>
-           </div>
-         </div>`;
-
-    const socState=!charging&&soc!==null?(soc<15?'is-critical soc-critical':soc<30?'is-low soc-low':''):'';
-
+    const socState=!charging&&soc!==null?(soc<15?'soc-critical':soc<30?'soc-low':''):'';
+    const markLabel=(pct,sec,eta)=>{const c=(typeof sec==='number'&&sec>0&&eta)?etaClock(eta,tz):'';return `<em>${pct}%</em><small>${sec==null?'계산 중':esc(chargeDuration(sec))}</small>${c?`<span class="o-mark-eta">${esc(c)} 완료</span>`:''}`;};
+    const marks=charging?`${(soc==null||socDisplay(soc)<80)?`<span class="o-mark" style="left:80%">${markLabel(80,v.time_to_80_s,v.eta_80)}</span>`:''}<span class="o-mark end" style="left:100%">${markLabel(100,v.time_to_100_s,v.eta_100)}</span>`:'';
     let cameraConditionSlotHtml='';
     if(isDriving||v.onroad===true||displayState.key==='driving'){
       cameraConditionSlotHtml=`<span>공조 <b>${v.ac_on==null?'—':v.ac_on?'ON':'OFF'}</b></span>`;
@@ -1474,7 +829,21 @@ ${BATTERY_LINE_CHART_CSS}
 
     if(v.charge_mode_evidence?.delayed) etaCardSubText += ` · 갱신 지연 (${Math.round(v.charge_mode_evidence.measurement_age_s ?? 0)}s)`;
     if(v.charging_eta_source==='held_last_valid') etaCardSubText += ` · 마지막 추정 유지 (${v.charging_eta_hold_age_s ?? 0}s)`;
-    return `<div class="cockpit desktop-balanced-cockpit"><div class="overview-col-visual"><section class="hero"><div class="hero-copy"><h2>${esc(status).replace('\n','<br>')}</h2></div>${this.vehicleImage()}</section><div class="mini-condition"><span class="aux-sib">외기 <b>${n(v.outside_temp_c)}°C</b></span>${this.auxBatterySpan(v)}${cameraConditionSlotHtml}</div></div><div class="overview-col-telemetry"><section class="energy ${charging?'is-charging':''} ${isDriving?'is-driving':''} ${socState}" style="--soc:${soc??0}%">${sweepHtml}${markersHtml}${energyHeadHtml}</section><div class="quick-metrics">${quickMetrics}</div><div class="overview-links"><button class="shortcut" data-tab="parking"><span><b>주차 위치</b><small>${v.parking_latitude==null?'위치 수신 대기':time(v.parking_at, tz)}</small>${v.parking_estimated?'<small>주차 위치 추정 · 마지막 GPS 기준</small>':''}</span><em>지도 →</em><div class="mini-map parking-mini"></div></button><button class="shortcut" data-tab="trips"><span><b>최근 주행</b><small>${latest?n(latest.distance_m==null?null:latest.distance_m/1000,2)+' km':'기록 없음'}</small><small>${latest?shortDuration(latest.duration_s):'새 주행 기록을 기다립니다'}</small></span><em>보기 →</em><div class="mini-map trip-mini"></div></button></div></div></div>`;
+    const key=displayState.key;
+    const condBottom=true;
+    const sub=key==='driving'?(Number.isFinite(v.speed_kph)?`현재 ${n(v.speed_kph,0)} km/h`:'실시간 주행 정보 수신 중'):key==='parked'?(v.parking_at?`주차 ${parkingDuration(v.parking_at)} 경과`:'주차 위치 대기 중'):key==='offline'?`마지막 수신 ${time(v.measured_at,tz)}`:'차량 상태를 확인하고 있습니다';
+    const rangeLine=charging
+      ?`<div class="o-range">${esc(chargeLabel.replace(/\.\.\.$/,''))}${powerKw!=null?`<span class="o-power charge-power-tag ${isFast?'fast':'slow'}">${n(powerKw,isFast?0:1)} kW</span>`:''}</div><div class="o-range">예상 주행가능거리<b>${rangeText}</b></div>`
+      :`<div class="o-range">주행가능거리<b>${rangeText}</b></div>`;
+    const below=charging?((v.charge_mode_evidence?.delayed||v.charging_eta_source==='held_last_valid')?`<div class="o-sub">${esc(etaCardSubText)}</div>`:''):`<div class="o-sub">${esc(sub)}</div>`;
+    return `<div class="o-overview o-st-${key}">`
+      +`<section class="o-hero"><div class="o-hero-info"><span class="o-kicker">${esc(status).replace('\n',' ')}</span><div class="o-soc"><b>${soc==null?'—':socDisplay(soc)}</b><span>%</span></div>${rangeLine}<div class="o-track ${charging?'is-charging':''} ${charging&&(()=>{const kw=v.actual_charge_power_w!=null&&Number.isFinite(+v.actual_charge_power_w)?v.actual_charge_power_w/1000:(v.charge_power_kw??null);return kw!=null&&Number.isFinite(+kw)?+kw>11:isFast;})()?'fast':''} ${socState}" style="--soc:${soc??0}%"><i></i>${marks}</div>${below}</div>`
+      +`<div class="o-hero-car">${this.vehicleImage()}</div>`
+      +(condBottom?'':`<div class="o-cond mini-condition">${this.auxBatterySpan(v)}${cameraConditionSlotHtml}</div>`)+`</section>`
+      +`<section class="o-strip">${cells}</section>`
+      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>주차 위치</span>${v.parking_latitude==null?'<b>위치 수신 대기</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' 주차'}${v.parking_estimated?' · 마지막 GPS 기준 추정':''}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · 주소 표시는 설정에서 카카오 API 키 등록':''}</small></div><span class="o-go">${arrowSvg}</span></button>`
+      +`<button class="o-tile shortcut" data-tab="trips"><div class="mini-map trip-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-path"></ha-icon>최근 주행</span><b>${latest?n(latest.distance_m==null?null:latest.distance_m/1000,2)+' km':'기록 없음'}</b><small>${latest?shortDuration(latest.duration_s):'새 주행 기록을 기다립니다'}</small></div><span class="o-go">${arrowSvg}</span></button></div>`
+      +(condBottom?`<section class="o-cond o-cond-bottom mini-condition">${this.auxBatterySpan(v).replace('>배터리 <b','>12V 배터리 <b')}${cameraConditionSlotHtml}</section>`:'')+`</div>`;
   }
   // 차량 색상 피커: 렌더마다 같은 노드를 다시 붙여 열린 팝오버와 포커스가 갱신에 닫히지 않게 한다.
   vehicleColorControl(){
@@ -1591,7 +960,58 @@ ${BATTERY_LINE_CHART_CSS}
       returnFocusElem:triggerBtn
     });
   }
+  // The 80% labels sit left of their tick; when they would run into the 100% labels (narrow cards,
+  // long clocks such as '(화) 오전 01:00 완료'), slide them further left instead of overlapping.
+  fitMarkLabels(){
+    const run=()=>{
+      const end=this.shadowRoot?.querySelector('.o-mark.end');const mid=this.shadowRoot?.querySelector('.o-mark:not(.end)');if(!end||!mid)return;
+      const kids=m=>[...m.querySelectorAll('em,small,.o-mark-eta')];
+      kids(mid).forEach(k=>k.style.translate='');
+      const pairs=[[0,0],[1,1],[2,2]];let shift=0;
+      const a=kids(mid),b=kids(end);
+      for(const [i,j] of pairs){if(!a[i]||!b[j])continue;const ra=a[i].getBoundingClientRect(),rb=b[j].getBoundingClientRect();if(!ra.width||!rb.width)continue;shift=Math.max(shift,ra.right+10-rb.left);}
+      if(shift>0)a.forEach(k=>k.style.translate=`${-Math.ceil(shift)}px 0`);
+    };
+    run();requestAnimationFrame(run);
+    if(!this._markRO&&window.ResizeObserver){this._markRO=new ResizeObserver(()=>run());this._markRO.observe(this);}
+  }
+  kakaoKeyControl(){
+    const box=document.createElement('div');box.className='kakao-control';
+    const admin=this._hass?.user?.is_admin!==false;
+    box.innerHTML=`<div class="kc-head"><span>카카오맵 REST API</span><em class="kc-state">확인 중</em></div><p class="kc-help">주차 위치를 도로명 주소로 표시합니다.</p>${admin?`<div class="kc-row"><input type="password" autocomplete="off" spellcheck="false" placeholder="REST API 키 32자리" aria-label="카카오 REST API 키"><button type="button" class="kc-save">저장</button></div><button type="button" class="kc-clear" hidden>키 삭제</button>`:'<p class="kc-help">관리자 계정에서만 변경할 수 있습니다.</p>'}<p class="kc-msg" role="status"></p>`;
+    const state=box.querySelector('.kc-state'),msg=box.querySelector('.kc-msg'),input=box.querySelector('input'),save=box.querySelector('.kc-save'),clear=box.querySelector('.kc-clear');
+    const show=r=>{const on=!!r?.kakao_rest_configured;state.textContent=on?'설정됨':'미설정';state.dataset.on=on?'1':'0';if(clear)clear.hidden=!on;};
+    const call=async body=>{try{const r=await this._hass.callWS({type:'carrot_ha/journal/settings',...body});show(r);return r;}catch(e){msg.textContent=e?.message||'설정을 저장하지 못했습니다.';throw e;}};
+    if(this._kakaoState)show(this._kakaoState);
+    if(admin)call({}).then(r=>{this._kakaoState=r;}).catch(()=>{state.textContent='확인 불가';});else state.textContent='-';
+    const apply=async key=>{if(key&&!/^[0-9a-fA-F]{32}$/.test(key)){msg.textContent='키 형식을 확인해 주세요. (영문·숫자 32자리)';return;}msg.textContent='저장 중…';try{this._kakaoState=await call({kakao_rest_key:key});msg.textContent=key?'저장했습니다.':'삭제했습니다.';if(input)input.value='';this.ensureParkingAddress(this.v,true);}catch(_){}};
+    save&&(save.onclick=()=>apply(input.value.trim()));
+    input&&(input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply(input.value.trim());}});
+    clear&&(clear.onclick=()=>apply(''));
+    return box;
+  }
+  // Long addresses: the province/metropolitan prefix is dropped on narrow cards, the rest wraps
+  // between words (balanced, so a lone house number never sits on its own line) and is clamped to
+  // two lines with an ellipsis. The full address stays in the title and accessible name.
+  parkingAddressHtml(v){
+    const full=this.parkingAddress(v);
+    if(!full)return `<b class="o-addr">${esc(`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`)}</b>`;
+    const m=full.match(/^(\S+(?:특별자치도|특별자치시|특별시|광역시|도))\s+(.+)$/);
+    return `<b class="o-addr" title="${esc(full)}" aria-label="${esc(full)}">${m?`<span class="o-addr-region">${esc(m[1])} </span>${esc(m[2])}`:esc(full)}</b>`;
+  }
+  parkingKey(v){return Number.isFinite(v?.parking_latitude)&&Number.isFinite(v?.parking_longitude)?`${v.parking_latitude.toFixed(5)},${v.parking_longitude.toFixed(5)}`:'';}
+  parkingAddress(v){const key=this.parkingKey(v);return key&&this._parkAddr?.key===key?this._parkAddr.address||'':'';}
+  // One HA lookup per parking spot: HA reads its own parking position and asks Kakao (coord2address)
+  // with the journal's REST key, cached for a day. The browser never sends coordinates.
+  ensureParkingAddress(v,force=false){
+    const key=this.parkingKey(v);if(!key||!this._hass?.callWS||!this.device?.entry_id)return;
+    if(!force&&this._parkAddrReq===key)return;this._parkAddrReq=key;
+    this._hass.callWS({type:'carrot_ha/vehicle/parking_address',entry_id:this.device.entry_id})
+      .then(res=>{if(this._parkAddrReq!==key)return;const next={key,address:res?.address||'',reason:res?.reason||''};if(JSON.stringify(next)!==JSON.stringify(this._parkAddr)){this._parkAddr=next;this.render();}})
+      .catch(()=>{if(this._parkAddrReq===key)this._parkAddr={key,address:'',reason:'failed'};});
+  }
   scheduleMiniMaps(v){
+    this.ensureParkingAddress(v);
     if(!this._vehicleDataReady&&!this._initialDataSettled)return;
     this._miniMapsNext=v;
     if(this._miniMapsScheduled)return;
@@ -1631,16 +1051,17 @@ ${BATTERY_LINE_CHART_CSS}
         return;
       }
       node.textContent='';
+      const coverOf=()=>{const cap=node.closest('.o-tile')?.querySelector('.o-tile-cap');const w=map?.getSize?.().x||0;const c=cap&&getComputedStyle(cap).position==='absolute'?Math.round(cap.offsetWidth*.82):0;return w>0&&c<w*.75?c:0;};
       const map=L.map(node,{zoomControl:false,attributionControl:true,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false});
-      holders.set(node,{map,signature:signatures[i]});
+      const holder={map,signature:signatures[i],fit:null};holders.set(node,holder);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
       const dot=(p,c)=>L.circleMarker(p,{radius:5,color:'#fff',weight:2,fillColor:c,fillOpacity:1}).addTo(map);
-      if(i){const coords=route.map(p=>[p.latitude,p.longitude]);const max=Math.max(...route.map(p=>p.speedMps??p.speed_mps??0),1);for(let j=1;j<route.length;j++){if(joins.has(route[j].t))continue;let t=(route[j].speedMps??route[j].speed_mps??0)/max;L.polyline([coords[j-1],coords[j]],{color:`hsl(${18+118*t},95%,40%)`,weight:4,opacity:1}).addTo(map)}for(const e of estimates)this.drawEstimate(L,map,e.line,3);const lead=estimates.find(e=>e.at===route[0].t);if(lead)coords.unshift(lead.line[0]);map.fitBounds([...coords,...estimates.flatMap(e=>e.line)],{padding:[16,16],maxZoom:14});dot(coords[0],'#10b981');dot(coords.at(-1),'#f97316');}
-      else{map.setView(parking,14);dot(parking,'#2563eb');}
+      if(i){const coords=route.map(p=>[p.latitude,p.longitude]);const max=Math.max(...route.map(p=>p.speedMps??p.speed_mps??0),1);for(let j=1;j<route.length;j++){if(joins.has(route[j].t))continue;let t=(route[j].speedMps??route[j].speed_mps??0)/max;L.polyline([coords[j-1],coords[j]],{color:`hsl(${18+118*t},95%,40%)`,weight:4,opacity:1}).addTo(map)}for(const e of estimates)this.drawEstimate(L,map,e.line,3);const lead=estimates.find(e=>e.at===route[0].t);if(lead)coords.unshift(lead.line[0]);const fitCoords=[...coords,...estimates.flatMap(e=>e.line)];holder.fit=()=>{const c=coverOf();if(!map.getSize().x){map.setView(coords[Math.floor(coords.length/2)],13,{animate:false});return;}map.fitBounds(fitCoords,c?{paddingTopLeft:[c+18,24],paddingBottomRight:[24,24],maxZoom:15}:{padding:[16,16],maxZoom:14});};holder.fit();dot(coords[0],'#10b981');dot(coords.at(-1),'#f97316');}
+      else{holder.fit=()=>{const c=coverOf();map.setView(parking,c?15:14,{animate:false});if(c)map.panBy([-Math.round(c/2),0],{animate:false});};holder.fit();dot(parking,'#2563eb');}
     });
     this.miniMaps=nodes.map(node=>holders.get(node)?.map).filter(Boolean);
     setTimeout(()=>{
-      if(this._renderId===currentRenderId)this.miniMaps?.forEach(m=>{try{m.invalidateSize();}catch(e){}});
+      if(this._renderId===currentRenderId)for(const h of holders.values()){try{h.map.invalidateSize();h.fit?.();}catch(e){}}
     },100);
   }
 
@@ -1663,6 +1084,48 @@ ${BATTERY_LINE_CHART_CSS}
     return `<section class="battery-history"><div class="battery-history-heading"><h2>배터리 사용량</h2><div class="battery-page-controls"><button type="button" data-battery-page="1" aria-label="이전 7일" title="이전 7일" ${this.batteryPage>=maxPage?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" data-battery-page="-1" aria-label="다음 7일" title="다음 7일" ${this.batteryPage===0?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div></div><div class="usage-total" style="color:${color}"><strong>${d.used==null?'—':n(d.used,1)+'%'}${d.used==null?'':'<small class="usage-caption">사용됨</small>'}</strong><span>${esc(d.date)}</span></div><div class="history-plot"><div class="week-bars">${bars}</div><div class="axis"><span>${max}%</span><span>${max/2}%</span><span>0%</span></div></div><p class="chart-key">${esc(days[0].date)} ~ ${esc(days.at(-1).date)} · 날짜를 눌러 상세 보기 · 100% 초과는 노랑</p>${hoursSectionHtml}</section>`;
   }
   maxSpeed(route){const speeds=(route||[]).map(p=>p.speedMps??p.speed_mps).filter(Number.isFinite);return speeds.length?Math.max(...speeds)*3.6:null;}
+  // Viewer's own position on the location tab. It stays in this browser (never sent to HA). Once the
+  // user allows it, a local flag lets later visits start it again without a button press; the
+  // browser itself keeps the permission, so no new prompt appears.
+  stopClientLocation(){if(this._geoWatch!=null){try{navigator.geolocation.clearWatch(this._geoWatch);}catch(_){}this._geoWatch=null;}}
+  attachClientLocation(L,vehiclePos){
+    const map=this.map;if(!map||!navigator.geolocation)return;
+    const KEY='carrot-geo-allowed';
+    const remembered=()=>{try{return localStorage.getItem(KEY)==='1';}catch(_){return false;}};
+    const ctl=L.control({position:'bottomright'});
+    ctl.onAdd=()=>{const b=L.DomUtil.create('button','resetmap o-me-btn');b.type='button';b.setAttribute('aria-label','내 위치 표시');b.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>내 위치</span>';L.DomEvent.disableClickPropagation(b);b.onclick=()=>start(true);return b;};
+    ctl.addTo(map);
+    const btn=()=>map.getContainer().querySelector('.o-me-btn');
+    const label=t=>{this._meDistance=t;const el=this.shadowRoot.querySelector('[data-me-distance]');if(el)el.textContent=t;};
+    const show=(fit)=>{
+      const g=this._geo;if(!g||this.map!==map)return;
+      const ll=[g.lat,g.lng];
+      if(!this._geoLayer||this._geoLayer.map!==map){
+        const dot=L.marker(ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:'<div class="pin-me"><span></span></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);
+        const ring=L.circle(ll,{radius:g.acc||30,stroke:false,fillColor:'#2f7bff',fillOpacity:.12,interactive:false}).addTo(map);
+        this._geoLayer={map,dot,ring};
+      }else{this._geoLayer.dot.setLatLng(ll);this._geoLayer.ring.setLatLng(ll).setRadius(g.acc||30);}
+      btn()?.classList.add('on');
+      if(vehiclePos){const d=map.distance(ll,vehiclePos);label(`내 위치에서 ${d<1000?Math.round(d/10)*10+' m':n(d/1000,1)+' km'}`);
+        if(fit&&!this._mapView)map.fitBounds(L.latLngBounds([ll,vehiclePos]),{padding:[56,56],maxZoom:17,animate:false});}
+    };
+    const start=(byUser)=>{
+      if(this._geoWatch!=null){show(byUser);return;}
+      let first=true;
+      this._geoWatch=navigator.geolocation.watchPosition(p=>{
+        if(!this.isConnected||this.tab!=='parking'){this.stopClientLocation();return;}
+        try{localStorage.setItem(KEY,'1');}catch(_){}
+        this._geo={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
+        show(first);first=false;
+      },err=>{
+        this.stopClientLocation();
+        if(err?.code===1){try{localStorage.removeItem(KEY);}catch(_){}label(byUser?'위치 권한이 거부되어 내 위치를 표시할 수 없습니다':'');}
+      },{enableHighAccuracy:true,maximumAge:30000,timeout:20000});
+    };
+    if(this._geo)show(false);
+    if(remembered())start(false);
+    else navigator.permissions?.query?.({name:'geolocation'}).then(st=>{if(st.state==='granted'&&this.map===map)start(false);}).catch(()=>{});
+  }
   estimatedStarts(trip){
     if(!trip)return [];
     const ok=p=>Number.isFinite(p?.latitude)&&Number.isFinite(p?.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180;
@@ -1790,6 +1253,7 @@ ${BATTERY_LINE_CHART_CSS}
         this.map.setView(targetPos,16);vehicleMarker(targetPos,isDriving,isDriving?'실시간 차량 위치':'주차 위치');bounds=L.latLngBounds([targetPos]);
       }
       const reset=L.control({position:'bottomright'});reset.onAdd=()=>{const b=L.DomUtil.create('button','resetmap');b.textContent='⌖ 전체 보기';b.setAttribute('aria-label','지도 전체 경로 보기');L.DomEvent.disableClickPropagation(b);b.onclick=()=>this.map.fitBounds(bounds,{padding:[32,32],maxZoom:16});return b;};reset.addTo(this.map);
+      if(this.tab==='parking')this.attachClientLocation(L,targetPos);else this.stopClientLocation();
       if(this._mapView)this.map.setView(this._mapView.center,this._mapView.zoom,{animate:false});
       const renderedMap=this.map;requestAnimationFrame(()=>{if(this.map===renderedMap)renderedMap.invalidateSize({pan:false});});
     }catch(e){if(node.isConnected)node.innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
