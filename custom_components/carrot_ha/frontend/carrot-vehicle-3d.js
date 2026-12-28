@@ -188,13 +188,13 @@ export async function syncVehicle3d(card, {v, status, dark}) {
     return;
   }
   if (holder) disposeVehicle3d(card);
-  if (webglBroken) return;
+  if (webglBroken) { box.classList?.add('v3d-failed'); return; }
   holder = card._v3d = {box, pending: next, viewer: null, stage: null};
   const url = modelUrlOf(card.config);
   const started = performance.now();
   try {
     const [model, module] = await Promise.all([loadModel(url), loadViewerModule()]);
-    if (!model) return; // no model file: keep the image
+    if (!model) { box.classList?.add('v3d-failed'); return; } // no model file: show the image
     holder.timing = {downloadMs: Math.round(performance.now() - started), source: model.source};
     if (card._v3d !== holder || !box.isConnected) return;
     const stage = document.createElement('div');
@@ -224,5 +224,6 @@ export async function syncVehicle3d(card, {v, status, dark}) {
     console.warn('Carrot HA: 3D vehicle disabled', error);
     holder.stage?.remove();
     holder.stage = null;
+    box.classList?.add('v3d-failed');
   }
 }

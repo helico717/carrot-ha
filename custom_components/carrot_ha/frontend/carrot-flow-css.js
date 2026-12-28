@@ -107,7 +107,7 @@ const FLOW = String.raw`
 @V .o-media{gap:20px}
 @V .o-tile{position:relative;display:block;min-height:168px;padding:0;border-radius:22px!important;overflow:hidden;isolation:isolate;background:var(--o-surface-2)!important}
 @V .o-tile .mini-map{position:absolute;inset:0;width:auto;height:auto;border-radius:0}
-@V .o-tile-cap{position:absolute;inset:0 auto 0 0;z-index:500;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:20px 40px 20px 24px;width:max-content;max-width:62%;pointer-events:none}
+@V .o-tile-cap{position:absolute;inset:0 auto 0 0;z-index:500;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:20px 40px 20px 24px;width:min(380px,62%);box-sizing:border-box;pointer-events:none}
 @V .o-tile-cap::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--o-surface-2) 0,color-mix(in srgb,var(--o-surface-2) 88%,transparent) 55%,transparent 100%);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);-webkit-mask-image:linear-gradient(90deg,#000 60%,transparent 100%);mask-image:linear-gradient(90deg,#000 60%,transparent 100%)}
 @V .o-tile-cap .o-kicker{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--o-ink)}
 @V .o-tile-cap .o-kicker ha-icon{--mdc-icon-size:18px;color:var(--o-accent)}
@@ -120,7 +120,7 @@ const FLOW = String.raw`
   @V .o-overview>.o-media,@V .o-media{grid-template-columns:1fr!important;gap:14px}
   @V .o-tile{min-height:132px}
   @V .o-tile .mini-map{inset:0;height:auto}
-  @V .o-tile-cap{padding:16px 32px 16px 18px;max-width:66%}
+  @V .o-tile-cap{padding:16px 32px 16px 18px;width:66%}
   @V .o-tile-cap b{font-size:16px}
   @V .o-addr-region{display:none}
   @V .o-tile .leaflet-control-attribution{font-size:9px;padding:0 4px}

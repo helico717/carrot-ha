@@ -1,3 +1,18 @@
+## 2026-12-28 — 영어 대시보드에도 새 디자인 적용, 화면 높이 채우기, 2D 이미지 제거, 지도 카드 블러 폭 통일
+
+- **영어 대시보드 새 디자인:** `carrot-dashboard-en.js`를 한국어 새 디자인(A 플로우)과 같은 구조로 교체했습니다. 이전 영어 디자인은 `carrot-dashboard-en-classic.js`로 옮겨 그대로 보존했습니다.
+  - 한국어판과 같은 37개 메서드는 기존 영어판 코드를 그대로 쓰고, 바뀐 부분만 기존 영어 용어(`My car`, `Odometer`, `Charged this month`, `₩`·`KRW`, `en-GB` 24시간 표기)에 맞춰 번역했습니다.
+  - 영어 전용 인자를 맞췄습니다: `assistPanelHtml(this,'en')`, `chargeCostLabel(…,true)`(“(est.)/(actual)”). 처음 옮긴 코드에 한국어 인자가 남아 있던 것을 테스트로 찾아 고쳤습니다.
+  - 남은 한글은 한국 주소를 시·도와 나머지로 나누는 정규식 하나입니다(주소 데이터 자체가 한국어).
+  - 설정의 `Dashboard design: New / Classic`으로 바꿀 수 있고, 카드 설정 `design: classic`으로 고정할 수 있습니다. 선택은 한국어판과 같은 저장 키(차량별)를 씁니다.
+  - 런타임(`carrot-dashboard-runtime.js`)이 영어 기존 디자인을 `carrot-dashboard-en-classic-implementation` 태그로 따로 불러오고, 새 영어 디자인에도 흐름 CSS 두 파일을 미리 불러옵니다.
+- **화면 높이 채우기:** ID.4·아테온 대시보드 모두 HA 패널 보기인데, 아테온 카드는 스스로 화면 높이를 채우고 ID.4 카드는 내용 높이만큼만 그려 아래에 HA 배경이 보였습니다. 새 디자인 카드가 패널 보기 안에 있으면(`hui-panel-view` 감지) 화면 높이(`100dvh - 헤더`)를 채우고, 데스크톱에서는 남는 높이를 3D 차량 영역에 줍니다. 카드 설정 `fill_height: true/false`로 강제할 수 있습니다.
+- **2D 이미지 제거:** 3D 모델이 뜨기 전에 잠깐 보이던 차량 PNG를 숨겼습니다. 모델 파일이 없거나, WebGL이 안 되거나, 불러오기에 실패한 경우에만 `v3d-failed` 클래스를 붙여 이미지를 보여줍니다(`carrot-vehicle-3d.js`). 기존 디자인의 동작은 그대로입니다.
+- **지도 카드 블러 폭:** 주차 위치·최근 주행 카드의 글자 영역 폭이 글자 길이(`max-content`)를 따라가 블러 범위가 카드마다 달랐습니다. `min(380px, 62%)`(모바일 66%)로 고정해 두 카드가 같게 했습니다.
+- 관련 파일: `custom_components/carrot_ha/frontend/carrot-dashboard-en.js`, `carrot-dashboard-en-classic.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-runtime.js`, `carrot-flow-base-css.js`, `carrot-flow-css.js`, `carrot-vehicle-3d.js`, `AGENTS.md`, 테스트(`dashboard-ko-flow`, `dashboard-lazy-runtime`, 기존 디자인 구조 검사 4개와 `vehicle-3d-integration`은 `en-classic`을 보도록 변경).
+- 검증: 화면 테스트 173건 중 161건 통과. 실패 12건은 변경 전 같은 커밋의 깨끗한 작업 트리에서도 실패하는 같은 목록입니다. 프리뷰에서 영어 새 디자인 5개 탭과 설정을 열어 화면 글자에 한글이 없음(실제 충전소 이름 제외)을 확인했고, 두 지도 카드 글자 영역 폭이 같음(271px)과 3D 로드 시 이미지가 숨겨짐을 확인했습니다. 실제 HA 화면·아이폰은 미확인.
+- 배포: 아래 배포 기록 참고. 릴리즈 발행 없음.
+
 ## 2026-12-28 — 한국어 차량 대시보드 디자인 개편(A 플로우) 적용, 기존 디자인은 선택 가능하게 유지
 
 - 요청: `.preview/id4-overhaul/`에서 여러 차례 피드백으로 다듬은 A 플로우 디자인을 사용자가 승인하고 HA 대시보드 반영을 요청. 기존 디자인은 백업하고 다시 고를 수 있게 남겨 달라고 함. 영어 대시보드·Comma는 변경하지 않음.

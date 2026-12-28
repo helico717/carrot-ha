@@ -40,10 +40,16 @@ await new Promise(resolve=>setImmediate(resolve));
 assert.equal(card.card,englishCard,'missing locale during an HA update must not remount the dashboard');
 assert.equal(imports.length,2);
 assert.ok(!imports.some(url=>/debug|params/.test(url)));
-// The previous Korean design stays available: a card can pin it with `design: classic`.
+// The previous design stays available: a card can pin it with `design: classic`.
 const classic=new (registry.get('carrot-dashboard-ko'))();classic.isConnected=true;
 classic.setConfig({design:'classic'});
 await new Promise(resolve=>setImmediate(resolve));
 assert.match(imports.at(-1),/carrot-dashboard-ko-classic\.js\?v=0\.8\.6$/);
 assert.ok(registry.get('carrot-dashboard-ko-classic-implementation'),'classic design gets its own implementation tag');
+// The English dashboard has the same choice.
+const classicEn=new (registry.get('carrot-dashboard-en'))();classicEn.isConnected=true;
+classicEn.setConfig({design:'classic'});
+await new Promise(resolve=>setImmediate(resolve));
+assert.match(imports.at(-1),/carrot-dashboard-en-classic\.js\?v=0\.8\.6$/);
+assert.ok(registry.get('carrot-dashboard-en-classic-implementation'),'English classic design gets its own implementation tag');
 console.log('PASS lazy runtime imports only requested locale; config/hass and locale switches forwarded');

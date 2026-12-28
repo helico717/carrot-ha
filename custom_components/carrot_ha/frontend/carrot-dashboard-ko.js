@@ -173,9 +173,12 @@ class CarrotDashboard extends HTMLElement {
     this._onVisible=()=>{if(!document.hidden&&this._hass){this.loadLive();this.load(true);}};
     document.addEventListener('visibilitychange',this._onVisible);
     if(this.initialized)this._onVisible();
+    this.updateFill();
     this.setupTabsObserver();
   }
   disconnectedCallback(){this._disposed=true;if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}if(this._parkingNvr){try{this._parkingNvr.destroy();}catch(e){}this._parkingNvr=null;}}
+  // Panel view: fill the screen height. config.fill_height true/false overrides the detection.
+  updateFill(){const f=this.config?.fill_height;let on=f===true;if(f==null){let n=this;for(let i=0;i<60&&n;i++){if(n.tagName==='HUI-PANEL-VIEW'){on=true;break;}n=n.assignedSlot||n.parentNode||n.host;}}if(this.toggleAttribute&&this.hasAttribute?.('data-fill')!==on)this.toggleAttribute('data-fill',on);}
   setupTabsObserver(){
     this._tabsObserver?.disconnect();
     this._tabsObserver=null;
@@ -359,6 +362,7 @@ class CarrotDashboard extends HTMLElement {
     updateView(this.shadowRoot,`<link rel="stylesheet" href="${assetBase}leaflet.css"><style>${BATTERY_LINE_CHART_CSS}${OV3_CSS}${OV_VARIANTS_CSS}</style><div class="carrot-floating-bubble" aria-hidden="true"><span class="bubble-dot"></span><span class="bubble-dot"></span><span class="bubble-dot"></span></div><ha-card class="ov3"><header class="o-top"><div class="o-id"><h1>${esc(this.config?.vehicle_name||this.v?.vehicle_model||'Volkswagen MEB')}</h1><span class="o-state ${state.key}"><i></i>${badge}</span></div><div class="o-tools"><span class="o-conn ${(v.live_status||v.cloud_status)==='ok'?'ok':''}" title="차량 정보 수신 ${esc(time(v.measured_at))}"><i></i><span>수신기 ${esc(v.live_status||v.cloud_status||'확인 중')} · ${esc(timeOnly(v.live_checked_at||v.last_sync))}</span></span><details class="o-settings"><summary aria-label="표시 설정">${cogSvg}</summary><div class="o-settings-pop"><b>표시 설정</b></div></details></div></header><nav class="nav o-tabs" aria-label="대시보드 탭">${OV_TABS.map(([key,label,ic])=>`<button data-tab="${key}" class="${this.tab===key?'active':''}" aria-current="${this.tab===key?'page':'false'}"><ha-icon icon="mdi:${ic}" aria-hidden="true"></ha-icon><span>${label}</span></button>`).join('')}</nav><main class="main o-main">${this.error||this.liveError?`<div class="error">${esc(this.error||this.liveError)}</div>`:''}${this.body(v,trip,isTrip)}</main></ha-card>`);
     this.shadowRoot.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='trips'&&this.tab!=='trips'){this.selected=null;this.tripDay=null;}if(b.dataset.tab==='charge'&&this.tab!=='charge'){this.chargeDay=null;this.batteryDay=null;}this.tab=b.dataset.tab;this.render();this.saveViewState();});
     this.setupTabsObserver();
+    this.updateFill();
     this.fitMarkLabels();
     try{for(const an of this.shadowRoot.getAnimations?.()||[])if(an.animationName==='oSweep'&&an.startTime!==0)an.startTime=0;}catch(_){}
     /* previous theme stylesheet removed: the design system lives in carrot-ov3-css.js */
@@ -899,7 +903,7 @@ class CarrotDashboard extends HTMLElement {
     if(!this._vehicleDataReady&&!this._initialDataSettled)return;
     if(!this.shadowRoot.querySelector('.vehicle3d')&&!this._v3d)return;
     this._vehicle3dNext={v,status:state,dark:this.getAttribute('data-theme')==='dark'};
-    const sync=()=>{if(this.isConnected)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.syncVehicle3d(this,this._vehicle3dNext)).catch(()=>{});};
+    const sync=()=>{if(this.isConnected)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.syncVehicle3d(this,this._vehicle3dNext)).catch(()=>{this.shadowRoot.querySelector('.vehicle3d')?.classList.add('v3d-failed');});};
     if(this._v3d){sync();return;}
     if(this._vehicle3dScheduled)return;
     this._vehicle3dScheduled=true;

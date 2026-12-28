@@ -124,7 +124,7 @@ for (const lang of ['ko', 'en']) {
   });
 }
 
-for (const lang of ['ko-classic', 'en']) {
+for (const lang of ['ko-classic', 'en-classic']) {
   test(`${lang}: the 3D card is a little taller on phones, and only the 3D container is`, () => {
     const source = read(`carrot-dashboard-${lang}.js`);
     const phone = source.indexOf('@container(max-width:700px){.hero{min-height:190px}');
@@ -142,7 +142,7 @@ test('the 3D module adds no data requests: it only fetches the model file itself
   assert.doesNotMatch(source, /localStorage\./);
 });
 
-for (const lang of ['ko-classic', 'en']) {
+for (const lang of ['ko-classic', 'en-classic']) {
   test(`${lang}: the 3D container receives pointer events (the card style disables them on .car-image)`, () => {
     const source = read(`carrot-dashboard-${lang}.js`);
     const disabled = source.indexOf('.hero .car-image{position:absolute;width:100%;height:100%;object-fit:cover;inset:0 0 auto;pointer-events:none}');

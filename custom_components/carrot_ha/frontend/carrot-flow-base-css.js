@@ -25,6 +25,12 @@ ha-icon{--mdc-icon-size:18px;width:18px;height:18px;display:inline-flex}
 @media(prefers-reduced-motion:reduce){.carrot-floating-bubble .bubble-dot{animation:none;opacity:1}}
 
 /* ---------- card + top bar ---------- */
+/* In a panel view the card fills the screen height like a full-screen app. */
+:host([data-fill]) ha-card.ov3{min-height:calc(100dvh - var(--header-height,56px));display:flex;flex-direction:column}
+:host([data-fill]) .o-main{flex:1 1 auto;display:flex;flex-direction:column}
+:host([data-fill]) .o-main>*{flex:0 0 auto}
+:host([data-fill]) .o-main>.o-overview{flex:1 1 auto}
+@container (min-width:901px){:host([data-fill]) .o-overview{grid-template-rows:minmax(470px,1fr)}}
 ha-card.ov3{position:relative;display:block;background:var(--o-bg);border:1px solid var(--o-line);border-radius:28px;overflow:hidden;overflow:clip;box-shadow:var(--o-shadow);color:var(--o-ink)}
 .o-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:22px 28px 0}
 .o-id{display:flex;align-items:center;gap:14px;min-width:0;flex-wrap:wrap}
@@ -152,7 +158,9 @@ ha-card.ov3{position:relative;display:block;background:var(--o-bg);border:1px so
 .o-hero-car{position:absolute;inset:0 0 64px 32%;z-index:1}
 .o-hero-car .car-image{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:24px 18px 0;object-fit:contain}
 .o-hero-car .vehicle3d{overflow:hidden}
-.o-hero-car .vehicle3d .v3d-fallback{display:block;width:100%;height:100%;object-fit:contain}
+.o-hero-car .vehicle3d .v3d-fallback{display:block;width:100%;height:100%;object-fit:contain;visibility:hidden}
+/* The 3D model loads straight away; the image appears only when 3D cannot run (no model, no WebGL, load error). */
+.o-hero-car .vehicle3d.v3d-failed .v3d-fallback{visibility:visible}
 .o-hero-car .vehicle3d .v3d-stage{position:absolute;inset:0;pointer-events:auto}
 .o-hero-car svg.car-image,.o-hero-car .v3d-fallback{filter:drop-shadow(0 26px 22px rgba(0,0,0,.35))}
 .o-st-offline .o-hero-car{filter:grayscale(.9);opacity:.6}

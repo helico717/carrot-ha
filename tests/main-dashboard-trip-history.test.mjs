@@ -1,4 +1,4 @@
-// Checks the previous Korean design (carrot-dashboard-ko-classic.js), still selectable; the flow design is covered by dashboard-ko-flow.test.mjs.
+// Checks the previous designs (carrot-dashboard-ko-classic.js, carrot-dashboard-en-classic.js), still selectable; the flow design is covered by dashboard-ko-flow.test.mjs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -24,7 +24,7 @@ if (typeof HTMLElement === 'undefined') {
 }
 
 const { default: KoreanDashboard } = await import('../custom_components/carrot_ha/frontend/carrot-dashboard-ko-classic.js');
-const { default: EnglishDashboard } = await import('../custom_components/carrot_ha/frontend/carrot-dashboard-en.js');
+const { default: EnglishDashboard } = await import('../custom_components/carrot_ha/frontend/carrot-dashboard-en-classic.js');
 import { tripDays } from '../custom_components/carrot_ha/frontend/carrot-trip-days.js';
 
 test('Main Dashboards (KO & EN): 24H Timeline, 30-min Merge, 2x4 Grid & Pagination', async (t) => {

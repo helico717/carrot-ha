@@ -3,8 +3,8 @@ if(!version)throw new Error('Carrot HA: load carrot-dashboard.js, not the runtim
 const moduleURL=name=>{const url=new URL(name,import.meta.url);url.searchParams.set('v',version);return url.href;};
 const preloaded=new Set();
 function preloadDashboard(filename){
-  if(!/^\.\/carrot-dashboard-(ko|ko-classic|en)\.js$/.test(filename)||!document.head)return;
-  const extra=filename==='./carrot-dashboard-ko.js'?['./carrot-flow-base-css.js','./carrot-flow-css.js']:[];
+  if(!/^\.\/carrot-dashboard-(ko|ko-classic|en|en-classic)\.js$/.test(filename)||!document.head)return;
+  const extra=filename==='./carrot-dashboard-ko.js'||filename==='./carrot-dashboard-en.js'?['./carrot-flow-base-css.js','./carrot-flow-css.js']:[];
   for(const name of ['./carrot-charge-payment.js','./carrot-view-state.js','./carrot-assist-stats.js','./carrot-trip-days.js',...extra]){
     const href=moduleURL(name);if(preloaded.has(href))continue;
     preloaded.add(href);
@@ -12,15 +12,15 @@ function preloadDashboard(filename){
     document.head.appendChild(link);
   }
 }
-// The Korean dashboard has two designs: the flow design (default) and the previous one, kept as
-// carrot-dashboard-ko-classic.js. A card's `design: classic|flow` fixes it; otherwise the choice made
+// The Korean and English dashboards have two designs: the flow design (default) and the previous one,
+// kept as carrot-dashboard-ko-classic.js and carrot-dashboard-en-classic.js. A card's `design: classic|flow` fixes it; otherwise the choice made
 // in the dashboard settings is remembered per device in this browser.
-const KO_CLASSIC='./carrot-dashboard-ko-classic.js';
+const CLASSIC={'carrot-dashboard-ko':'./carrot-dashboard-ko-classic.js','carrot-dashboard-en':'./carrot-dashboard-en-classic.js'};
 function designFile(tag,filename,config){
-  if(tag!=='carrot-dashboard-ko')return filename;
+  if(!CLASSIC[tag])return filename;
   let design=config?.design;
   if(design!=='classic'&&design!=='flow'){try{design=localStorage.getItem('carrot-dashboard-design-'+(config?.device_id||'default'));}catch{design=null;}}
-  return design==='classic'?KO_CLASSIC:filename;
+  return design==='classic'?CLASSIC[tag]:filename;
 }
 // Register lightweight shells synchronously; load only cards actually mounted.
 function lazyCard(tag, filename) {
@@ -29,7 +29,7 @@ function lazyCard(tag, filename) {
     static getStubConfig(){return {device_id:''};}
     connectedCallback(){
       this.style.display='block';
-      // The design selector in the Korean dashboard asks its shell to load the other design.
+      // The design selector in the dashboard settings asks its shell to load the other design.
       if(!this.designListener&&this.addEventListener){this.designListener=event=>{event.stopPropagation();if(!this.card)return;this.card.remove();this.card=null;this.mount();};this.addEventListener('carrot-design-change',this.designListener);}
       this.mount();
     }
@@ -45,7 +45,7 @@ function lazyCard(tag, filename) {
       try{
         const {default:Card}=await import(moduleURL(file));
         if(!this.isConnected)return;
-        const implementation=tag+(file===KO_CLASSIC?'-classic':'')+'-implementation';
+        const implementation=tag+(file===CLASSIC[tag]?'-classic':'')+'-implementation';
         if(!customElements.get(implementation))customElements.define(implementation,Card);
         this.card=document.createElement(implementation);
         this.card.setConfig(this.config);

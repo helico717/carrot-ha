@@ -53,3 +53,30 @@ test('parking address comes from HA without sending coordinates', () => {
 test('no emoji in the flow design', () => {
   assert.doesNotMatch(source + css, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 });
+
+test('the card fills a panel view, the 3D model replaces the image, and both map captions are equally wide', () => {
+  assert.match(css, /:host\(\[data-fill\]\) ha-card\.ov3\{min-height:calc\(100dvh - var\(--header-height,56px\)\)/);
+  assert.match(source, /updateFill\(\)\{[^\n]*HUI-PANEL-VIEW/);
+  assert.match(source, /fill_height/);
+  assert.match(css, /\.vehicle3d \.v3d-fallback\{[^}]*visibility:hidden/);
+  assert.match(css, /\.vehicle3d\.v3d-failed \.v3d-fallback\{visibility:visible\}/);
+  const v3d = readFileSync(FE + 'carrot-vehicle-3d.js', 'utf8');
+  assert.equal((v3d.match(/classList\?\.add\('v3d-failed'\)/g) || []).length, 3, 'no model, no WebGL and load errors all show the image');
+  assert.match(css, /\.o-tile-cap\{[^}]*width:min\(380px,62%\)/);
+  assert.doesNotMatch(css, /\.o-tile-cap\{[^}]*max-content/, 'caption width must not follow the text length');
+});
+
+test('English flow design: same structure, English text and formats', async () => {
+  const en = readFileSync(FE + 'carrot-dashboard-en.js', 'utf8');
+  const ui = en.split('\n').filter(l => !l.trim().startsWith('//') && !l.includes('특별자치도')).join('\n');
+  assert.doesNotMatch(ui, /[\uac00-\ud7a3]/, 'no Korean text in the English UI (the Korean address pattern excepted)');
+  assert.doesNotMatch(en, /'ko-KR'/);
+  assert.match(en, /assistPanelHtml\(this,'en'\)/);
+  assert.match(en, /chargeCostLabel\(v\.charge_cost_totals,true\)/);
+  assert.match(en, /carrot-flow-css\.js/);
+  for (const hook of ['camera360Trigger', 'vehicle3d', 'parking-mini', 'trip-mini', 'data-charge-payment', 'btnToggleTripMerge', 'updateFill'])
+    assert.ok(en.includes(hook), hook);
+  const {default: En} = await import('../' + FE + 'carrot-dashboard-en.js');
+  const c = new En(); c._hass = {config: {time_zone: 'Asia/Seoul'}, states: {}};
+  assert.equal(typeof c.overview, 'function');
+});
