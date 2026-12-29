@@ -98,6 +98,23 @@ class SaveTests(unittest.TestCase):
             self.assertEqual(snapshot.call_count, 1)
         self.assertEqual(self.journal.synced_soc_basis(), 70)
 
+    def test_payment_save_with_pending_events_projects_group_and_leaves_queue_open(self):
+        group = self.archive.charge_history('car')[0]['data']
+        # A newer vehicle event arrives before the edit: the journal queue is pending.
+        self.archive.put({'schema': 1, 'device_id': 'car', 'event_id': 'later-state', 'kind': 'state',
+            'observed_at': '2026-09-03T01:00:00Z', 'data': {'soc_percent': 50}})
+        self.assertTrue(source.outbox_pending(self.archive, 'car'))
+        self.archive.set_charge_payment('car', group['payment_id'], group['source_event_ids'], group['payment_version'], 5555)
+        with patch.object(source, 'snapshot', wraps=source.snapshot) as snapshot:
+            self.assertTrue(source.sync_payment_group(self.archive, self.journal, group['payment_id'], False))
+            self.assertEqual(snapshot.call_count, 0)
+        row = next(r for r in self.journal.query('2026-09-01', '2026-09-30')['records'] if r['id'] == self.key)
+        self.assertEqual(row['actual_krw'], 5555)
+        # Still pending, so the background sync projects the newer event instead of it being skipped.
+        self.assertTrue(source.outbox_pending(self.archive, 'car'))
+        self.assertTrue(source.sync(self.archive, self.journal))
+        self.assertFalse(source.outbox_pending(self.archive, 'car'))
+
     def test_dashboard_payment_group_sync_skips_full_snapshot(self):
         group = self.archive.charge_history('car')[0]['data']
         loc = {'name': '테스트 충전소', 'address': '서울시 중구', 'latitude': 37.56, 'longitude': 126.97, 'provider': 'kakao', 'selection_source': 'manual'}

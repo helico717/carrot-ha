@@ -880,8 +880,6 @@ class CarrotDashboard extends HTMLElement {
       : Math.round(sessionKwh * sessionUnitPrice);
     const sessionCostSub = `+${n(sessionKwh, 1)} kWh (추정)`;
 
-    if(v.charge_mode_evidence?.delayed) etaCardSubText += ` · 갱신 지연 (${Math.round(v.charge_mode_evidence.measurement_age_s ?? 0)}s)`;
-    if(v.charging_eta_source==='held_last_valid') etaCardSubText += ` · 마지막 추정 유지 (${v.charging_eta_hold_age_s ?? 0}s)`;
     const lockCell=(()=>{const hint=isLocked?'모든 도어 닫힘 및 잠김':(!openDoors.length?'도어 열림':openDoors.length===1?`${openDoors[0]} 열림`:`${openDoors[0]} 외 ${openDoors.length-1}개 열림`);
       return `<div class="o-cell o-lock ${isLocked?'is-locked':'is-open'}"><span class="o-label">차량 잠금</span><strong><ha-icon icon="${isLocked?'mdi:lock':'mdi:lock-open-variant'}"></ha-icon>${isLocked?'잠김':'열림'}</strong><span class="o-hint">${hint}</span></div>`;})();
     const tMin=-5,tMax=50,bt=Number.isFinite(v.battery_temperature_c)?v.battery_temperature_c:null;
@@ -933,21 +931,19 @@ class CarrotDashboard extends HTMLElement {
         </span>`;
     }
 
-    if(v.charge_mode_evidence?.delayed) etaCardSubText += ` · 갱신 지연 (${Math.round(v.charge_mode_evidence.measurement_age_s ?? 0)}s)`;
-    if(v.charging_eta_source==='held_last_valid') etaCardSubText += ` · 마지막 추정 유지 (${v.charging_eta_hold_age_s ?? 0}s)`;
     const key=displayState.key;
     const condBottom=true;
     const sub=key==='driving'?(Number.isFinite(v.speed_kph)?`현재 ${n(v.speed_kph,0)} km/h`:'실시간 주행 정보 수신 중'):key==='parked'?(v.parking_at?`주차 ${parkingDuration(v.parking_at)} 경과`:'주차 위치 대기 중'):key==='offline'?`마지막 수신 ${time(v.measured_at,tz)}`:'차량 상태를 확인하고 있습니다';
     const rangeLine=charging
       ?`<div class="o-range">${esc(chargeLabel.replace(/\.\.\.$/,''))}${powerKw!=null?`<span class="o-power charge-power-tag ${isFast?'fast':'slow'}">${n(powerKw,isFast?0:1)} kW</span>`:''}</div><div class="o-range">예상 주행가능거리<b>${rangeText}</b></div>`
       :`<div class="o-range">주행가능거리<b>${rangeText}</b></div>`;
-    const below=charging?((v.charge_mode_evidence?.delayed||v.charging_eta_source==='held_last_valid')?`<div class="o-sub">${esc(etaCardSubText)}</div>`:''):`<div class="o-sub">${esc(sub)}</div>`;
+    const below=charging?'':`<div class="o-sub">${esc(sub)}</div>`;
     return `<div class="o-overview o-st-${key}">`
       +`<section class="o-hero"><div class="o-hero-info"><span class="o-kicker">${esc(status).replace('\n',' ')}</span><div class="o-soc"><b>${soc==null?'—':socDisplay(soc)}</b><span>%</span></div>${rangeLine}<div class="o-track ${charging?'is-charging':''} ${charging&&(()=>{const kw=v.actual_charge_power_w!=null&&Number.isFinite(+v.actual_charge_power_w)?v.actual_charge_power_w/1000:(v.charge_power_kw??null);return kw!=null&&Number.isFinite(+kw)?+kw>11:isFast;})()?'fast':''} ${socState}" style="--soc:${soc??0}%"><i></i>${marks}</div>${below}</div>`
       +`<div class="o-hero-car">${this.vehicleImage()}</div>`
       +(condBottom?'':`<div class="o-cond mini-condition">${this.auxBatterySpan(v)}${cameraConditionSlotHtml}</div>`)+`</section>`
       +`<section class="o-strip">${cells}</section>`
-      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>주차 위치</span>${v.parking_latitude==null?'<b>위치 수신 대기</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' 주차'}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · 주소 표시는 설정에서 카카오 API 키 등록':''}</small></div><span class="o-go">${arrowSvg}</span></button>`
+      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>주차 위치</span>${v.parking_latitude==null?'<b>위치 수신 대기</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' 주차'}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · 주소 표시는 설정에서 카카오 API 키 등록':''}</small></div>${this.memoTileHtml(v)}<span class="o-go">${arrowSvg}</span></button>`
       +`<button class="o-tile shortcut" data-tab="trips"><div class="mini-map trip-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-path"></ha-icon>최근 주행</span><b>${latest?n(latest.distance_m==null?null:latest.distance_m/1000,2)+' km':'기록 없음'}</b><small>${latest?shortDuration(latest.duration_s):'새 주행 기록을 기다립니다'}</small></div><span class="o-go">${arrowSvg}</span></button></div>`
       +(condBottom?`<section class="o-cond o-cond-bottom mini-condition">${this.auxBatterySpan(v).replace('>배터리 <b','>12V 배터리 <b')}${cameraConditionSlotHtml}</section>`:'')+`</div>`;
   }
@@ -1211,6 +1207,11 @@ class CarrotDashboard extends HTMLElement {
     const photo=id?`<button type="button" class="o-memo-ph" data-memo-photo="${esc(id)}" aria-label="메모 사진 크게 보기">${url?`<img src="${url}" alt="">`:''}</button>`:'';
     return `<div class="o-memo"><div class="o-memo-body"><small>주차 메모</small>${memo.text?`<p class="o-memo-text">${esc(memo.text)}</p>`:'<p class="o-memo-text muted">사진 메모</p>'}</div>${photo}<div class="o-memo-acts"><button type="button" data-memo-open>수정</button><button type="button" data-memo-delete>삭제</button></div></div>`;
   }
+  memoTileHtml(v){
+    if(v.parking_latitude==null||this.vehicleStatus(v).key==='driving')return '';
+    const memo=v.parking_memo;
+    return `<span class="o-tile-memo ${memo?'has':''}" role="button" tabindex="0" data-memo-${memo?'goto':'open'} aria-label="${memo?'주차 메모 보기':'주차 메모 남기기'}">${MEMO_ICON}</span>`;
+  }
   memoPillHtml(v){
     const memo=v.parking_memo;
     const label=memo?(memo.text?memo.text.split('\n')[0]:'사진 메모'):'주차 메모';
@@ -1220,6 +1221,7 @@ class CarrotDashboard extends HTMLElement {
     const sr=this.shadowRoot;
     sr.querySelectorAll('[data-memo-open]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.openMemoDialog();});
     sr.querySelectorAll('[data-memo-goto]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.tab='parking';this.render();});
+    sr.querySelectorAll('span[role="button"][data-memo-open],span[role="button"][data-memo-goto]').forEach(b=>b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();b.click();}});
     sr.querySelectorAll('[data-memo-delete]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.deleteMemo(b);});
     sr.querySelectorAll('[data-memo-photo]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.viewMemoPhoto(b.dataset.memoPhoto);});
     this.loadMemoPhotos();

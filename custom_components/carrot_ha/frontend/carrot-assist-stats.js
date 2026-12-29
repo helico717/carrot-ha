@@ -235,7 +235,7 @@ export function assistPanelHtml(card, lang = 'ko', now = new Date()) {
   const t = TEXT[lang] || TEXT.ko, L = t.locale, a = assistState(card);
   a.lang = lang;
   const tz = card._hass?.config?.time_zone;
-  const head = sub => `<div class="paneltitle"><h2>${t.title}</h2><span class="sub">${esc(sub)}</span></div>`;
+  const head = sub => `<div class="paneltitle"><h2>${t.title}</h2>${sub?`<span class="sub">${esc(sub)}</span>`:''}</div>`;
   const all = a.all;
   if (!all) {
     return `<style>${ASSIST_CSS}</style><section class="panel assist">${head(a.error ? t.failed : t.loading)}</section>`;
@@ -272,7 +272,7 @@ export function assistPanelHtml(card, lang = 'ko', now = new Date()) {
       : `<div class="as-best"><div><small>${esc(t.dayLongest(dayLabel(sel, lang)))}</small><b>${ls ? km(ls.distance_m, 1, L) : '—'}<i>${ls ? 'km' : ''}</i></b></div><p>${dayS ? (ls ? `${clock(ls.start_at, tz)} → ${clock(ls.end_at, tz)}${ls.broken_by_gap ? t.gap : ''}` : t.noStreak) + (dayS.disengagements ? t.diseng(dayS.disengagements) : '') : t.loading}</p></div>`;
   }
   const kmv = x => x == null ? '—' : `${km(x, 1, L)} km`;
-  return `<style>${ASSIST_CSS}</style><section class="panel assist">${head(t.since(since, all.trips))}
+  return `<style>${ASSIST_CSS}</style><section class="panel assist">${head('')}
     <div class="assist-body">
       <div class="as-left">${scopeBar}<div class="as-gauge">${gauge}</div>
         <div class="as-rows"><div class="as-row on"><span>${t.assistKm}</span><b>${kmv(v.assist)}</b></div><div class="as-row"><span>${t.totalKm}</span><b>${v.assist == null ? '—' : kmv(v.assist + v.manual)}</b></div></div>

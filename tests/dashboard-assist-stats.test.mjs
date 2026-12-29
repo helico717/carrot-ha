@@ -48,7 +48,7 @@ test('선택일 범위: 기록 없는 날은 0%가 아니라 null이며 누적�
 test('패널: 직접 선택한 누적 표시, 월별 막대, 요일 칩과 한국어 문구', () => {
   const c = card();Object.assign(assistState(c),{all:ALL,scope:'all',chart:'month'});
   const html = assistPanelHtml(c, 'ko', NOW);
-  assert.match(html, /오픈파일럿 사용 통계/);assert.match(html, /11월 6일부터 측정 · 11회 주행/);
+  assert.match(html, /오픈파일럿 사용 통계/);assert.doesNotMatch(html, /부터 측정|회 주행/);
   assert.match(html, /49\.1<small>%<\/small>/);assert.match(html, /135\.7 km/);assert.match(html, /276\.5 km/);
   assert.match(html, /23\.4<i>km<\/i>/);assert.match(html, /11월 7일\(토\) 01:24 → 01:38/);
   assert.match(html, /1일 연속 기록/);assert.equal((html.match(/class="as-chip /g) || []).length, 7);
@@ -71,7 +71,7 @@ test('패널: 영어 화면에는 한글이 섞이지 않는다', () => {
   const c = card();const a = assistState(c);a.all = ALL;a.chart = 'day';
   const html = assistPanelHtml(c, 'en', NOW).replace(/<style>[\s\S]*?<\/style>/, '');
   assert.doesNotMatch(html, /[가-힣]/);
-  assert.match(html, /Openpilot Usage Stats/);assert.match(html, /Measured since Nov 6 · 11 trips/);assert.match(html, /Sat, Nov 7/);assert.match(html, /Sun/);
+  assert.match(html, /Openpilot Usage Stats/);assert.doesNotMatch(html, /Measured since/);assert.match(html, /Sat, Nov 7/);assert.match(html, /Sun/);
 });
 
 test('패널: 로딩·실패·측정 전 상태', () => {

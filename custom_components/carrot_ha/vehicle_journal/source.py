@@ -113,8 +113,19 @@ def sync(archive, journal, force=False):
         return True
 
 
-def sync_payment_group(archive, journal, payment_id):
-    """Project one updated payment group without rescanning all historical trips."""
+def outbox_pending(archive, device):
+    """True when archive changes are waiting for the background journal sync (one indexed row)."""
+    with archive.connect() as db:
+        row = db.execute('SELECT generation,acknowledged FROM journal_outbox WHERE device=?', (device,)).fetchone()
+    return bool(row and row[0] != row[1])
+
+
+def sync_payment_group(archive, journal, payment_id, acknowledge=True):
+    """Project one updated payment group without rescanning all historical trips.
+
+    acknowledge=False when other archive changes were already pending before this edit: the group is
+    projected at once, and the queue stays open so the regular background sync projects the rest.
+    """
     with journal.lock:
         from .payment_sync import reconcile
         reconcile(archive, journal)
@@ -129,6 +140,9 @@ def sync_payment_group(archive, journal, payment_id):
                 or journal.synced_display_soc_version() != display_soc.VERSION
                 or journal.synced_charge_edit_version() != 1):
             return sync(archive, journal, True)
+        if not acknowledge:
+            journal.project_payment_group(group)
+            return True
         journal.project_payment_group(group, generation)
         from contextlib import closing
         import sqlite3

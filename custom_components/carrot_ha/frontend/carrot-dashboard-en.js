@@ -872,8 +872,6 @@ class CarrotDashboard extends HTMLElement {
       : Math.round(sessionKwh * sessionUnitPrice);
     const sessionCostSub = `+${n(sessionKwh, 1)} kWh (est.)`;
 
-    if(v.charge_mode_evidence?.delayed) etaCardSubText += ` · Update delayed (${Math.round(v.charge_mode_evidence.measurement_age_s ?? 0)}s)`;
-    if(v.charging_eta_source==='held_last_valid') etaCardSubText += ` · Last estimate held (${v.charging_eta_hold_age_s ?? 0}s)`;
     const lockCell=(()=>{const hint=isLocked?'All doors closed and locked':(!openDoors.length?'Door open':openDoors.length===1?`${openDoors[0]} open`:`${openDoors[0]} and ${openDoors.length-1} more open`);
       return `<div class="o-cell o-lock ${isLocked?'is-locked':'is-open'}"><span class="o-label">Vehicle lock</span><strong><ha-icon icon="${isLocked?'mdi:lock':'mdi:lock-open-variant'}"></ha-icon>${isLocked?'Locked':'Unlocked'}</strong><span class="o-hint">${hint}</span></div>`;})();
     const tMin=-5,tMax=50,bt=Number.isFinite(v.battery_temperature_c)?v.battery_temperature_c:null;
@@ -925,21 +923,19 @@ class CarrotDashboard extends HTMLElement {
         </span>`;
     }
 
-    if(v.charge_mode_evidence?.delayed) etaCardSubText += ` · Update delayed (${Math.round(v.charge_mode_evidence.measurement_age_s ?? 0)}s)`;
-    if(v.charging_eta_source==='held_last_valid') etaCardSubText += ` · Last estimate held (${v.charging_eta_hold_age_s ?? 0}s)`;
     const key=displayState.key;
     const condBottom=true;
     const sub=key==='driving'?(Number.isFinite(v.speed_kph)?`Now ${n(v.speed_kph,0)} km/h`:'Receiving live driving data'):key==='parked'?(v.parking_at?`Parked ${parkingDuration(v.parking_at)} ago`:'Waiting for parking location'):key==='offline'?`Last received ${time(v.measured_at,tz)}`:'Checking vehicle status';
     const rangeLine=charging
       ?`<div class="o-range">${esc(chargeLabel.replace(/\.\.\.$/,''))}${powerKw!=null?`<span class="o-power charge-power-tag ${isFast?'fast':'slow'}">${n(powerKw,isFast?0:1)} kW</span>`:''}</div><div class="o-range">Estimated range<b>${rangeText}</b></div>`
       :`<div class="o-range">Range<b>${rangeText}</b></div>`;
-    const below=charging?((v.charge_mode_evidence?.delayed||v.charging_eta_source==='held_last_valid')?`<div class="o-sub">${esc(etaCardSubText)}</div>`:''):`<div class="o-sub">${esc(sub)}</div>`;
+    const below=charging?'':`<div class="o-sub">${esc(sub)}</div>`;
     return `<div class="o-overview o-st-${key}">`
       +`<section class="o-hero"><div class="o-hero-info"><span class="o-kicker">${esc(status).replace('\n',' ')}</span><div class="o-soc"><b>${soc==null?'—':socDisplay(soc)}</b><span>%</span></div>${rangeLine}<div class="o-track ${charging?'is-charging':''} ${charging&&(()=>{const kw=v.actual_charge_power_w!=null&&Number.isFinite(+v.actual_charge_power_w)?v.actual_charge_power_w/1000:(v.charge_power_kw??null);return kw!=null&&Number.isFinite(+kw)?+kw>11:isFast;})()?'fast':''} ${socState}" style="--soc:${soc??0}%"><i></i>${marks}</div>${below}</div>`
       +`<div class="o-hero-car">${this.vehicleImage()}</div>`
       +(condBottom?'':`<div class="o-cond mini-condition">${this.auxBatterySpan(v)}${cameraConditionSlotHtml}</div>`)+`</section>`
       +`<section class="o-strip">${cells}</section>`
-      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>Parking location</span>${v.parking_latitude==null?'<b>Waiting for location</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' parked'}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · add a Kakao API key in settings to show the address':''}</small></div><span class="o-go">${arrowSvg}</span></button>`
+      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>Parking location</span>${v.parking_latitude==null?'<b>Waiting for location</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' parked'}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · add a Kakao API key in settings to show the address':''}</small></div>${this.memoTileHtml(v)}<span class="o-go">${arrowSvg}</span></button>`
       +`<button class="o-tile shortcut" data-tab="trips"><div class="mini-map trip-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-path"></ha-icon>Recent trip</span><b>${latest?n(latest.distance_m==null?null:latest.distance_m/1000,2)+' km':'No records'}</b><small>${latest?shortDuration(latest.duration_s):'Waiting for a new trip'}</small></div><span class="o-go">${arrowSvg}</span></button></div>`
       +(condBottom?`<section class="o-cond o-cond-bottom mini-condition">${this.auxBatterySpan(v).replace('>Battery <b','>12V battery <b')}${cameraConditionSlotHtml}</section>`:'')+`</div>`;
   }
@@ -1203,6 +1199,11 @@ class CarrotDashboard extends HTMLElement {
     const photo=id?`<button type="button" class="o-memo-ph" data-memo-photo="${esc(id)}" aria-label="View note photo">${url?`<img src="${url}" alt="">`:''}</button>`:'';
     return `<div class="o-memo"><div class="o-memo-body"><small>Parking note</small>${memo.text?`<p class="o-memo-text">${esc(memo.text)}</p>`:'<p class="o-memo-text muted">Photo note</p>'}</div>${photo}<div class="o-memo-acts"><button type="button" data-memo-open>Edit</button><button type="button" data-memo-delete>Delete</button></div></div>`;
   }
+  memoTileHtml(v){
+    if(v.parking_latitude==null||this.vehicleStatus(v).key==='driving')return '';
+    const memo=v.parking_memo;
+    return `<span class="o-tile-memo ${memo?'has':''}" role="button" tabindex="0" data-memo-${memo?'goto':'open'} aria-label="${memo?'View parking note':'Add a parking note'}">${MEMO_ICON}</span>`;
+  }
   memoPillHtml(v){
     const memo=v.parking_memo;
     const label=memo?(memo.text?memo.text.split('\n')[0]:'Photo note'):'Parking note';
@@ -1212,6 +1213,7 @@ class CarrotDashboard extends HTMLElement {
     const sr=this.shadowRoot;
     sr.querySelectorAll('[data-memo-open]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.openMemoDialog();});
     sr.querySelectorAll('[data-memo-goto]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.tab='parking';this.render();});
+    sr.querySelectorAll('span[role="button"][data-memo-open],span[role="button"][data-memo-goto]').forEach(b=>b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();b.click();}});
     sr.querySelectorAll('[data-memo-delete]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.deleteMemo(b);});
     sr.querySelectorAll('[data-memo-photo]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.viewMemoPhoto(b.dataset.memoPhoto);});
     this.loadMemoPhotos();

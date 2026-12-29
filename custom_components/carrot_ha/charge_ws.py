@@ -15,9 +15,13 @@ async def _write(hass, connection, msg, actual, exclusion=False, details=None):
         return
     try:
         async with runtime['lock']:
+            pending = False
             if 'journal' in runtime:
-                from .vehicle_journal.source import sync, sync_payment_group
-                await hass.async_add_executor_job(sync, runtime['archive'], runtime['journal'])
+                # Do not reproject the whole journal before the write: the receiver adds events every
+                # minute, so a "catch up first" sync scanned the full archive on almost every save.
+                from .vehicle_journal.source import outbox_pending, sync_payment_group
+                pending = await hass.async_add_executor_job(
+                    outbox_pending, runtime['archive'], runtime['entry'].data['device_id'])
             if exclusion:
                 result = await hass.async_add_executor_job(
                     runtime['archive'].set_charge_excluded,
@@ -30,7 +34,7 @@ async def _write(hass, connection, msg, actual, exclusion=False, details=None):
                     msg['expected_version'], actual, None, details)
             if 'journal' in runtime:
                 await hass.async_add_executor_job(
-                    sync_payment_group, runtime['archive'], runtime['journal'], msg['payment_id'])
+                    sync_payment_group, runtime['archive'], runtime['journal'], msg['payment_id'], not pending)
             try:
                 await refresh_runtime_costs(hass, runtime)
             except Exception:
