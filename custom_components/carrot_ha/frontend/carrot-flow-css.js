@@ -69,6 +69,8 @@ const FLOW = String.raw`
 @V .o-row{border-radius:0;padding:18px 0}
 @V .o-row.selected{background:none;box-shadow:inset 3px 0 0 var(--o-accent);padding-left:14px}
 @V .o-row-dist{font-size:20px;font-weight:500}
+/* The address label uses z-index 500 to sit above Leaflet; keep that inside the card so the settings menu stays on top. */
+@V .o-loc{isolation:isolate}
 @V .o-loc .map{height:560px;border-radius:26px}
 @V .o-loc-foot{padding:18px 0}
 @V .o-loc+.o-strip{margin-top:44px}

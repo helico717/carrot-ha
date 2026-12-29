@@ -166,3 +166,7 @@ test('the chart box holds the charging bolt while it draws, without a negative t
   assert.match(css, /\[data-enter\]\) \.hours\.hours-line-mode\{[^}]*margin-top:-24px;border-top:24px solid transparent;[^}]*animation:oWipeTall/);
   assert.doesNotMatch(css, /oWipeTall\{from\{clip-path:inset\(-/);
 });
+
+test('the parking address label stays inside its card so the settings menu covers them', () => {
+  assert.match(css, /\.o-loc\{isolation:isolate\}/);
+});
