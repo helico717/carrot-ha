@@ -5,6 +5,7 @@
 - **주차 중 기본 각도:** 주차 중이고 문·트렁크가 모두 닫혀 있으면 왼쪽 옆모습(앞이 화면 왼쪽)으로 보여 줍니다(사용자 첨부 화면 기준). 문·트렁크가 열리면 기존 위에서 본 각도, 오프라인은 기존 정면, 주행·충전 각도는 그대로입니다. 카드가 `parked` 상태를 뷰어에 전달합니다(`tools/vehicle3d/viewer.src.js`의 `profile` 시점 → `carrot-assets/vehicle-3d.js` 재빌드). 변경 전 소스를 three 0.170.0·esbuild 0.28.2로 빌드하면 배포 파일과 바이트까지 같음을 먼저 확인했습니다. 3D 뷰어는 기존 디자인·디버그 카드도 함께 쓰므로 그 화면의 주차 중 각도도 바뀝니다.
 - 관련 파일: `custom_components/carrot_ha/frontend/carrot-vehicle-3d.js`, `carrot-assets/vehicle-3d.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`, `carrot-flow-base-css.js`, `tools/vehicle3d/viewer.src.js`, 테스트(`vehicle-3d-integration`).
 - 검증: 화면 테스트 181건 중 169건 통과(실패 12건은 기존과 같은 목록). 프리뷰에서 내 차↔주행·충전·위치 탭을 오가도 같은 뷰어가 유지되고 돌아오면 바로 원래 크기로 표시됨, 로딩 안내 표시·숨김, 주차 중 옆모습(데스크톱·휴대폰 폭), 문 열림 시 위에서 본 각도와 닫으면 옆모습 복귀, 오프라인 정면을 확인. 라이트 테마의 로딩 안내와 실기기는 미확인.
+- 배포: `main` 커밋 `cca621e` 푸시. HA 서버의 5개 파일이 직전 반영과 같음을 확인하고 `/config/carrot_ha/deployment-backups/cca621e/before/`에 백업한 뒤 직접 반영, SHA256 일치(`carrot-vehicle-3d.js` `f0729274…`, `carrot-assets/vehicle-3d.js` `417849f3…`, `carrot-dashboard-ko.js` `51525daf…`, `carrot-dashboard-en.js` `8e8d0e0c…`, `carrot-flow-base-css.js` `2d72bc18…`). 프론트엔드 버전 `0.9.2-7dcfd35bbbd1`. 새로고침으로 적용. 실제 HA 화면은 미확인. 버전 변경·릴리즈 없음.
 
 ## 2026-12-29 — 충전 소요 시간·완료 시각을 다시 눈금선 밑 오른쪽 정렬로, 좁은 화면은 24시간 표기
 
