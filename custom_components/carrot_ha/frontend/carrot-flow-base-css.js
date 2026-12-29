@@ -17,7 +17,7 @@ button{font:inherit;color:inherit}
 ha-icon{--mdc-icon-size:18px;width:18px;height:18px;display:inline-flex}
 
 /* ---------- loading bubble ---------- */
-.carrot-floating-bubble{position:absolute;top:18px;right:50%;transform:translateX(50%);display:none;gap:5px;z-index:30}
+.carrot-floating-bubble{position:absolute;top:18px;right:50%;transform:translateX(50%);display:none;gap:5px;z-index:1}
 :host([data-loading="true"]) .carrot-floating-bubble{display:flex}
 .carrot-floating-bubble .bubble-dot{width:6px;height:6px;border-radius:50%;background:var(--o-accent);animation:oDot 1s infinite ease-in-out}
 .carrot-floating-bubble .bubble-dot:nth-child(2){animation-delay:.15s}.carrot-floating-bubble .bubble-dot:nth-child(3){animation-delay:.3s}
@@ -31,7 +31,7 @@ ha-icon{--mdc-icon-size:18px;width:18px;height:18px;display:inline-flex}
 :host([data-fill]) .o-main>*{flex:0 0 auto}
 :host([data-fill]) .o-main>.o-overview{flex:1 1 auto}
 @container (min-width:901px){:host([data-fill]) .o-overview{grid-template-rows:minmax(470px,1fr)}}
-ha-card.ov3{position:relative;display:block;background:var(--o-bg);border:1px solid var(--o-line);border-radius:28px;overflow:hidden;overflow:clip;box-shadow:var(--o-shadow);color:var(--o-ink)}
+ha-card.ov3{position:relative;isolation:isolate;display:block;background:var(--o-bg);border:1px solid var(--o-line);border-radius:28px;overflow:hidden;overflow:clip;box-shadow:var(--o-shadow);color:var(--o-ink)}
 .o-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:22px 28px 0}
 .o-id{display:flex;align-items:center;gap:14px;min-width:0;flex-wrap:wrap}
 .o-id h1{margin:0;font-size:22px;font-weight:750;letter-spacing:-.02em;white-space:nowrap}

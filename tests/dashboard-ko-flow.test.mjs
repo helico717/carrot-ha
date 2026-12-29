@@ -147,3 +147,13 @@ test('wide screens keep the content within 1280px and the overview figures have 
   assert.match(css, /:host\(\[data-ov="flow"\]\[data-fill\]\) \.o-overview\{grid-template-rows:auto auto minmax\(170px,1fr\) auto\}/);
   assert.match(css, /@V \.o-strip \.o-cell\+\.o-cell\{border-left:1px solid color-mix\(in srgb,var\(--o-ink\) 9%,transparent\)!important/);
 });
+
+test('card roots start their own stacking layer so map overlays never rise above the HA header', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const dir = new URL('../custom_components/carrot_ha/frontend/', import.meta.url);
+  const read = (f) => readFile(new URL(f, dir), 'utf8');
+  assert.match(await read('carrot-flow-base-css.js'), /ha-card\.ov3\{position:relative;isolation:isolate;/);
+  assert.match(await read('carrot-flow-base-css.js'), /\.carrot-floating-bubble\{position:absolute;[^}]*z-index:1\}/);
+  for (const f of ['carrot-dashboard-ko-classic.js', 'carrot-dashboard-en-classic.js']) assert.match(await read(f), /\}ha-card\{display:block;isolation:isolate;/);
+  assert.match(await read('carrot-vehicle-journal.js'), /\.shell\{isolation:isolate;/);
+});

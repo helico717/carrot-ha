@@ -1,3 +1,9 @@
+## 2026-12-29 — 차계부 카드 바깥 상자에 쌓임 맥락 추가
+
+- 변경: `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`의 `.shell`에 `isolation:isolate`.
+- 이유: 차량 대시보드 위치 카드 안내 상자가 스크롤 시 HA 머리글 위로 올라간 문제를 전반 검토한 결과, 차계부의 추세 지도 장소 카드(z1002)·추세 툴팁(z1100)도 같은 구조로 HA 머리글 위에 겹칠 수 있었음. 차계부의 대화상자는 `<dialog>` 최상위 레이어라 영향 없음.
+- 검증·배포: 저장소 `CHANGELOG.md` 2026-12-29 쌓임 맥락 항목 참고.
+
 ## 2026-12-28 — 차량 대시보드가 차계부의 카카오 주소 변환·키를 함께 사용
 
 - 변경: 차계부 코드는 바꾸지 않음. 한국어 차량 대시보드(새 디자인)의 설정에 카카오맵 REST API 키 칸을 두고 기존 `carrot_ha/journal/settings`로 같은 키를 저장·삭제(관리자만). 새 HA WebSocket `carrot_ha/vehicle/parking_address`(`custom_components/carrot_ha/parking_ws.py`)가 차계부의 `stations.address_lookup`을 호출해 주차 위치 주소를 표시.
