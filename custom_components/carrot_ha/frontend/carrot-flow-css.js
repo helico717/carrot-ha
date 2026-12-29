@@ -124,8 +124,8 @@ const FLOW = String.raw`
 @V .o-tile-cap .o-kicker ha-icon{--mdc-icon-size:18px;color:var(--o-accent)}
 @V .o-tile-cap b{font-size:18px;font-weight:600;letter-spacing:-.03em;line-height:1.3;color:var(--o-ink);word-break:keep-all}
 @V .o-tile-cap small{font-size:12px;color:var(--o-muted)}
-@V .o-tile-memo{position:absolute;z-index:501;right:12px;bottom:12px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--o-ink);background:color-mix(in srgb,var(--o-surface) 72%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform .2s cubic-bezier(.3,1.4,.5,1),background-color .25s}
-@V .o-tile-memo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@V .o-tile-memo{position:absolute;z-index:501;right:14px;bottom:14px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--o-ink);background:color-mix(in srgb,var(--o-surface) 72%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform .2s cubic-bezier(.3,1.4,.5,1),background-color .25s}
+@V .o-tile-memo svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @V .o-tile-memo.has{color:#1a1205;background:#f5b53d}
 @V .o-tile-memo:active{transform:scale(.9)}
 @media (hover:hover){@V .o-tile-memo:hover{transform:scale(1.08)}}
