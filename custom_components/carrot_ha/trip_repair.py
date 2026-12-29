@@ -339,6 +339,42 @@ def relax_summary_boundaries(windows, results):
         latest_end = end if latest_end is None else max(latest_end, end)
 
 
+# State evidence a trip can use lies within this distance of its start/end:
+# nearest() 90 s, has_invalid() 30 s, trip_start odometer 900 s (+90 s).
+INPUT_MARGIN_S = 1800
+
+
+def inputs_signature(db, device):
+    """Digest of everything refresh() reads for this device, without decoding states.
+
+    The trip bodies, plus the state rows (identity only) observed near each trip.
+    New states while parked, far from any trip, leave it unchanged, so a refresh
+    can be skipped: refresh() is a fixed point for unchanged inputs.
+    """
+    from . import trip_start
+    digest = hashlib.sha256(json.dumps([VERSION, trip_start.ESTIMATE_VERSION, INPUT_MARGIN_S]).encode())
+    states = db.execute("SELECT observed,rowid FROM events WHERE device=? AND kind='state' ORDER BY observed", (device,)).fetchall()
+    times, prefix = [], [(0, 0)]
+    for observed, rowid in states:
+        t = timestamp(observed)
+        times.append(t if t is not None else float('-inf'))
+        count, total = prefix[-1]
+        prefix.append((count + 1, total + rowid))
+    for key, body, started, ended in db.execute(
+            "SELECT id,body,json_extract(body,'$.data.started_at'),json_extract(body,'$.data.ended_at') "
+            "FROM events WHERE device=? AND kind='trip' ORDER BY id", (device,)):
+        digest.update(json.dumps([key, hashlib.sha256(body.encode()).hexdigest()]).encode())
+        start = timestamp(started) if isinstance(started, str) else None
+        end = timestamp(ended) if isinstance(ended, str) else None
+        if start is None:
+            continue
+        end = end if end is not None and end >= start else start
+        lo = bisect.bisect_left(times, start - INPUT_MARGIN_S)
+        hi = bisect.bisect_right(times, end + INPUT_MARGIN_S)
+        digest.update(json.dumps([prefix[hi][0] - prefix[lo][0], prefix[hi][1] - prefix[lo][1]]).encode())
+    return digest.hexdigest()
+
+
 def refresh(db, device):
     trips = db.execute("SELECT id,body FROM events WHERE device=? AND kind='trip'", (device,)).fetchall()
     if not trips:
@@ -352,7 +388,8 @@ def refresh(db, device):
         json_extract(body,'$.data.display_soc_candidate_percent'), json_extract(body,'$.data.field_measured_at.display_soc_candidate_percent')
         FROM events WHERE device=? AND kind='state' ORDER BY observed""", (device,)).fetchall()
     samples = Samples(rows)
-    old = {key: json.loads(body) for key,body in db.execute('SELECT id,body FROM trip_derivations WHERE device=?',(device,))}
+    stored = dict(db.execute('SELECT id,body FROM trip_derivations WHERE device=?',(device,)))
+    old = {key: json.loads(body) for key,body in stored.items()}
     results, windows, sources = {}, [], {}
     for key, body in trips:
         data = archive_codec.loads(body)['data']
@@ -365,6 +402,8 @@ def refresh(db, device):
     from . import trip_start  # imports this module's helpers
     trip_start.update(sources, results, samples, old)
     for key, result in results.items():
+        if key in stored and old[key] == result:
+            continue  # an identical rewrite (key order aside) would only wake the journal queue
         db.execute('INSERT INTO trip_derivations VALUES (?,?,?) ON CONFLICT(device,id) DO UPDATE SET body=excluded.body',
                    (device,key,json.dumps(result,allow_nan=False)))
 

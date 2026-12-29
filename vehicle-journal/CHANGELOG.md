@@ -1,3 +1,9 @@
+## 2026-12-30 — 차계부 반영 대기열이 주행 보정 재기록으로 계속 밀리던 원인 제거
+
+- 변경: 차계부 코드는 바꾸지 않음. 차계부 1분 동기화(`source.py`의 `_ensure_derivations` 호출)가 차량 기록 수신 때마다 주행 보정 438건·에너지 캐시를 다시 써서 대기열(`journal_outbox`) 번호를 올리던 동작을, 입력이 바뀐 경우에만 계산하고 바뀐 행만 쓰도록 수정(`storage.py`, `trip_repair.py`).
+- 영향: 대기열이 불필요하게 밀리는 일이 줄어 충전 결제 저장(같은 날 수정)의 결제 건 반영 뒤 전체 동기화도 덜 일어남.
+- 검증·배포: 저장소 `CHANGELOG.md` 같은 날 항목 참고.
+
 ## 2026-12-30 — vehicle-journal: 대시보드 충전 결제 저장 전 전체 재투영 제거
 
 - 변경: `custom_components/carrot_ha/charge_ws.py`(`_write`)가 저장 전 `sync()`를 부르지 않고 `vehicle_journal/source.py`의 새 `outbox_pending()`으로 대기 여부만 확인. `sync_payment_group(..., acknowledge)` 인자 추가: 저장 전에 다른 변경이 대기 중이었으면 결제 건만 투영하고 대기열·동기화 상태는 그대로 둠.

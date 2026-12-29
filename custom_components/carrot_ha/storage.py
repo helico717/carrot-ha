@@ -35,6 +35,8 @@ class Archive(ChargeCosts):
             db.execute('CREATE TABLE IF NOT EXISTS events (device TEXT, id TEXT, observed TEXT, kind TEXT, body TEXT, PRIMARY KEY(device,id))')
             db.execute('CREATE TABLE IF NOT EXISTS trip_derivations (device TEXT, id TEXT, body TEXT, PRIMARY KEY(device,id))')
             db.execute('CREATE TABLE IF NOT EXISTS trip_energy (device TEXT, id TEXT, fingerprint TEXT, distance_km REAL, energy_kwh REAL, PRIMARY KEY(device,id))')
+            # Inputs of the last trip derivation; outside the journal queue triggers.
+            db.execute('CREATE TABLE IF NOT EXISTS trip_derivation_inputs (device TEXT PRIMARY KEY, signature TEXT NOT NULL, refreshed REAL NOT NULL)')
             db.execute('CREATE INDEX IF NOT EXISTS history ON events(device,observed)')
             db.execute('CREATE INDEX IF NOT EXISTS idx_events_kind_observed ON events(kind,observed)')
             db.execute('CREATE INDEX IF NOT EXISTS events_device_kind_observed ON events(device,kind,observed DESC)')
@@ -199,18 +201,37 @@ class Archive(ChargeCosts):
             self._derived_ready.discard(event['device_id'])
         return True
 
+    # Bound on any input the signature does not see (e.g. a late state carrying an
+    # old field timestamp); a full derivation also runs at least this often.
+    DERIVATION_MAX_AGE_S = 86400
+
+    @staticmethod
+    def _trip_energy_signature(db, device):
+        return json.dumps(db.execute('SELECT count(*),total(rowid),total(distance_km),total(energy_kwh),group_concat(fingerprint) '
+                                     'FROM (SELECT rowid,* FROM trip_energy WHERE device=? ORDER BY id)', (device,)).fetchone())
+
     def _ensure_derivations(self, device):
         with self._derived_lock:
             if device not in self._derived_ready:
                 with self.connect() as db:
+                    inputs = trip_repair.inputs_signature(db, device)
+                    previous = db.execute('SELECT signature,refreshed FROM trip_derivation_inputs WHERE device=?', (device,)).fetchone()
+                    now = datetime.now(timezone.utc).timestamp()
+                    if (previous and previous[0] == inputs + self._trip_energy_signature(db, device)
+                            and 0 <= now - previous[1] < self.DERIVATION_MAX_AGE_S):
+                        # Same trips, same nearby states, same caches: the derivation
+                        # below would reproduce every stored row exactly.
+                        self._derived_ready.add(device)
+                        return
                     trip_repair.refresh(db, device)
                     # Update retained caches across month boundaries, not just the
                     # currently displayed month. Missing evidence preserves kWh.
-                    cached_rows = db.execute("""SELECT te.id,te.fingerprint,te.energy_kwh,e.body,d.body
+                    cached_rows = db.execute("""SELECT te.id,te.fingerprint,te.energy_kwh,te.distance_km,e.body,d.body
                         FROM trip_energy te JOIN events e ON e.device=te.device AND e.id=te.id
                         JOIN trip_derivations d ON d.device=te.device AND d.id=te.id
                         WHERE te.device=?""", (device,)).fetchall()
-                    for key, cached_fp, kwh, event_body, derived_body in cached_rows:
+                    for key, cached_fp, kwh, distance_km, event_body, derived_body in cached_rows:
+                        energy_kwh = kwh
                         data = archive_codec.loads(event_body)['data']
                         derived = json.loads(derived_body)
                         old_fp = json.loads(cached_fp)
@@ -224,12 +245,18 @@ class Archive(ChargeCosts):
                         km = (derived['distance_m'] if derived.get('distance_m') is not None else data.get('distance_m',0))/1000
                         if energy:
                             kwh = energy['energy_wh']/1000
-                        db.execute('UPDATE trip_energy SET fingerprint=?,distance_km=?,energy_kwh=? WHERE device=? AND id=?',
-                                   (json.dumps(new_fp),km,kwh,device,key))
+                        if (cached_fp, distance_km, energy_kwh) != (json.dumps(new_fp), km, kwh):
+                            db.execute('UPDATE trip_energy SET fingerprint=?,distance_km=?,energy_kwh=? WHERE device=? AND id=?',
+                                       (json.dumps(new_fp),km,kwh,device,key))
+                    db.execute('INSERT INTO trip_derivation_inputs VALUES (?,?,?) ON CONFLICT(device) DO UPDATE '
+                               'SET signature=excluded.signature,refreshed=excluded.refreshed',
+                               (device, inputs + self._trip_energy_signature(db, device), now))
                 self._derived_ready.add(device)
 
     def repair_trips(self, device):
         """Explicit backfill; source events remain byte-for-byte unchanged."""
+        with self.connect() as db:
+            db.execute('DELETE FROM trip_derivation_inputs WHERE device=?', (device,))
         self._derived_ready.discard(device)
         self._ensure_derivations(device)
         with self.connect() as db:
