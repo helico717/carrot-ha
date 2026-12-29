@@ -11,6 +11,7 @@
   4. **장소 검색:** 카카오 주변 검색에 키워드 검색(`keywordSearch`, 최대 15건, 거리 계산 포함) 결과를 후보로 추가하고, 결과가 없을 때의 대체 검색은 그 뒤에 실행.
 - 저장소에서 더한 것: 위 서버 파일 위에 2026-12-29 쌓임 맥락 수정(`.shell{isolation:isolate}`) 한 줄을 다시 적용.
 - 검증: 문법 검사 통과. 화면 테스트 183건 중 171건 통과(실패 12건은 기존과 같은 목록). 차계부 Python 테스트(`PYTHONUTF8=1`, `PYTHONPATH=vehicle-journal/tests`)는 13개 파일 중 10개 통과. `test_journal`, `test_station_backup`, `test_vehicle_import`의 오류 4건은 Windows 임시 파일 잠금·권한 오류이며, 저장소의 이전 `store.py`로도 똑같이 발생함. 소모품 태그 전용 테스트는 없음. 실사용은 서버에서 2026-12-26부터 이 코드로 동작 중이었음.
+- 배포: `main` 커밋 `534fb3b` 푸시. HA 서버의 `store.py`는 저장소와 같아(`57a62d95…`) 반영하지 않음. `carrot-vehicle-journal.js`는 서버 파일(`60431702…`)을 `/config/carrot_ha/deployment-backups/534fb3b/before/frontend/`에 백업한 뒤 직접 반영, SHA256 `312942ab…` 일치(서버 파일과의 차이는 쌓임 맥락 한 줄뿐). 프론트엔드 버전 `0.9.2-4cc2706f675b`. 새로고침으로 적용. 서버의 `.bak_tags` 백업 2개는 그대로 둠. 버전 변경·릴리즈 없음.
 
 ## 2026-12-29 — 스크롤 시 카드 안 요소가 HA 머리글 위로 올라가는 문제 수정
 
