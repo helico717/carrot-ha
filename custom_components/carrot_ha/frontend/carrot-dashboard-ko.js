@@ -147,6 +147,25 @@ dialog.carrot-memo-dlg::backdrop{background:rgba(0,0,0,.5)}
 .carrot-memo-dlg .cancel{background:color-mix(in srgb,var(--o-ink) 8%,transparent);color:var(--o-ink)}
 .carrot-memo-dlg .save{background:var(--o-accent);color:#fff}
 .carrot-memo-dlg button:disabled{opacity:.5;cursor:default}
+@keyframes oDlgIn{from{opacity:0;transform:translateY(28px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes oDlgOut{to{opacity:0;transform:translateY(18px) scale(.96)}}
+@keyframes oBackIn{from{opacity:0}to{opacity:1}}
+@keyframes oZoomIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes oZoomOut{to{opacity:0;transform:scale(.8)}}
+dialog.carrot-memo-dlg[open],dialog.carrot-charge-dialog[open]{animation:oDlgIn .42s cubic-bezier(.2,1.25,.4,1) both}
+dialog.carrot-memo-dlg[open]::backdrop,dialog.carrot-memo-view[open]::backdrop,dialog.carrot-charge-dialog[open]::backdrop{animation:oBackIn .3s ease both}
+dialog.carrot-memo-dlg.closing{animation:oDlgOut .22s ease-in both}
+dialog.carrot-memo-dlg.closing::backdrop,dialog.carrot-memo-view.closing::backdrop{animation:oBackIn .22s ease reverse both}
+dialog.carrot-memo-view[open] img{animation:oZoomIn .45s cubic-bezier(.2,1.3,.4,1) both}
+dialog.carrot-memo-view.closing img{animation:oZoomOut .22s ease-in both}
+.carrot-memo-dlg .shot img,.carrot-memo-dlg .add{animation:oZoomIn .35s cubic-bezier(.2,1.3,.4,1) both}
+.carrot-memo-dlg button,.carrot-memo-dlg .add,.carrot-memo-dlg .shot-acts>*{transition:transform .16s,background-color .2s,opacity .2s}
+.carrot-memo-dlg button:active,.carrot-memo-dlg .add:active,.carrot-memo-dlg .shot-acts>*:active{transform:scale(.94)}
+.carrot-memo-dlg .err:not(:empty){animation:oShake .4s}
+@keyframes oShake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.carrot-memo-dlg .shot.busy span{animation:oPulseTxt 1s ease-in-out infinite}
+@keyframes oPulseTxt{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){dialog.carrot-memo-dlg,dialog.carrot-memo-view,dialog.carrot-memo-view img,dialog.carrot-charge-dialog,.carrot-memo-dlg *{animation:none!important;transition:none!important}}
 dialog.carrot-memo-view{padding:0;border:0;background:transparent;max-width:100vw;max-height:100vh}
 dialog.carrot-memo-view::backdrop{background:rgba(0,0,0,.88)}
 dialog.carrot-memo-view img{display:block;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border-radius:12px}`;
@@ -349,7 +368,7 @@ class CarrotDashboard extends HTMLElement {
     this._miniMapHolders?.clear();this.miniMaps=[];
     for(const map of maps){try{map.remove();}catch(e){console.warn("Carrot HA: map cleanup failed",e);}}
   }
-  render(){const out=preserveView(this,()=>this.renderContent());bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}return out;}
+  render(){const snapRoot=this.shadowRoot;if(snapRoot)this._numSnap={tab:this.tab,vals:[...snapRoot.querySelectorAll('.o-strip .o-cell>strong')].map(n=>n.firstChild?.nodeType===3?n.firstChild.nodeValue:null)};const out=preserveView(this,()=>this.renderContent());bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}this.animateAfterRender();return out;}
   async mountParkingNvr(){
     const host=this.shadowRoot?.querySelector('.parking-nvr-host');
     if(!host)return;
@@ -409,7 +428,7 @@ class CarrotDashboard extends HTMLElement {
     const trip=isSpecificTrip?(this.trips[this.selected]?.data||{}):{};
     const route=trip.route||[];
     const state=this.vehicleStatus(v),badge=state.label;
-    updateView(this.shadowRoot,`<link rel="stylesheet" href="${assetBase}leaflet.css"><style>${BATTERY_LINE_CHART_CSS}${OV3_CSS}${OV_VARIANTS_CSS}</style><div class="carrot-floating-bubble" aria-hidden="true"><span class="bubble-dot"></span><span class="bubble-dot"></span><span class="bubble-dot"></span></div><ha-card class="ov3"><header class="o-top"><div class="o-id"><h1>${esc(this.config?.vehicle_name||this.v?.vehicle_model||'Volkswagen MEB')}</h1><span class="o-state ${state.key}"><i></i>${badge}</span></div><div class="o-tools"><span class="o-conn ${(v.live_status||v.cloud_status)==='ok'?'ok':''}" title="차량 정보 수신 ${esc(time(v.measured_at))}"><i></i><span>수신기 ${esc(v.live_status||v.cloud_status||'확인 중')} · ${esc(timeOnly(v.live_checked_at||v.last_sync))}</span></span><details class="o-settings"><summary aria-label="표시 설정">${cogSvg}</summary><div class="o-settings-pop"><b>표시 설정</b></div></details></div></header><nav class="nav o-tabs" aria-label="대시보드 탭">${OV_TABS.map(([key,label,ic])=>`<button data-tab="${key}" class="${this.tab===key?'active':''}" aria-current="${this.tab===key?'page':'false'}"><ha-icon icon="mdi:${ic}" aria-hidden="true"></ha-icon><span>${label}</span></button>`).join('')}</nav><main class="main o-main">${this.error||this.liveError?`<div class="error">${esc(this.error||this.liveError)}</div>`:''}${this.body(v,trip,isTrip)}</main></ha-card>`);
+    updateView(this.shadowRoot,`<link rel="stylesheet" href="${assetBase}leaflet.css"><style>${BATTERY_LINE_CHART_CSS}${OV3_CSS}${OV_VARIANTS_CSS}</style><div class="carrot-floating-bubble" aria-hidden="true"><span class="bubble-dot"></span><span class="bubble-dot"></span><span class="bubble-dot"></span></div><ha-card class="ov3"><header class="o-top"><div class="o-id"><h1>${esc(this.config?.vehicle_name||this.v?.vehicle_model||'Volkswagen MEB')}</h1><span class="o-state ${state.key}"><i></i>${badge}</span></div><div class="o-tools"><span class="o-conn ${(v.live_status||v.cloud_status)==='ok'?'ok':''}" title="차량 정보 수신 ${esc(time(v.measured_at))}"><i></i><span>수신기 ${esc(v.live_status||v.cloud_status||'확인 중')} · ${esc(timeOnly(v.live_checked_at||v.last_sync))}</span></span><details class="o-settings"><summary aria-label="표시 설정">${cogSvg}</summary><div class="o-settings-pop"><b>표시 설정</b></div></details></div></header><nav class="nav o-tabs" aria-label="대시보드 탭"><span class="o-tab-ink" aria-hidden="true"></span>${OV_TABS.map(([key,label,ic])=>`<button data-tab="${key}" class="${this.tab===key?'active':''}" aria-current="${this.tab===key?'page':'false'}"><ha-icon icon="mdi:${ic}" aria-hidden="true"></ha-icon><span>${label}</span></button>`).join('')}</nav><main class="main o-main">${this.error||this.liveError?`<div class="error">${esc(this.error||this.liveError)}</div>`:''}${this.body(v,trip,isTrip)}</main></ha-card>`);
     this.shadowRoot.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='trips'&&this.tab!=='trips'){this.selected=null;this.tripDay=null;}if(b.dataset.tab==='charge'&&this.tab!=='charge'){this.chargeDay=null;this.batteryDay=null;}this.tab=b.dataset.tab;this.render();this.saveViewState();});
     this.setupTabsObserver();
     this.updateFill();
@@ -468,7 +487,7 @@ class CarrotDashboard extends HTMLElement {
       };
     }
     const moreBtn=this.shadowRoot.querySelector('[data-trips-more]');
-    if(moreBtn)moreBtn.onclick=(e)=>{e.preventDefault();e.stopPropagation();this._tripsOpen=!this._tripsOpen;this.render();setTimeout(()=>this._mapFit?.(),80);};
+    if(moreBtn)moreBtn.onclick=(e)=>{e.preventDefault();e.stopPropagation();this._tripsOpen=!this._tripsOpen;this._fxNext=this._tripsOpen?'expand':'collapse';this.resizeTripsAnimated(()=>this.render());};
     this.fitTripList();
     this.bindMemo();
     this.fitLocationMap();
@@ -1086,6 +1105,81 @@ class CarrotDashboard extends HTMLElement {
   // Long addresses: the province/metropolitan prefix is dropped on narrow cards, the rest wraps
   // between words (balanced, so a lone house number never sits on its own line) and is clamped to
   // two lines with an ellipsis. The full address stays in the title and accessible name.
+  // ---- Motion: every move on the card animates. The host carries the cue (data-enter / data-fx) because view
+  // patching rewrites the attributes of elements inside the card but never the host's own. ----
+  animateAfterRender(){
+    this.ensureMemoStyle();
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){this.moveTabInk();return;}
+    const ready=!!(this.v&&(this.v.measured_at||this.v.soc_percent!=null));
+    const order=OV_TABS.map(t=>t[0]);
+    const day=this.tab==='trips'?this.tripDay:this.tab==='charge'?this.chargeDay:'';
+    if(ready&&!this._animReady){this._animReady=true;this._animTab=this.tab;this._animDay=day;this.playMotion('data-enter','first',1600);this.countUp();}
+    else if(this._animTab!==this.tab){const dir=order.indexOf(this.tab)>=order.indexOf(this._animTab)?'next':'prev';this._animTab=this.tab;this._animDay=day;this.playMotion('data-enter',dir,1300);this.countUp();}
+    else{if(this._animDay!==day){this._animDay=day;this.playMotion('data-enter','day',1400);}this.tweenChangedNumbers();}
+    if(this._fxNext){this.playMotion('data-fx',this._fxNext,900);this._fxNext=null;}
+    this.moveTabInk();
+  }
+  playMotion(attr,value,ms){
+    clearTimeout(this._motionTimers?.[attr]);this._motionTimers=this._motionTimers||{};
+    this.removeAttribute(attr);void this.offsetWidth;this.setAttribute(attr,value);
+    this._motionTimers[attr]=setTimeout(()=>this.removeAttribute(attr),ms);
+  }
+  // The pill behind the active tab slides to the newly chosen tab.
+  moveTabInk(){
+    const nav=this.shadowRoot?.querySelector('.o-tabs'),btn=nav?.querySelector('button.active');
+    if(!btn)return;
+    const set=(k,v)=>this.style.setProperty(k,v+'px');
+    set('--ink-x',btn.offsetLeft);set('--ink-y',btn.offsetTop);set('--ink-w',btn.offsetWidth);set('--ink-h',btn.offsetHeight);
+    if(!this.hasAttribute('data-ink'))requestAnimationFrame(()=>requestAnimationFrame(()=>this.setAttribute('data-ink','')));
+    if(!this._inkResize&&window.ResizeObserver){this._inkResize=new ResizeObserver(()=>this.moveTabInk());this._inkResize.observe(nav);}
+  }
+  // Expanding or folding the trip list: the list and the map grow or shrink together, then the map refits the routes.
+  resizeTripsAnimated(change){
+    const sr=this.shadowRoot,q=()=>({list:sr.querySelector('.o-trips .o-list'),map:sr.querySelector('.o-trips-grid>.o-mapcard .map')});
+    let {list,map}=q();const h0={list:list?.getBoundingClientRect().height,map:map?.getBoundingClientRect().height};
+    change();({list,map}=q());
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||!list||!map){setTimeout(()=>this._mapFit?.(),80);return;}
+    const h1={list:list.getBoundingClientRect().height,map:map.getBoundingClientRect().height};
+    const opt={duration:560,easing:'cubic-bezier(.3,1,.35,1)'};
+    if(Math.abs(h1.list-h0.list)>1)list.animate([{maxHeight:h0.list+'px',overflow:'hidden'},{maxHeight:h1.list+'px',overflow:'hidden'}],opt);
+    let an=null;if(Math.abs(h1.map-h0.map)>1)an=map.animate([{height:h0.map+'px',minHeight:0},{height:h1.map+'px',minHeight:0}],opt);
+    const done=()=>this._mapFit?.(true);if(an)an.onfinish=done;else setTimeout(done,80);
+  }
+  // Numbers that changed since the last render roll from the old value to the new one (unchanged ones stay still).
+  tweenChangedNumbers(){
+    const snap=this._numSnap;if(!snap||snap.tab!==this.tab)return;
+    [...this.shadowRoot.querySelectorAll('.o-strip .o-cell>strong')].forEach((node,i)=>{
+      const text=node.firstChild,old=snap.vals[i];if(!text||text.nodeType!==3||old==null||old===text.nodeValue)return;
+      const re=/^(\D*?)(-?[\d,]+(?:\.\d+)?)(.*)$/s,mo=old.match(re),mn=text.nodeValue.match(re);
+      node.animate([{transform:'translateY(10px)',opacity:.25,filter:'blur(3px)'},{transform:'none',opacity:1,filter:'none'}],{duration:520,easing:'cubic-bezier(.2,1.2,.4,1)'});
+      if(mo&&mn&&mo[1]===mn[1]&&!/^:/.test(mn[3])&&!/^:/.test(mo[3]))this.rollNumber(node,text,mn,Number(mo[2].replace(/,/g,'')),650);
+    });
+  }
+  rollNumber(node,text,m,from,dur){
+    const target=Number(m[2].replace(/,/g,''));if(!Number.isFinite(target)||!Number.isFinite(from)||from===target)return;
+    const dec=(m[2].split('.')[1]||'').length,comma=m[2].includes(','),t0=performance.now(),final=text.nodeValue;
+    const fmt=x=>comma?Number(x.toFixed(dec)).toLocaleString('ko-KR',{minimumFractionDigits:dec,maximumFractionDigits:dec}):x.toFixed(dec);
+    const step=now=>{if(text.parentNode!==node)return;const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,4);
+      if(p<1){text.nodeValue=m[1]+fmt(from+(target-from)*e)+m[3];requestAnimationFrame(step);}else if(text.nodeValue.startsWith(m[1]))text.nodeValue=final;};
+    requestAnimationFrame(step);
+  }
+  // Big figures count up from zero when a tab appears.
+  countUp(){
+    const nodes=[...this.shadowRoot.querySelectorAll('.o-soc>b, .o-cell>strong, .o-row-dist, .o-memo-text')].filter(n=>!n.closest('.o-memo'));
+    for(const node of nodes){
+      const text=node.firstChild;if(!text||text.nodeType!==3)continue;
+      const m=text.nodeValue.match(/^(\D*?)(-?[\d,]+(?:\.\d+)?)(.*)$/s);if(!m||/^:/.test(m[3]))continue;
+      const target=Number(m[2].replace(/,/g,''));if(!Number.isFinite(target)||target===0)continue;
+      const dec=(m[2].split('.')[1]||'').length,comma=m[2].includes(','),t0=performance.now(),dur=900+Math.random()*300;
+      const fmt=x=>{const v=x.toFixed(dec);return comma?Number(v).toLocaleString('ko-KR',{minimumFractionDigits:dec,maximumFractionDigits:dec}):v;};
+      const final=text.nodeValue;
+      const step=now=>{if(text.parentNode!==node)return;const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,4);
+        if(p<1){text.nodeValue=m[1]+fmt(target*e)+m[3];requestAnimationFrame(step);}else if(text.nodeValue!==final&&text.nodeValue.startsWith(m[1]))text.nodeValue=final;};
+      requestAnimationFrame(step);
+    }
+  }
+  // Closing a dialog plays its exit before it is removed.
+  closeAnimated(dlg){if(!dlg?.open||dlg.classList.contains('closing'))return;if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){dlg.close();return;}dlg.classList.add('closing');setTimeout(()=>dlg.close(),220);}
   // Location tab: the map takes whatever height the screen has left, so the address box, the map and the
   // parking memo (or its button) all fit on the first screen, on a phone or a desktop. Recomputed on resize.
   fitLocationMap(){
@@ -1162,7 +1256,7 @@ class CarrotDashboard extends HTMLElement {
   viewMemoPhoto(id){
     const url=this._memoUrls?.[id];if(!url)return;this.ensureMemoStyle();
     const dlg=document.createElement('dialog');dlg.className='carrot-memo-view';dlg.innerHTML=`<img alt="주차 메모 사진" src="${url}">`;
-    dlg.onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
+    dlg.onclick=()=>this.closeAnimated(dlg);dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
   }
   openMemoDialog(){
     if(!this.device?.entry_id)return;this.ensureMemoStyle();
@@ -1198,17 +1292,19 @@ class CarrotDashboard extends HTMLElement {
       };
     };
     drawPhotos();this.loadMemoPhotos().then(()=>{if(dlg.open)drawPhotos();});
-    dlg.querySelector('.cancel').onclick=()=>dlg.close();
+    dlg.querySelector('.cancel').onclick=()=>this.closeAnimated(dlg);
+    dlg.oncancel=e=>{e.preventDefault();this.closeAnimated(dlg);};
+    dlg.addEventListener('click',e=>{if(e.target===dlg)this.closeAnimated(dlg);});
     const del=dlg.querySelector('.del');
     if(del)del.onclick=async()=>{
       if(!window.confirm('주차 메모와 사진을 모두 지울까요?'))return;
       del.disabled=true;
-      try{await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`);this.setMemo(null);dlg.close();}
+      try{await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`);this.setMemo(null);this.closeAnimated(dlg);}
       catch{fail('메모를 지우지 못했습니다. 잠시 후 다시 시도해 주세요.');del.disabled=false;}
     };
     dlg.querySelector('form').onsubmit=async e=>{
       e.preventDefault();save.disabled=true;fail('');
-      try{const r=await this._hass.callApi('POST',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`,{text:ta.value});this.setMemo(r?.memo??null);dlg.close();}
+      try{const r=await this._hass.callApi('POST',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`,{text:ta.value});this.setMemo(r?.memo??null);this.closeAnimated(dlg);}
       catch{fail('메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');save.disabled=false;}
     };
     dlg.onclose=()=>dlg.remove();
@@ -1369,13 +1465,17 @@ class CarrotDashboard extends HTMLElement {
     const estimates=this.estimatedStarts(trip);
     const signature=JSON.stringify([this._mapContext,route,dayTrips,mapVehicle.latitude,mapVehicle.longitude,mapVehicle.parking_latitude,mapVehicle.parking_longitude,this.tab==='trips'?null:this.vehicleStatus(v).key,...(estimates.length?[estimates]:[])]);
     if(this.map&&this._mapSignature===signature){node.replaceWith(this.map.getContainer());return;}
-    if(this.map){try{this.map.remove();}catch{}this.map=null;}
+    // Trips tab: keep one map and swap only the route layer, so picking a day or trip never reloads the tiles.
+    const contextChanged=this._drawnContext!==this._mapContext;
+    const reuse=!!(this.map&&this._routeLayer&&this.tab==='trips'&&this._mapTab==='trips');
+    if(this.map&&!reuse){try{this.map.remove();}catch{}this.map=null;this._routeLayer=null;}
     this._mapSignature=signature;
     if(this.tab==='trips' && ![route,...dayTrips.map(t=>t.route||[])].some(points=>points.some(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180))){
+      if(this.map){try{this.map.remove();}catch{}this.map=null;this._routeLayer=null;}
       node.innerHTML='<div class="empty">'+(dayTrips.length||this.selected!==null?'이 주행의 위치 기록이 없습니다.':'선택한 날짜에 주행 기록이 없습니다.')+'</div>';return;
     }
     try{
-      const L=await leaflet();if(!node.isConnected||this._mapSignature!==signature||this.map)return;
+      const L=await leaflet();if(!node.isConnected||this._mapSignature!==signature||(reuse?!this.map:this.map))return;
       const points=route.filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180);
       const isDriving=this.vehicleStatus(v).key==='driving';
       const liveCoord=(isDriving&&Number.isFinite(v.latitude)&&Number.isFinite(v.longitude)&&Math.abs(v.latitude)<=90&&Math.abs(v.longitude)<=180)?[v.latitude,v.longitude]:null;
@@ -1383,6 +1483,7 @@ class CarrotDashboard extends HTMLElement {
       const targetPos=this.tab!=='trips' ? liveCoord||parkingCoord : null;
       const hasDayRoutes=!points.length&&dayTrips.length>0&&dayTrips.some(t=>(t.route||[]).some(p=>Number.isFinite(p.latitude)));
       if(!points.length&&!hasDayRoutes&&!targetPos){node.innerHTML='<div class="empty">유효한 위치 좌표를 기다리고 있습니다.</div>';return;}
+      if(reuse){const box=this.map.getContainer();if(node!==box)node.replaceWith(box);}else{
       this.map=L.map(node,{scrollWheelZoom:false,zoomControl:true});
       // Touch screens: one finger scrolls the page, two fingers move and zoom the map.
       if(window.matchMedia?.('(pointer:coarse)').matches){
@@ -1393,6 +1494,12 @@ class CarrotDashboard extends HTMLElement {
         box.addEventListener('touchstart',e=>{if(e.touches.length>1){clearTimeout(hintTimer);hint.classList.remove('show');}},{passive:true});
       }
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(this.map);
+      }
+      const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const animate=contextChanged&&!reduced;
+      const prevLayer=reuse?this._routeLayer:null;
+      const ov=L.layerGroup().addTo(this.map);this._routeLayer=ov;this._mapTab=this.tab;
+      const fit=b=>{if(!contextChanged&&this._mapView)return;if(reuse&&animate)this.map.flyToBounds(b,{padding:[32,32],maxZoom:16,duration:.9});else this.map.fitBounds(b,{padding:[32,32],maxZoom:16,animate:false});};
       const areCoordsClose=(c1,c2,thresholdDeg=0.00035)=>{
         if(!c1||!c2)return false;
         return Math.hypot(Number(c1[0])-Number(c2[0]),Number(c1[1])-Number(c2[1]))<thresholdDeg;
@@ -1410,7 +1517,7 @@ class CarrotDashboard extends HTMLElement {
             iconSize:[size,size],
             iconAnchor:[anchor,anchor]
           })
-        }).addTo(this.map);
+        }).addTo(ov);
       };
       const vehicleMarker=(pos,isDriving,title='')=>{
         const iconHtml=isDriving
@@ -1424,7 +1531,7 @@ class CarrotDashboard extends HTMLElement {
             iconSize:[24,24],
             iconAnchor:[12,12]
           })
-        }).addTo(this.map);
+        }).addTo(ov);
       };
       let bounds;
       if(points.length){
@@ -1436,10 +1543,10 @@ class CarrotDashboard extends HTMLElement {
           const stops=[[0,244,81,30],[.35,255,179,0],[.65,146,205,0],[1,0,168,67]];
           const j=t<.35?0:t<.65?1:2,lo=stops[j],hi=stops[j+1],u=(t-lo[0])/(hi[0]-lo[0]);
           const color=Number.isFinite(speed)?`rgb(${lo.slice(1).map((c,k)=>Math.round(c+(hi[k+1]-c)*u)).join(',')})`:'#92989c';
-          L.polyline([[a.latitude,a.longitude],[p.latitude,p.longitude]],{color,weight:6,opacity:1}).addTo(this.map);
+          L.polyline([[a.latitude,a.longitude],[p.latitude,p.longitude]],{color,weight:6,opacity:1}).addTo(ov);
         }
-        for(const e of estimates)this.drawEstimate(L,this.map,e.line);
-        const coords=points.map(p=>[p.latitude,p.longitude]);const lead=estimates.find(e=>e.at===points[0].t);if(lead)coords.unshift(lead.line[0]);bounds=L.latLngBounds([...coords,...estimates.flatMap(e=>e.line)]);this.map.fitBounds(bounds,{padding:[32,32],maxZoom:16});
+        for(const e of estimates)this.drawEstimate(L,ov,e.line);
+        const coords=points.map(p=>[p.latitude,p.longitude]);const lead=estimates.find(e=>e.at===points[0].t);if(lead)coords.unshift(lead.line[0]);bounds=L.latLngBounds([...coords,...estimates.flatMap(e=>e.line)]);fit(bounds);
         const startCoord=coords[0];const endCoord=coords.at(-1);
         if(areCoordsClose(startCoord,endCoord)){
           dotMarker(startCoord,'both','출발 & 도착 지점');
@@ -1458,12 +1565,12 @@ class CarrotDashboard extends HTMLElement {
         validTrips.forEach(vt=>{
           const coords=vt.pts.map(p=>[p.latitude,p.longitude]);
           allDayCoords.push(...coords);
-          L.polyline(coords,{color:'#3b82f6',weight:5,opacity:0.85}).addTo(this.map);
-          for(const e of this.estimatedStarts(vt.dt)){this.drawEstimate(L,this.map,e.line);allDayCoords.push(...e.line);}
+          L.polyline(coords,{color:'#3b82f6',weight:5,opacity:0.85}).addTo(ov);
+          for(const e of this.estimatedStarts(vt.dt)){this.drawEstimate(L,ov,e.line);allDayCoords.push(...e.line);}
         });
         if(allDayCoords.length&&validTrips.length){
           bounds=L.latLngBounds(allDayCoords);
-          this.map.fitBounds(bounds,{padding:[32,32],maxZoom:16});
+          fit(bounds);
           const lead=this.estimatedStarts(validTrips[0].dt)[0];
           const startPt=lead?{latitude:lead.line[0][0],longitude:lead.line[0][1]}:validTrips[0].pts[0];
           const endPt=validTrips.at(-1).pts.at(-1);
@@ -1481,14 +1588,36 @@ class CarrotDashboard extends HTMLElement {
       }else{
         this.map.setView(targetPos,16);vehicleMarker(targetPos,isDriving,isDriving?'실시간 차량 위치':'주차 위치');bounds=L.latLngBounds([targetPos]);
       }
-      const reset=L.control({position:'bottomright'});reset.onAdd=()=>{const b=L.DomUtil.create('button','resetmap');b.textContent='⌖ 전체 보기';b.setAttribute('aria-label','지도 전체 경로 보기');L.DomEvent.disableClickPropagation(b);b.onclick=()=>this.map.fitBounds(bounds,{padding:[32,32],maxZoom:16});return b;};reset.addTo(this.map);
-      const fitMap=this.map;this._mapFit=()=>{if(this.map!==fitMap)return;try{fitMap.invalidateSize({pan:false});if(bounds)fitMap.fitBounds(bounds,{padding:[32,32],maxZoom:16,animate:false});}catch{}};
-      this._mainMapRO?.disconnect();if(window.ResizeObserver){this._mainMapRO=new ResizeObserver(()=>{if(this.map===fitMap)fitMap.invalidateSize({pan:false});});this._mainMapRO.observe(fitMap.getContainer());}
+      this._mapBounds=bounds;this._drawnContext=this._mapContext;
+      if(!reuse){
+        const reset=L.control({position:'bottomright'});reset.onAdd=()=>{const b=L.DomUtil.create('button','resetmap');b.textContent='⌖ 전체 보기';b.setAttribute('aria-label','지도 전체 경로 보기');L.DomEvent.disableClickPropagation(b);b.onclick=()=>{if(this._mapBounds)this.map.flyToBounds(this._mapBounds,{padding:[32,32],maxZoom:16,duration:.7});};return b;};reset.addTo(this.map);
+        const fitMap=this.map;this._mapFit=smooth=>{if(this.map!==fitMap)return;try{fitMap.invalidateSize({pan:false});const fb=this._mapBounds;if(fb){if(smooth)fitMap.flyToBounds(fb,{padding:[32,32],maxZoom:16,duration:.7});else fitMap.fitBounds(fb,{padding:[32,32],maxZoom:16,animate:false});}}catch{}};
+        this._mainMapRO?.disconnect();if(window.ResizeObserver){this._mainMapRO=new ResizeObserver(()=>{if(this.map===fitMap)fitMap.invalidateSize({pan:false});});this._mainMapRO.observe(fitMap.getContainer());}
+      }
+      if(prevLayer){const gone=prevLayer;if(reduced)gone.remove();else{gone.eachLayer(l=>{const el=l._path||l.getElement?.();el?.animate([{opacity:1},{opacity:0}],{duration:260,fill:'forwards'});});setTimeout(()=>gone.remove(),280);}}
+      if(animate)this.animateRoute(ov,reuse?260:380);
       if(this.tab==='parking')this.attachClientLocation(L,targetPos);else this.stopClientLocation();
-      if(this._mapView)this.map.setView(this._mapView.center,this._mapView.zoom,{animate:false});
+      if(!reuse&&this._mapView)this.map.setView(this._mapView.center,this._mapView.zoom,{animate:false});
       const renderedMap=this.map;requestAnimationFrame(()=>{if(this.map===renderedMap)renderedMap.invalidateSize({pan:false});});
     }catch(e){if(node.isConnected)node.innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
   }
+  // The route draws itself from the start to the end; the start pin pops first, the end pin when the line arrives.
+  animateRoute(ov,delay=300,total=1200){
+    const lines=[],ests=[],pins=[];
+    ov.eachLayer(l=>{if(l.getLatLngs)(/est-/.test(l.options.className||'')?ests:lines).push(l);else if(l.getElement)pins.push(l);});
+    const lens=lines.map(l=>{const ll=l.getLatLngs().flat(3);let d=0;for(let i=1;i<ll.length;i++)d+=ll[i-1].distanceTo(ll[i]);return d;});
+    const sum=lens.reduce((x,y)=>x+y,0)||1,ease=x=>1-Math.pow(1-x,2.2);let acc=0;
+    lines.forEach((l,i)=>{
+      const st=ease(acc/sum),en=ease((acc+lens[i])/sum);acc+=lens[i];const p=l._path;if(!p)return;
+      p.setAttribute('pathLength','1');p.style.strokeDasharray='1px 1px';
+      const an=p.animate([{strokeDashoffset:'1px'},{strokeDashoffset:'0px'}],{duration:Math.max(16,(en-st)*total),delay:delay+st*total,easing:'linear',fill:'backwards'});
+      an.onfinish=an.oncancel=()=>{p.style.strokeDasharray='';p.removeAttribute('pathLength');};
+    });
+    ests.forEach(l=>l._path?.animate([{opacity:0},{opacity:1}],{duration:500,delay,fill:'backwards'}));
+    pins.forEach((m,i)=>{const el=m.getElement()?.firstElementChild;if(!el)return;const last=pins.length>1&&i===pins.length-1;
+      el.animate([{transform:'scale(0)',opacity:0},{transform:'scale(1.4)',opacity:1,offset:.6},{transform:'scale(1)',opacity:1}],{duration:520,delay:last?delay+total-80:delay,easing:'cubic-bezier(.2,1.3,.4,1)',fill:'backwards'});});
+  }
+
 }
 
 export default CarrotDashboard;

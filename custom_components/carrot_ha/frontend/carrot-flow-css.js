@@ -199,6 +199,103 @@ const FLOW = String.raw`
 }
 /* Wide screens: header, tabs and content stay within 1280px, centred, so the figures do not drift apart.
    Filling a panel view, the spare height goes to the map cards instead of stretching the hero. */
+/* ===== Motion: every move animates (cues on the host: data-enter = tab/day/first, data-fx = expand/collapse) ===== */
+@keyframes oRise{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes oInR{from{opacity:0;transform:translateX(56px)}to{opacity:1;transform:none}}
+@keyframes oInL{from{opacity:0;transform:translateX(-56px)}to{opacity:1;transform:none}}
+@keyframes oFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes oDrop{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+@keyframes oPopIn{0%{opacity:0;transform:scale(.82)}60%{opacity:1;transform:scale(1.04)}100%{transform:none}}
+@keyframes oGrowX{from{transform:scaleX(0)}to{transform:none}}
+@keyframes oGrowY{from{transform:scaleY(0)}to{transform:none}}
+@keyframes oFlash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--o-accent) 45%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+@keyframes oBounce{0%{transform:scale(1)}35%{transform:scale(1.22) translateY(-3px)}65%{transform:scale(.94)}100%{transform:none}}
+@keyframes oSheen{from{background-position:-200% 0}to{background-position:200% 0}}
+@keyframes oFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+/* first appearance (also after switching HA views): header, tabs, then the content in a cascade */
+:host([data-ov="flow"][data-enter="first"]) .o-top{animation:oDrop .6s cubic-bezier(.2,1,.3,1) both}
+:host([data-ov="flow"][data-enter="first"]) .o-tabs{animation:oRise .7s .08s cubic-bezier(.2,1,.3,1) both}
+/* tab change: the content slides in from the side of the new tab, its blocks rise one after another */
+:host([data-ov="flow"][data-enter="next"]) .o-main>*{animation:oInR .55s cubic-bezier(.2,1,.3,1) both}
+:host([data-ov="flow"][data-enter="prev"]) .o-main>*{animation:oInL .55s cubic-bezier(.2,1,.3,1) both}
+:host([data-ov="flow"][data-enter="first"]) .o-main>*{animation:oRise .7s .12s cubic-bezier(.2,1,.3,1) both}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-main>*>*{animation:oRise .65s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--o-i,0) * 70ms + 120ms)}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-main>*>*>.o-cell,:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-strip>.o-cell,:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-media>*,:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-days>.o-day{animation:oPopIn .55s cubic-bezier(.2,1.3,.4,1) both;animation-delay:calc(var(--o-i,0) * 55ms + 220ms)}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-row,:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-list>*{animation:oRise .5s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--o-i,0) * 60ms + 260ms)}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .timeline-trip-segment{transform-origin:left center;animation:oGrowX .7s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--o-i,0) * 70ms + 200ms)}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-soc-bar>*,:host([data-ov="flow"][data-enter]:not([data-enter="day"])) [class*="bar"]>i,:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-prog>*{transform-origin:left center;animation:oGrowX 1s .3s cubic-bezier(.2,1,.3,1) both}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-hero-car{animation:oFadeIn 1s .2s ease both}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-loc-over{animation:oDrop .6s .35s cubic-bezier(.2,1.2,.4,1) both}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-memo{animation:oPopIn .55s .45s cubic-bezier(.2,1.3,.4,1) both}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .leaflet-control,:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .resetmap{animation:oPopIn .5s .5s both}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) svg rect,:host([data-ov="flow"][data-enter]:not([data-enter="day"])) svg path.bar{transform-box:fill-box;transform-origin:bottom;animation:oGrowY .8s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--o-i,0) * 30ms + 250ms)}
+/* day change inside a tab: the day's timeline, list and map heading refresh */
+:host([data-ov="flow"][data-enter="day"]) .o-tl,:host([data-ov="flow"][data-enter="day"]) .o-map-head{animation:oRise .45s cubic-bezier(.2,1,.3,1) both}
+:host([data-ov="flow"][data-enter="day"]) .o-list>*{animation:oRise .45s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--o-i,0) * 45ms + 60ms)}
+/* battery level chart draws from left to right whenever it appears or another day is picked */
+@keyframes oWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes oDotIn{from{opacity:0}to{opacity:1}}
+:host([data-ov="flow"][data-enter]) .hours-line-svg{animation:oWipe 1.2s .15s cubic-bezier(.45,0,.2,1) both}
+:host([data-ov="flow"][data-enter]) .hours-end-dot,:host([data-ov="flow"][data-enter]) .hours-iso-dot{animation:oDotIn .35s 1.3s both}
+/* stagger index for children */
+@V *:nth-child(1){--o-i:0}@V *:nth-child(2){--o-i:1}@V *:nth-child(3){--o-i:2}@V *:nth-child(4){--o-i:3}@V *:nth-child(5){--o-i:4}@V *:nth-child(6){--o-i:5}@V *:nth-child(7){--o-i:6}@V *:nth-child(8){--o-i:7}@V *:nth-child(9){--o-i:8}@V *:nth-child(10){--o-i:9}@V *:nth-child(n+11){--o-i:10}
+/* list expand / collapse */
+:host([data-ov="flow"][data-fx="expand"]) .o-list .o-row{animation:oRise .45s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--o-i,0) * 45ms)}
+:host([data-ov="flow"][data-fx="collapse"]) .o-list{animation:oFadeIn .45s ease both}
+/* sliding pill behind the active tab */
+@V .o-tabs{position:relative}
+@V .o-tab-ink{position:absolute;left:0;top:0;z-index:0;width:var(--ink-w,0);height:var(--ink-h,0);transform:translate(var(--ink-x,0),var(--ink-y,0));border-radius:999px;background:color-mix(in srgb,var(--o-ink) 8%,transparent);pointer-events:none}
+:host([data-ov="flow"][data-ink]) .o-tab-ink{transition:transform .5s cubic-bezier(.3,1.35,.45,1),width .5s cubic-bezier(.3,1.35,.45,1),height .3s}
+@V .o-tabs button{position:relative;z-index:1;transition:color .25s,transform .18s,background-color .2s}
+@V .o-tabs button.active{background:transparent!important}
+@V .o-tabs button.active ha-icon{animation:oBounce .55s cubic-bezier(.3,1.4,.5,1)}
+@container (max-width:640px){@V .o-tab-ink{border-radius:16px;background:var(--o-surface-2)}}
+/* touch feedback on everything that can be pressed */
+@V button,@V summary,@V .o-row,@V [role="button"],@V a,@V label{transition:transform .18s cubic-bezier(.3,1.4,.5,1),background-color .22s,color .22s,box-shadow .25s,opacity .2s,border-color .22s}
+@V button:active:not(:disabled),@V summary:active,@V .o-row:active,@V [role="button"]:active,@V label:active{transform:scale(.95)}
+@V .o-tile{transition:transform .3s cubic-bezier(.3,1.3,.5,1),box-shadow .3s}
+@V .o-tile:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(0,0,0,.28)}
+@V .o-tile .mini-map{transition:transform .6s cubic-bezier(.2,1,.3,1),filter .4s}
+@V .o-tile:hover .mini-map{transform:scale(1.06)}
+@V .o-day{transition:transform .2s cubic-bezier(.3,1.4,.5,1),background-color .25s,color .25s,box-shadow .25s}
+@V .o-day:hover:not(.active){transform:translateY(-3px)}
+@V .o-day.active{animation:oPopIn .45s cubic-bezier(.2,1.4,.4,1),oFlash .7s ease-out}
+@V .o-row{transition:background-color .25s,transform .18s}
+@V .o-row:hover{background:color-mix(in srgb,var(--o-ink) 4%,transparent)}
+@V .o-row.selected{animation:oFlash .8s ease-out}
+@V .o-row.selected .o-rail i{animation:oBounce .5s}
+@V .timeline-trip-segment{transition:transform .2s,filter .2s,background-color .25s}
+@V .timeline-trip-segment:hover{transform:scaleY(1.35);filter:brightness(1.25)}
+@V .timeline-trip-segment.selected{animation:oFlash .8s ease-out}
+@V .o-toggle{transition:background-color .25s,color .25s,transform .18s}
+@V .o-more svg{transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+@V .o-more:hover svg{transform:translateY(2px)}
+@V .o-more[aria-expanded="true"]:hover svg{transform:translateY(-2px)}
+@V .o-more[aria-expanded="false"]{animation:oFloat 2.6s ease-in-out infinite}
+@V .o-more[aria-expanded="false"]:hover{animation-play-state:paused}
+@V .o-settings[open] .o-settings-pop{animation:oPopIn .35s cubic-bezier(.2,1.3,.4,1) both;transform-origin:top right}
+@V .o-settings summary svg{transition:transform .5s cubic-bezier(.3,1.3,.5,1)}
+@V .o-settings[open] summary svg{transform:rotate(90deg)}
+@V .o-memo-pill,@V .mini-condition-camera-btn{transition:transform .2s cubic-bezier(.3,1.4,.5,1),background-color .25s,box-shadow .25s}
+@V .o-memo-pill:hover,@V .mini-condition-camera-btn:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(0,0,0,.2)}
+@V .o-memo-pill.has{animation:oPopIn .5s cubic-bezier(.2,1.3,.4,1)}
+@V .o-memo:not(.o-memo-new){animation:oPopIn .5s cubic-bezier(.2,1.3,.4,1)}
+@V .o-memo-new{animation:oFadeIn .4s ease}
+@V .o-memo-ph{transition:transform .25s cubic-bezier(.3,1.4,.5,1),box-shadow .25s}
+@V .o-memo-ph:hover{transform:scale(1.08) rotate(-2deg);box-shadow:0 10px 22px rgba(0,0,0,.3)}
+@V .o-memo-ph img{animation:oFadeIn .4s ease}
+@V .leaflet-control-zoom a,@V .resetmap,@V .leaflet-bar a{transition:transform .18s cubic-bezier(.3,1.4,.5,1),background-color .2s}
+@V .leaflet-control-zoom a:hover,@V .resetmap:hover{transform:scale(1.08)}
+@V .leaflet-control-zoom a:active,@V .resetmap:active{transform:scale(.92)}
+@V .leaflet-marker-icon{transition:transform .25s}
+@V .o-state i,@V .o-conn.ok i{animation:oPulseDot 2s ease-in-out infinite}
+@keyframes oPulseDot{0%,100%{box-shadow:0 0 0 0 currentColor}50%{box-shadow:0 0 0 5px transparent}}
+@V .o-strip .o-cell strong,@V .o-soc>b{transition:color .4s}
+@V .o-state{transition:background-color .4s,color .4s}
+@V input,@V select,@V textarea{transition:border-color .2s,box-shadow .2s,background-color .2s}
+@V .camera360-modal-root{animation:oFadeIn .3s ease both}
+@V .camera360-modal-root>*{animation:oRise .45s cubic-bezier(.2,1.2,.4,1) both}
+@media (prefers-reduced-motion:reduce){@V *,@V *::before,@V *::after{animation:none!important;transition:none!important}}
 /* Wide cards: the parking memo sits in a column beside the map, so the map keeps the screen's height. */
 @container (min-width:900px){
   @V .o-loc{display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:24px;align-items:start}
