@@ -413,7 +413,7 @@ class Journal:
             raise ValueError('기록 필터를 확인해 주세요.')
         record_categories=sorted(set(record_categories or []))
         record_filter=" AND r.kind!='trip'" if not include_trips else ''
-        if manual_records:record_filter=" AND (r.kind='expense' OR (r.kind='trip' AND r.origin='manual'))"
+        if manual_records:record_filter=" AND (r.kind='expense' OR (r.kind='trip' AND (r.origin='manual' OR (r.origin='automatic' AND r.source_id LIKE 'arteon-%'))))"
         elif expenses_only:record_filter=" AND r.kind='expense'"
         time_order=('COALESCE(e.accounting_date,m.started_at) DESC,COALESCE(json_extract(r.extra_json,\'$.occurred_at\'),m.started_at,(SELECT MAX(m3.started_at) FROM expense_members em3 '
                     'JOIN mobility m3 ON m3.vehicle_id=em3.vehicle_id AND m3.record_id=em3.charge_id WHERE em3.vehicle_id=r.vehicle_id AND em3.expense_id=r.id),r.created_at) DESC,r.rowid DESC')
@@ -524,7 +524,7 @@ class Journal:
         if type(expected) is not int or expected<0 or not isinstance(payload,dict):raise ValueError('잘못된 기록이에요.')
         allowed={'kind','date','ended_date','started_at','ended_at','distance_km','drive_energy_kwh',
                  'battery_charge_kwh','billed_charge_kwh','charge_mode','category','subcategory','actual_krw',
-                 'memo','time','unit_price_source','unit_price_observed_at','fuel_quantity_source','fuel_type','fuel_liters','unit_price_krw','full_tank','wash_cost_krw','odometer_km','soc_start_percent','soc_end_percent','location','remove_attachment_ids'}
+                 'memo','time','unit_price_source','unit_price_observed_at','fuel_quantity_source','fuel_type','fuel_liters','unit_price_krw','full_tank','wash_cost_krw','odometer_km','soc_start_percent','soc_end_percent','location','consumable_tags','remove_attachment_ids'}
         if set(payload)-allowed:raise ValueError('지원하지 않는 기록 항목이에요.')
         removals=payload.get('remove_attachment_ids',[])
         if not isinstance(removals,list) or len(removals)>10 or any(not isinstance(x,str) for x in removals) or len(set(removals))!=len(removals):raise ValueError('사진 삭제 항목을 확인해 주세요.')
@@ -532,6 +532,10 @@ class Journal:
         payload={k:v for k,v in payload.items() if k!='remove_attachment_ids'}
         data=dict(payload);kind=data.get('kind')
         if 'location' in data:self.validate_location(data['location'])
+        if 'consumable_tags' in data:
+            ctags=data['consumable_tags']
+            if not isinstance(ctags,list) or len(ctags)>20 or any(not isinstance(x,str) or not x.strip() for x in ctags):raise ValueError('정비 소모품 태그를 확인해 주세요.')
+            data['consumable_tags']=list(dict.fromkeys(x.strip() for x in ctags))
         if kind not in ('trip','charge','expense'):raise ValueError('기록 종류를 확인해 주세요.')
         value=day(data['date']).isoformat()
         if day(value)>datetime.now(self.tz).date():raise ValueError('미래 날짜는 기록할 수 없어요.')

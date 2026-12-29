@@ -1,3 +1,18 @@
+## 2026-12-30 — vehicle-journal: HA 서버에만 있던 소모품 태그 등 직접 수정분을 저장소로 가져옴
+
+- 배경: 2026-12-29 쌓임 맥락 수정을 배포하다가, HA 서버의 차계부 파일이 저장소와 다르다는 것을 발견. 사용자 지시("저장소로 가져와")에 따라 서버에서 직접 수정된 작업을 그대로 저장소에 옮김. 작성자·작업 경위는 저장소 기록에 없음(서버 파일 시각만 확인).
+- 가져온 파일과 서버 수정 시각:
+  - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js` (2026-12-27 22:17, SHA256 `60431702…`). 서버의 `.bak_tags` 백업(2026-12-26 01:13)도 이미 저장소와 달랐음.
+  - `custom_components/carrot_ha/vehicle_journal/store.py` (2026-12-26 19:57). 같은 `.bak_tags` 백업(2026-12-26 01:01)이 있음.
+- 가져온 변경 내용:
+  1. **정비 소모품 태그:** 정비 기록 입력에 태그 칩 10종 추가(엔진오일 교환, 연료필터, DSG 미션오일, 에어컨 필터(항균), 타이어, 와이퍼 블레이드, 브레이크 패드(앞), 브레이크 오일, 구동벨트·워터펌프, 요소수). 분류가 정비일 때만 보임. 세부 항목이 비어 있으면 고른 태그 이름으로 채우고, 원장의 정비 기록 제목 옆에 태그를 표시함. 서버(`save_manual`)는 `consumable_tags`를 허용하되, 최대 20개의 비어 있지 않은 문자열만 받고 중복을 제거함.
+  2. **아테온 자동 주행 원장 표시:** 원장 목록에 sunnypilot 아테온 자동 주행(`quality.source=='sunnypilot_arteon'`, 서버 쿼리는 `origin='automatic' AND source_id LIKE 'arteon-%'`)도 포함.
+  3. **원장 누적 주행거리 표기:** `123.4km · 누적` → 금액 칸에 `123.4km`, 그 아래 작은 글씨로 `누적`.
+  4. **장소 검색:** 카카오 주변 검색에 키워드 검색(`keywordSearch`, 최대 15건, 거리 계산 포함) 결과를 후보로 추가하고, 결과가 없을 때의 대체 검색은 그 뒤에 실행.
+- 저장소에서 더한 것: 위 서버 파일 위에 2026-12-29 쌓임 맥락 수정(`.shell{isolation:isolate}`) 한 줄을 다시 적용.
+- 검증: 문법 검사 통과. 화면 테스트 183건 중 171건 통과(실패 12건은 기존과 같은 목록). 차계부 Python 테스트(`PYTHONUTF8=1`, `PYTHONPATH=vehicle-journal/tests`)는 13개 파일 중 10개 통과. `test_journal`, `test_station_backup`, `test_vehicle_import`의 오류 4건은 Windows 임시 파일 잠금·권한 오류이며, 저장소의 이전 `store.py`로도 똑같이 발생함. 소모품 태그 전용 테스트는 없음. 실사용은 서버에서 2026-12-26부터 이 코드로 동작 중이었음.
+- 배포: 저장소 `CHANGELOG.md` 같은 날짜 항목 참고.
+
 ## 2026-12-29 — 차계부 카드 바깥 상자에 쌓임 맥락 추가
 
 - 변경: `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`의 `.shell`에 `isolation:isolate`.
