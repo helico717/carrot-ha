@@ -254,9 +254,11 @@ const FLOW = String.raw`
 :host([data-ov="flow"][data-enter="day"]) .o-list>*{animation:oRise .45s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--o-i,0) * 45ms + 60ms)}
 /* battery level chart draws from left to right whenever it appears or another day is picked */
 @keyframes oWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes oWipeTall{from{clip-path:inset(-60px 100% -12px -12px)}to{clip-path:inset(-60px -12px -12px -12px)}}
+/* The bolt sticks out 11px above the plot. While drawing, a transparent top border makes the box itself hold it (same layout),
+   because iPhones still cut it at the box edge when the clip only reached outside with a negative top inset. */
+@keyframes oWipeTall{from{clip-path:inset(0 100% 0 -12px)}to{clip-path:inset(0 -12px 0 -12px)}}
 @keyframes oDotIn{from{opacity:0}to{opacity:1}}
-:host([data-ov="flow"][data-enter]) .hours.hours-line-mode{animation:oWipeTall 1.2s .15s cubic-bezier(.45,0,.2,1) both}
+:host([data-ov="flow"][data-enter]) .hours.hours-line-mode{box-sizing:border-box;height:calc(100% + 24px);margin-top:-24px;border-top:24px solid transparent;background-clip:padding-box;animation:oWipeTall 1.2s .15s cubic-bezier(.45,0,.2,1) both}
 :host([data-ov="flow"][data-enter]) .hours-end-dot,:host([data-ov="flow"][data-enter]) .hours-iso-dot{animation:oDotIn .35s 1.3s both}
 /* stagger index for children */
 @V *:nth-child(1){--o-i:0}@V *:nth-child(2){--o-i:1}@V *:nth-child(3){--o-i:2}@V *:nth-child(4){--o-i:3}@V *:nth-child(5){--o-i:4}@V *:nth-child(6){--o-i:5}@V *:nth-child(7){--o-i:6}@V *:nth-child(8){--o-i:7}@V *:nth-child(9){--o-i:8}@V *:nth-child(10){--o-i:9}@V *:nth-child(n+11){--o-i:10}

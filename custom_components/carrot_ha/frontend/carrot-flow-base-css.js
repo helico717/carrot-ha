@@ -105,6 +105,8 @@ ha-card.ov3{position:relative;isolation:isolate;display:block;background:var(--o
 :host([data-theme="dark"]) .map .leaflet-tile-pane,:host([data-theme="dark"]) .mini-map .leaflet-tile-pane{filter:var(--o-map-filter)}
 :host([data-theme="light"]) .map .leaflet-tile-pane,:host([data-theme="light"]) .mini-map .leaflet-tile-pane{filter:var(--o-map-filter)}
 .leaflet-container{font:inherit;background:var(--o-surface-2)}
+/* Tiles overlap by 1px so the dark background never shows as a line between them. Leaflet's plus-lighter blend would brighten the overlap. */
+.leaflet-container img.leaflet-tile{width:257px!important;height:257px!important;mix-blend-mode:normal}
 .leaflet-bar{border:0!important;box-shadow:0 6px 16px rgba(0,0,0,.2)!important;border-radius:12px!important;overflow:hidden}
 .leaflet-bar a{background:var(--o-surface)!important;color:var(--o-ink)!important;border-color:var(--o-line)!important}
 .leaflet-control-attribution{font-size:9px!important;background:color-mix(in srgb,var(--o-surface) 70%,transparent)!important;color:var(--o-muted)!important}

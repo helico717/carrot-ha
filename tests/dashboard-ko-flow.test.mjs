@@ -157,3 +157,12 @@ test('card roots start their own stacking layer so map overlays never rise above
   for (const f of ['carrot-dashboard-ko-classic.js', 'carrot-dashboard-en-classic.js']) assert.match(await read(f), /\}ha-card\{display:block;isolation:isolate;/);
   assert.match(await read('carrot-vehicle-journal.js'), /\.shell\{isolation:isolate;/);
 });
+
+test('map tiles overlap without a brightening blend so no line shows between them', () => {
+  assert.match(css, /\.leaflet-container img\.leaflet-tile\{width:257px!important;height:257px!important;mix-blend-mode:normal\}/);
+});
+
+test('the chart box holds the charging bolt while it draws, without a negative top clip', () => {
+  assert.match(css, /\[data-enter\]\) \.hours\.hours-line-mode\{[^}]*margin-top:-24px;border-top:24px solid transparent;[^}]*animation:oWipeTall/);
+  assert.doesNotMatch(css, /oWipeTall\{from\{clip-path:inset\(-/);
+});
