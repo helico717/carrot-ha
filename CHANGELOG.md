@@ -6,6 +6,7 @@
   - 그래도 겹치면 각 블록을 한 줄로 바꿔 100% 줄을 80% 줄 밑에 둡니다(높이 동일). 확인한 폭에서는 이 경우가 생기지 않았습니다.
 - 관련 파일: `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js`, `carrot-flow-css.js`, 테스트(`dashboard-ko-flow`).
 - 검증: 화면 테스트 180건 중 168건 통과(실패 12건은 기존과 같은 목록). 프리뷰 실측: 태블릿(막대 740px)·데스크톱(396px)은 오전/오후 표기, 휴대폰(344px)은 24시간 표기로 나란히 들어가며, 휴대폰에서 `10시간 30분`도 겹치지 않음. 영어판은 테스트로만 확인.
+- 배포: `main` 커밋 `f64fda2` 푸시. HA 서버의 3개 파일이 직전 반영(`b06b213`)과 같음을 확인하고 `/config/carrot_ha/deployment-backups/f64fda2/before/`에 백업한 뒤 직접 반영, SHA256 일치(`carrot-dashboard-ko.js` `f8f14166…`, `carrot-dashboard-en.js` `13c55272…`, `carrot-flow-css.js` `8a79234f…`). 프론트엔드 버전 `0.9.2-ecde8f70df6e`. 새로고침으로 적용. 실제 HA 화면은 미확인. 버전 변경·릴리즈 없음.
 
 ## 2026-12-29 — 충전 완료 시각 2열 배치, 온도 게이지 초록 구간, 주차 카드 문구, 칩 탭 메뉴, 카카오 키 상태 오류
 
