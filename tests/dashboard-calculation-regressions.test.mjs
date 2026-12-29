@@ -73,12 +73,27 @@ test('timeline uses HA local time and elapsed boundaries including stops', () =>
   assert.ok(Math.abs(crossing.leftPct + crossing.widthPct - 100) < 1e-9);
 });
 
-test('all dashboards retain explicit pagination with a selected trip', () => {
+test('main dashboards list the whole day behind an expand button instead of pages', () => {
+  for (const [Card, label] of [[Korean, /펼치기 · 총 9개/], [English, /Show all · 9 trips/]]) {
+    const card = new Card();
+    card._hass = {config:{time_zone:'Asia/Seoul'}};
+    card.trips = Array.from({length:9}, () => trip('08:00','08:10'));
+    card.tripDay = day;
+    card.selected = 8;
+    const html = card.tripHistory(true);
+    assert.equal((html.match(/class="o-row sleek-trip-card/g) || []).length, 9);
+    assert.match(html, /data-trips-more/);
+    assert.match(html, label);
+    assert.doesNotMatch(html, /data-nav-page/);
+  }
+});
+
+test('the debug dashboard keeps explicit pagination with a selected trip', () => {
   const debug = Object.create(Debug.prototype);
   debug.state = {lang:'ko', theme:'dark', mode:'parked'};
   const debugCard = {v:{}, tab:'trips', selected:null, render(){}, vehicleStatus(){return {key:'parked',label:'parked'};}};
   debug.patchDashCard(debugCard);
-  for (const card of [new Korean(), new English(), debugCard]) {
+  for (const card of [debugCard]) {
     card._hass = {config:{time_zone:'Asia/Seoul'}};
     card.trips = Array.from({length:9}, () => trip('08:00','08:10'));
     card.tripDay = day;

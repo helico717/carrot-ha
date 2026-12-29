@@ -240,6 +240,17 @@ ha-card.ov3{position:relative;isolation:isolate;display:block;background:var(--o
 .o-missing{color:var(--o-red)}
 .o-eff{color:var(--o-ink);font-weight:600}
 .o-badge{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:650;background:var(--o-surface-2);border:1px solid var(--o-line);color:var(--o-muted)}
+.o-trips .o-list.is-clamped{overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 96px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 96px),transparent)}
+.o-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:6px;padding:10px 14px;border:0;border-radius:12px;background:color-mix(in srgb,var(--o-ink) 6%,transparent);color:var(--o-ink);font:inherit;font-size:13px;font-weight:650;cursor:pointer;transition:background .15s}
+.o-more:hover{background:color-mix(in srgb,var(--o-ink) 10%,transparent)}
+.o-more[hidden]{display:none}
+/* Collapsed: the expand pill sits inside the fade, over the last visible rows. */
+.o-more[aria-expanded="false"]{position:relative;z-index:2;width:max-content;margin:-48px auto 12px;padding:8px 16px;border-radius:999px;background:color-mix(in srgb,var(--o-surface) 88%,var(--o-ink) 12%);box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.o-more[aria-expanded="false"]:hover{background:color-mix(in srgb,var(--o-surface) 82%,var(--o-ink) 18%)}
+.o-more svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.o-trips-grid:has(.o-list.is-open){align-items:stretch}
+.o-trips-grid:has(.o-list.is-open)>.o-mapcard{display:flex;flex-direction:column}
+.o-trips-grid:has(.o-list.is-open)>.o-mapcard>.map{flex:1 1 auto;height:auto;min-height:380px}
 .o-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:12px;color:var(--o-muted)}
 .o-pager button{display:inline-flex;align-items:center;gap:4px;padding:7px 11px;border-radius:10px;border:1px solid var(--o-line);background:none;color:var(--o-ink);font-size:12px;cursor:pointer}
 .o-pager button:disabled{opacity:.35;cursor:default}

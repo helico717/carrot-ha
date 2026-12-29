@@ -100,7 +100,7 @@ const metric = (label,value,unit,ico,sub='',cls='') => `<div class="metric ${cls
 // --- rebuilt view primitives ---
 const OV_TABS=[['overview','My car','car-electric'],['trips','Trips','map-marker-path'],['parking','Location','map-marker-radius'],['charge','Charging','ev-station'],['vehicle','Parking Rec','cctv']];
 const cell=(label,value,unit='',sub='',cls='')=>`<div class="o-cell ${cls}"><span class="o-label">${label}</span><strong>${esc(value)}${unit?`<small>${esc(unit)}</small>`:''}</strong>${sub?`<span class="o-hint">${esc(sub)}</span>`:''}</div>`;
-const chevron=dir=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${dir==='left'?'m14 6-6 6 6 6':'m10 6 6 6-6 6'}"/></svg>`;
+const chevron=dir=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${({left:'m14 6-6 6 6 6',up:'m6 14 6-6 6 6',down:'m6 10 6 6 6-6'})[dir]||'m10 6 6 6-6 6'}"/></svg>`;
 const arrowSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const cogSvg='<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></svg>';
 const boltSvgFor=fast=>fast?'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.2,4V12.8H5.6V20L11.2,10.4H8L11.2,4Z"/><path d="M12.8,4V12.8H15.2V20L20.8,10.4H17.6L20.8,4Z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7,2V13H10V22L17,10H13L17,2H7Z"/></svg>';
@@ -404,7 +404,7 @@ class CarrotDashboard extends HTMLElement {
      ds.onchange=()=>{try{localStorage.setItem('carrot-dashboard-design-'+(this.config?.device_id||'default'),ds.value);}catch{}this.dispatchEvent(new CustomEvent('carrot-design-change',{bubbles:true,composed:true,detail:{design:ds.value}}));};}
     const displayControls=document.createElement('div');displayControls.className='display-controls';if(this.config?.vehicle_3d!==false)displayControls.append(this.vehicleColorControl());displayControls.append(themeControl);displayControls.append(designControl);displayControls.append(this._kakaoCtl||=this.kakaoKeyControl());(this.shadowRoot.querySelector('.o-settings-pop')||this.shadowRoot.querySelector('main')).append(displayControls);
     const refreshBtn=this.shadowRoot.querySelector('.refresh');if(refreshBtn)refreshBtn.onclick=()=>this.load();
-    this.shadowRoot.querySelectorAll('[data-trip-day]').forEach(b=>b.onclick=(e)=>{if(e){e.preventDefault();e.stopPropagation();}this.tripDay=b.dataset.tripDay;this.selected=null;this._tripPage=1;this.render();});
+    this.shadowRoot.querySelectorAll('[data-trip-day]').forEach(b=>b.onclick=(e)=>{if(e){e.preventDefault();e.stopPropagation();}this.tripDay=b.dataset.tripDay;this.selected=null;this._tripPage=1;this._tripsOpen=false;this.render();});
     const mergeBtn=this.shadowRoot.querySelector('#btnToggleTripMerge');
     if(mergeBtn){
       mergeBtn.onclick=(e)=>{
@@ -413,9 +413,13 @@ class CarrotDashboard extends HTMLElement {
         this.trips=this._mergeTripsEnabled?this._mergedTrips:this._rawTrips;
         this.selected=null;
         this._tripPage=1;
+        this._tripsOpen=false;
         this.render();
       };
     }
+    const moreBtn=this.shadowRoot.querySelector('[data-trips-more]');
+    if(moreBtn)moreBtn.onclick=(e)=>{e.preventDefault();e.stopPropagation();this._tripsOpen=!this._tripsOpen;this.render();setTimeout(()=>this._mapFit?.(),80);};
+    this.fitTripList();
     this.shadowRoot.querySelectorAll('[data-nav-page]').forEach(b=>b.onclick=(e)=>{
       e.stopPropagation();
       const dir=b.dataset.navPage;
@@ -653,6 +657,26 @@ class CarrotDashboard extends HTMLElement {
     }).join('') : '<div class="empty">No charges recorded.</div>') : '';
     return `<section class="o-panel o-charges charge-history"><div class="o-panel-head"><h2>Charging records</h2>${selected?`<span>${dayTitle(selected.key)} · ${selected.indices.length} charges</span>`:''}</div><div class="o-days">${daysHtml}</div>${selected?`<div class="o-list scroll">${rows}</div>`:'<div class="empty">Select a date to see its charging records.</div>'}</section>`;
   }
+  // Desktop: the trip list ends where the map card ends; the rest fades out behind an expand button.
+  // Narrow (one column): the first four trips show. Expanded: everything shows and the map grows with it.
+  fitTripList(){
+    const sr=this.shadowRoot,list=sr.querySelector('.o-trips .o-list'),more=sr.querySelector('[data-trips-more]');
+    if(!list||!more)return;
+    if(!this._tripListRO&&window.ResizeObserver){this._tripListRO=new ResizeObserver(()=>{if(!this._tripListRaf)this._tripListRaf=requestAnimationFrame(()=>{this._tripListRaf=null;if(this.tab==='trips')this.fitTripList();});});this._tripListRO.observe(this);}
+    list.style.maxHeight='';list.classList.remove('is-clamped');
+    if(this._tripsOpen){more.hidden=false;return;}
+    more.hidden=false;
+    const rows=[...list.children].filter(r=>r.classList.contains('o-row'));
+    const card=sr.querySelector('.o-trips-grid>.o-mapcard'),panel=sr.querySelector('.o-trips');
+    const sideBySide=card&&panel&&Math.abs(card.getBoundingClientRect().top-panel.getBoundingClientRect().top)<4;
+    let limit;
+    if(sideBySide){limit=list.getBoundingClientRect().height-(panel.getBoundingClientRect().bottom-card.getBoundingClientRect().bottom);limit=Math.max(limit,rows[1]?rows[1].offsetTop+rows[1].offsetHeight:0);}
+    else limit=rows.length>4?rows[4].offsetTop:Infinity;
+    const selected=list.querySelector('.o-row.selected');
+    const needed=list.scrollHeight;
+    if(needed<=limit+2||(selected&&selected.offsetTop+selected.offsetHeight>limit)){more.hidden=!(needed>limit+2);if(!more.hidden){this._tripsOpen=true;list.classList.add('is-open');more.setAttribute('aria-expanded','true');more.innerHTML=`<span>Collapse</span>${chevron('up')}`;setTimeout(()=>this._mapFit?.(),80);}return;}
+    list.style.maxHeight=Math.round(limit)+'px';list.classList.add('is-clamped');
+  }
   tripHistory(isTrip){
     const v = this.v || {};
     const currentTz = this._hass?.config?.time_zone;
@@ -701,7 +725,8 @@ class CarrotDashboard extends HTMLElement {
     this._maxTripPages = totalPages;
 
     const startIdx = (this._tripPage - 1) * ITEMS_PER_PAGE;
-    const visibleIndices = dayIndices.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+    // The whole day is listed; on desktop the list is cut at the map's bottom edge and expands on request.
+    const visibleIndices = dayIndices;
 
     let cardsHtml = '';
     if (visibleIndices.length === 0) {
@@ -726,11 +751,12 @@ class CarrotDashboard extends HTMLElement {
         return `<div class="o-row sleek-trip-card ${isSel ? 'selected' : ''}" data-trip="${i}" role="button" tabindex="0" aria-pressed="${isSel}"><span class="o-rail" aria-hidden="true"><i></i></span><div class="o-row-time"><b>${timeOnly(ed.started_at || e.observed_at, currentTz)}</b>${durText ? `<span class="o-dur">${durText}</span>` : ''}${merged}</div><div class="o-row-dist">${n((ed.distance_m || 0) / 1000, 2)}<small>km</small></div><div class="o-row-meta">${socHtml}</div><div class="o-row-eff">${eff == null ? '' : `${n(eff, 1)}<small>km/kWh</small>`}</div></div>`;
       }).join('');
     }
-    const paginationHtml = `<div class="o-pager"><button data-nav-page="prev" ${this._tripPage <= 1 ? 'disabled' : ''} aria-label="Previous page">${chevron('left')}Previous</button><span>${this._tripPage} / ${totalPages} · ${totalItems} total</span><button data-nav-page="next" ${this._tripPage >= totalPages ? 'disabled' : ''} aria-label="Next page">Next${chevron('right')}</button></div>`;
+    const paginationHtml = totalItems ? `<button type="button" class="o-more" data-trips-more aria-expanded="${this._tripsOpen ? 'true' : 'false'}" ${this._tripsOpen ? '' : 'hidden'}><span>${this._tripsOpen ? 'Collapse' : `Show all · ${totalItems} trips`}</span>${chevron(this._tripsOpen ? 'up' : 'down')}</button>` : '';
+    const legacyPagerHtml = `<div class="o-pager"><button data-nav-page="prev" ${this._tripPage <= 1 ? 'disabled' : ''} aria-label="Previous page">${chevron('left')}Previous</button><span>${this._tripPage} / ${totalPages} · ${totalItems} total</span><button data-nav-page="next" ${this._tripPage >= totalPages ? 'disabled' : ''} aria-label="Next page">Next${chevron('right')}</button></div>`;
     const isMergeActive = this._mergeTripsEnabled !== false;
     const hasMergedTrips = dayIndices.some(i => this.trips[i]?.data?.merged);
     const mergeSubText = isMergeActive ? (hasMergedTrips ? 'Trips within 30 min merged' : '') : 'Showing each trip';
-    return `<section class="o-panel o-trips"><div class="o-panel-head"><h2>Recent trips</h2><span>Last 7 days</span></div><div class="o-days">${daysHtml}</div>${selected ? `<div class="o-tl"><div class="o-tl-head"><div><strong>${dayTitle(selected.key)} · ${dayIndices.length} trips</strong>${mergeSubText ? `<small>${mergeSubText}</small>` : ''}</div><button class="o-toggle ${isMergeActive ? '' : 'off'}" id="btnToggleTripMerge" title="Merge trips within 30 minutes on/off">${isMergeActive ? 'Merge ≤30 min' : 'Split'}</button></div><div class="o-tl-rail">${timelineSegmentsHtml}</div><div class="o-tl-scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div><div class="o-list">${cardsHtml}</div>${paginationHtml}` : `<div class="empty">Select a date to see its trips.</div>`}</section>`;
+    return `<section class="o-panel o-trips"><div class="o-panel-head"><h2>Recent trips</h2><span>Last 7 days</span></div><div class="o-days">${daysHtml}</div>${selected ? `<div class="o-tl"><div class="o-tl-head"><div><strong>${dayTitle(selected.key)} · ${dayIndices.length} trips</strong>${mergeSubText ? `<small>${mergeSubText}</small>` : ''}</div><button class="o-toggle ${isMergeActive ? '' : 'off'}" id="btnToggleTripMerge" title="Merge trips within 30 minutes on/off">${isMergeActive ? 'Merge ≤30 min' : 'Split'}</button></div><div class="o-tl-rail">${timelineSegmentsHtml}</div><div class="o-tl-scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div><div class="o-list ${this._tripsOpen ? 'is-open' : ''}">${cardsHtml}</div>${paginationHtml}` : `<div class="empty">Select a date to see its trips.</div>`}</section>`;
   }
   overview(v){
     const tz = this._hass?.config?.time_zone;
@@ -1268,6 +1294,8 @@ class CarrotDashboard extends HTMLElement {
         this.map.setView(targetPos,16);vehicleMarker(targetPos,isDriving,isDriving?'Live vehicle location':'Parking location');bounds=L.latLngBounds([targetPos]);
       }
       const reset=L.control({position:'bottomright'});reset.onAdd=()=>{const b=L.DomUtil.create('button','resetmap');b.textContent='⌖ Fit view';b.setAttribute('aria-label','Fit the entire route');L.DomEvent.disableClickPropagation(b);b.onclick=()=>this.map.fitBounds(bounds,{padding:[32,32],maxZoom:16});return b;};reset.addTo(this.map);
+      const fitMap=this.map;this._mapFit=()=>{if(this.map!==fitMap)return;try{fitMap.invalidateSize({pan:false});if(bounds)fitMap.fitBounds(bounds,{padding:[32,32],maxZoom:16,animate:false});}catch{}};
+      this._mainMapRO?.disconnect();if(window.ResizeObserver){this._mainMapRO=new ResizeObserver(()=>{if(this.map===fitMap)fitMap.invalidateSize({pan:false});});this._mainMapRO.observe(fitMap.getContainer());}
       if(this.tab==='parking')this.attachClientLocation(L,targetPos);else this.stopClientLocation();
       if(this._mapView)this.map.setView(this._mapView.center,this._mapView.zoom,{animate:false});
       const renderedMap=this.map;requestAnimationFrame(()=>{if(this.map===renderedMap)renderedMap.invalidateSize({pan:false});});
