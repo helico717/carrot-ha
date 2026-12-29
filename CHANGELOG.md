@@ -13,6 +13,7 @@
 - 휴대폰 폭에서 내 차 화면 12V 배터리 줄의 글자가 두 줄로 꺾이지 않게 정리.
 - 테스트: `tests/test_parking_memo.py` 6건(저장·재시작 후 유지, 사진 1장 대체·형식 검사, 빈 메모 삭제, 300m 기준, 위치 없는 메모) 통과. `tests/dashboard-calculation-regressions.test.mjs`에 메모 화면 테스트 추가. 화면 테스트 185건 중 173건 통과(실패 12건은 기존과 같은 목록). HA 실행 환경 테스트(HTTP 등록·자동 삭제 연결)는 로컬에 homeassistant가 없어 실행하지 못함.
 - 프리뷰(`.preview/id4-overhaul/`)에서 휴대폰(375×812)·태블릿(768×1024)·데스크톱(1440×900) 폭으로 지도 높이, 메모 작성·사진 올리기·바꾸기·크게 보기·수정·삭제를 확인하고 사용자 승인("반영해")을 받음. 프리뷰의 메모 저장은 흉내 낸 것.
+- 배포: `main` 커밋 `a0ea0fa` 푸시. HA 서버의 기존 5개 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/a0ea0fa/before/`에 백업한 뒤 7개 파일(새 파일 `parking_memo.py`, `parking_memo_http.py` 포함)을 직접 반영. SHA256 일치(`__init__.py` `3a0b086f…`, `parking_memo.py` `2003ca9a…`, `parking_memo_http.py` `a7b34a35…`, ko `2d8472bb…`, en `a804bb73…`, flow-base `76b8512b…`, flow `869df5a6…`), 프론트엔드 버전 `0.9.2-671a4f24a7a9`. 메모 저장 API와 자동 삭제는 HA 재시작 후 동작하며, 재시작과 실제 HA에서의 메모 저장·삭제는 아직 확인하지 않음.
 
 ## 2026-12-30 — 주행 탭: 페이지 넘김 대신 지도 높이에 맞춘 접기·펼치기
 
