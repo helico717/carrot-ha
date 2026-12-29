@@ -235,7 +235,7 @@ const FLOW = String.raw`
 /* battery level chart draws from left to right whenever it appears or another day is picked */
 @keyframes oWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes oDotIn{from{opacity:0}to{opacity:1}}
-:host([data-ov="flow"][data-enter]) .hours-line-svg{animation:oWipe 1.2s .15s cubic-bezier(.45,0,.2,1) both}
+:host([data-ov="flow"][data-enter]) .hours.hours-line-mode{animation:oWipe 1.2s .15s cubic-bezier(.45,0,.2,1) both}
 :host([data-ov="flow"][data-enter]) .hours-end-dot,:host([data-ov="flow"][data-enter]) .hours-iso-dot{animation:oDotIn .35s 1.3s both}
 /* stagger index for children */
 @V *:nth-child(1){--o-i:0}@V *:nth-child(2){--o-i:1}@V *:nth-child(3){--o-i:2}@V *:nth-child(4){--o-i:3}@V *:nth-child(5){--o-i:4}@V *:nth-child(6){--o-i:5}@V *:nth-child(7){--o-i:6}@V *:nth-child(8){--o-i:7}@V *:nth-child(9){--o-i:8}@V *:nth-child(10){--o-i:9}@V *:nth-child(n+11){--o-i:10}
@@ -243,7 +243,6 @@ const FLOW = String.raw`
 :host([data-ov="flow"][data-fx="expand"]) .o-list .o-row{animation:oRise .45s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--o-i,0) * 45ms)}
 :host([data-ov="flow"][data-fx="collapse"]) .o-list{animation:oFadeIn .45s ease both}
 /* sliding pill behind the active tab */
-@V .o-tabs{position:relative}
 @V .o-tab-ink{position:absolute;left:0;top:0;z-index:0;width:var(--ink-w,0);height:var(--ink-h,0);transform:translate(var(--ink-x,0),var(--ink-y,0));border-radius:999px;background:color-mix(in srgb,var(--o-ink) 8%,transparent);pointer-events:none}
 :host([data-ov="flow"][data-ink]) .o-tab-ink{transition:transform .5s cubic-bezier(.3,1.35,.45,1),width .5s cubic-bezier(.3,1.35,.45,1),height .3s}
 @V .o-tabs button{position:relative;z-index:1;transition:color .25s,transform .18s,background-color .2s}
