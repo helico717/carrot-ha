@@ -66,15 +66,40 @@ test('warm-up is skipped when 3D is switched off', async () => {
   assert.equal(requests, 0);
 });
 
-test('3D can be switched off and the viewer is released when the container disappears', async () => {
+test('3D can be switched off; another tab parks the viewer and the overview puts the same one back', async () => {
   let disposed = 0;
   const card = {config: {vehicle_3d: false}, shadowRoot: {querySelector: () => ({})}, _v3d: {viewer: {dispose() { disposed += 1; }}, stage: {remove() {}}}};
   await syncVehicle3d(card, {v: {}, status: {key: 'parked'}, dark: false});
   assert.equal(disposed, 1);
   assert.equal(card._v3d, null);
-  const gone = {config: {}, shadowRoot: {querySelector: () => null}, _v3d: {viewer: {dispose() { disposed += 1; }}, stage: {remove() {}}}};
+  // Another tab: no container. The viewer is kept, its stage taken out of the page.
+  let removed = 0, appended = null, states = 0;
+  const stage = {remove() { removed += 1; }};
+  const viewer = {dispose() { disposed += 1; }, setState() { states += 1; }, refreshFrame() {}};
+  let box = null;
+  const gone = {config: {}, shadowRoot: {querySelector: () => box}, _v3d: {box: {}, viewer, stage}};
   await syncVehicle3d(gone, {v: {}, status: {key: 'parked'}, dark: false});
-  assert.equal(disposed, 2);
+  assert.equal(disposed, 1, 'switching tabs must not dispose the viewer');
+  assert.equal(removed, 1);
+  assert.equal(gone._v3d.box, null);
+  // Back on the overview: a new container gets the same stage and viewer.
+  const classes = new Set();
+  box = {appendChild(node) { appended = node; }, classList: {add: c => classes.add(c)}};
+  await syncVehicle3d(gone, {v: {}, status: {key: 'parked'}, dark: false});
+  assert.equal(appended, stage);
+  assert.equal(gone._v3d.viewer, viewer);
+  assert.equal(gone._v3d.box, box);
+  assert.ok(classes.has('v3d-ready'), 'the loading notice hides at once');
+  assert.equal(states, 1);
+  assert.equal(disposed, 1);
+});
+
+test('parked with everything shut shows the side profile; open doors, offline and driving keep their views', () => {
+  assert.equal(vehicleViewState({}, {key: 'parked'}, false).parked, true);
+  assert.equal(vehicleViewState({}, {key: 'offline'}, false).parked, false);
+  const source = fs.readFileSync(new URL('../tools/vehicle3d/viewer.src.js', import.meta.url), 'utf8');
+  assert.match(source, /profile: tele\(\{pos: \[6\.9, 1\.3, 0\], look: \[0, 0\.7, 0\], fov: 30\}, 11, 5\.4\),/);
+  assert.match(source, /if \(state\.trunk \|\| Object\.values\(state\.doors\)\.some\(Boolean\)\) return 'top';\n\s*if \(state\.parked\) return 'profile';\n\s*return 'front';/);
 });
 
 test('default model ships with the frontend and embeds its texture images', () => {
@@ -99,7 +124,7 @@ for (const lang of ['ko', 'en']) {
     assert.doesNotMatch(source, /^(import|const .*await import).*carrot-vehicle-3d/m, 'must not load 3D eagerly');
     assert.match(source, /import\(dependencyURL\('\.\/carrot-vehicle-3d\.js'\)\)/);
     assert.match(source, /this\.syncVehicle3d\(v,state\);/);
-    assert.match(source, /<div class="car-image vehicle3d">\$\{fallback\}<\/div>/);
+    assert.match(source, /<div class="car-image vehicle3d">\$\{fallback\}<div class="v3d-loading" role="status"><i aria-hidden="true"><\/i><span>(3D 모델 불러오는 중|Loading 3D model)<\/span><\/div><\/div>/);
   });
 }
 
@@ -201,7 +226,7 @@ test('while driving the doors are drawn closed, lanes follow openpilot, and the 
   assert.match(source, /LANE_OFF = new THREE\.Color\(0x9aa3a8\)/);
   assert.match(source, /drive: \{\.\.\.tele\(\{pos: \[-4\.4, 3\.5, -3\.85\], look: \[0, 0\.55, 0\.85\][^\n]*pad: 1\.15\}/);
   assert.match(source, /LANE_ON = new THREE\.Color\(0x1fff5e\)/);
-  assert.match(source, /'soc', 'openpilot'\]\) if \(key in next\)/);
+  assert.match(source, /'soc', 'openpilot', 'parked'\]\) if \(key in next\)/);
   assert.match(read('carrot-vehicle-3d.js'), /vehicleViewState\(v, status, dark, openpilotEngaged\(v, card\._hass, card\.config\)\)/);
 });
 

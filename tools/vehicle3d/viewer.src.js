@@ -27,6 +27,8 @@ const VIEWS = {
   // Doors/tailgate open: aimed a little higher and further back, with room for the raised tailgate.
   top: {...tele({pos: [4.3, 5.85, 5.15], look: [0, 0.8, -0.3], fov: 32}, 18, 4.8), needV: 4.6},
   side: tele({pos: [-6.9, 1.2, 0], look: [0, 0.7, 0], fov: 30}, 11, 5.4),
+  // Parked with everything closed: straight side profile of the left side, nose to the left of the screen.
+  profile: tele({pos: [6.9, 1.3, 0], look: [0, 0.7, 0], fov: 30}, 11, 5.4),
   // Driving default: raised three-quarter view from behind, passenger side, aimed ahead of the car so more road shows.
   // `pad` backs the camera off on every card size (the width fit alone is clamped on wide cards).
   drive: {...tele({pos: [-4.4, 3.5, -3.85], look: [0, 0.55, 0.85], fov: 30}, 13, 5.6), pad: 1.15},
@@ -413,7 +415,7 @@ for (const m of mats.tail) {
   const state = {
     doors: {fl: false, fr: false, rl: false, rr: false}, trunk: false, lowBeam: false,
     driving: false, speedKph: 0, dark: false, bodyColor: options.bodyColor || DEFAULT_BODY_COLOR, mode: 'auto',
-    charging: false, chargeKind: 'ac', chargePowerKw: null, soc: null, openpilot: false,
+    charging: false, chargeKind: 'ac', chargePowerKw: null, soc: null, openpilot: false, parked: false,
   };
   const chargeScene = createChargeScene(scene, model, wheelPivots);
   let viewName = 'front';
@@ -440,6 +442,7 @@ for (const m of mats.tail) {
     if (state.driving) return 'drive';
     if (state.charging) return 'charge';
     if (state.trunk || Object.values(state.doors).some(Boolean)) return 'top';
+    if (state.parked) return 'profile';
     return 'front';
   }
 
@@ -528,8 +531,8 @@ for (const m of mats.tail) {
       // The bulb is inside the housing: only visible from in front of the car.
       const toCam = camera.position.clone().sub(l.sprite.position).normalize();
       const facing = Math.min(1, Math.max(0, (toCam.z - 0.2) / 0.45));
-      l.sprite.material.opacity = lampLevel * facing * (viewName === 'side' ? 0.45 : 0.95);
-      l.beam.material.opacity = lampLevel * (0.4 + 0.4 * dark) * (viewName === 'side' ? 0.35 : 1);
+      l.sprite.material.opacity = lampLevel * facing * (viewName === 'side' || viewName === 'profile' ? 0.45 : 0.95);
+      l.beam.material.opacity = lampLevel * (0.4 + 0.4 * dark) * (viewName === 'side' || viewName === 'profile' ? 0.35 : 1);
     }
 
     const roadTarget = state.driving ? 1 : 0;
@@ -679,7 +682,7 @@ for (const m of mats.tail) {
   return {
     setState(next = {}) {
       if (next.doors) Object.assign(state.doors, next.doors);
-      for (const key of ['trunk', 'lowBeam', 'driving', 'speedKph', 'dark', 'bodyColor', 'mode', 'charging', 'chargeKind', 'chargePowerKw', 'soc', 'openpilot']) if (key in next) state[key] = next[key];
+      for (const key of ['trunk', 'lowBeam', 'driving', 'speedKph', 'dark', 'bodyColor', 'mode', 'charging', 'chargeKind', 'chargePowerKw', 'soc', 'openpilot', 'parked']) if (key in next) state[key] = next[key];
       chargeScene.set({on: state.charging && !state.driving, kind: state.chargeKind, powerKw: state.chargePowerKw, soc: state.soc});
       applyPaint();
       kick();

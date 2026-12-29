@@ -909,7 +909,8 @@ class CarrotDashboard extends HTMLElement {
     // The configured image (legacy crop included) stays inside the 3D container as the fallback used
     // when there is no model file, no WebGL, or the model fails to load.
     const fallback=legacy?legacySvg('v3d-fallback'):`<img class="v3d-fallback" src="${esc(src)}" alt="${alt}">`;
-    return `<div class="car-image vehicle3d">${fallback}</div>`;
+    // Shown until the viewer is ready (.v3d-ready) or gives up (.v3d-failed); it fades in late so a quick load never flashes it.
+    return `<div class="car-image vehicle3d">${fallback}<div class="v3d-loading" role="status"><i aria-hidden="true"></i><span>3D 모델 불러오는 중</span></div></div>`;
   }
   // Interactive 3D vehicle: lazy-loaded, fed with the state this card already holds.
   syncVehicle3d(v,state){

@@ -162,6 +162,12 @@ ha-card.ov3{position:relative;display:block;background:var(--o-bg);border:1px so
 /* The 3D model loads straight away; the image appears only when 3D cannot run (no model, no WebGL, load error). */
 .o-hero-car .vehicle3d.v3d-failed .v3d-fallback{visibility:visible}
 .o-hero-car .vehicle3d .v3d-stage{position:absolute;inset:0;pointer-events:auto}
+.o-hero-car .vehicle3d .v3d-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:9px;font-size:12.5px;font-weight:500;color:var(--o-muted);pointer-events:none;opacity:0;animation:v3dLoadIn .25s ease .3s forwards}
+.o-hero-car .vehicle3d .v3d-loading i{width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--o-muted) 30%,transparent);border-top-color:var(--o-muted);box-sizing:border-box;animation:v3dSpin .9s linear infinite}
+.o-hero-car .vehicle3d.v3d-ready .v3d-loading,.o-hero-car .vehicle3d.v3d-failed .v3d-loading{display:none}
+@keyframes v3dLoadIn{to{opacity:1}}
+@keyframes v3dSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.o-hero-car .vehicle3d .v3d-loading{animation:none;opacity:1}.o-hero-car .vehicle3d .v3d-loading i{animation:none}}
 .o-hero-car svg.car-image,.o-hero-car .v3d-fallback{filter:drop-shadow(0 26px 22px rgba(0,0,0,.35))}
 .o-st-offline .o-hero-car{filter:grayscale(.9);opacity:.6}
 .o-cond{font-weight:550;position:relative;z-index:3;grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:14px 18px 14px 34px;border-top:1px solid var(--o-line);background:color-mix(in srgb,var(--o-surface) 72%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:13px;color:var(--o-muted)}

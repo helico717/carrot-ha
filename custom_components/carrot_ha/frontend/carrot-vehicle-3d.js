@@ -146,6 +146,8 @@ export function vehicleViewState(v, status, dark, openpilot = false) {
     dark: Boolean(dark),
     // Charging scene: only while the card itself shows the vehicle as charging.
     charging: status?.key === 'charging',
+    // Parked with doors and tailgate shut: the viewer shows the side profile instead of the front.
+    parked: status?.key === 'parked',
     chargeKind: v?.charge_mode === 'dc_charging' ? 'dc' : 'ac',
     chargePowerKw: Number.isFinite(v?.charge_power_kw) ? v.charge_power_kw : (Number.isFinite(v?.charge_power_w) ? v.charge_power_w / 1000 : null),
     soc: Number.isFinite(v?.soc_percent) ? v.soc_percent : null,
@@ -171,17 +173,29 @@ export function disposeVehicle3d(card) {
 }
 
 // Called after every render. Cheap when the viewer already exists: it only pushes the new state.
+// Other tabs have no .vehicle3d container: the viewer is then parked (its stage taken out of the page,
+// where the viewer stops drawing because it is no longer visible) and put back when the container
+// returns, so switching tabs does not rebuild the scene. Leaving the page still disposes it.
 export async function syncVehicle3d(card, {v, status, dark}) {
   const box = card.shadowRoot?.querySelector('.vehicle3d');
   let holder = card._v3d;
-  if (!box || card.config?.vehicle_3d === false) {
+  if (card.config?.vehicle_3d === false) {
     if (holder) disposeVehicle3d(card);
     return;
   }
+  if (!box) {
+    if (holder) { holder.stage?.remove(); holder.box = null; }
+    return;
+  }
   const next = {...vehicleViewState(v, status, dark, openpilotEngaged(v, card._hass, card.config)), bodyColor: bodyColorOf(card)};
-  if (holder && holder.box === box) {
+  if (holder && (holder.box === box || holder.box === null)) {
     holder.pending = next;
+    if (holder.box !== box) {
+      holder.box = box;
+      if (holder.stage) box.appendChild(holder.stage);
+    }
     if (holder.viewer) {
+      box.classList?.add('v3d-ready');
       holder.viewer.setState(next);
       holder.viewer.refreshFrame?.();
     }
@@ -194,13 +208,14 @@ export async function syncVehicle3d(card, {v, status, dark}) {
   const started = performance.now();
   try {
     const [model, module] = await Promise.all([loadModel(url), loadViewerModule()]);
-    if (!model) { box.classList?.add('v3d-failed'); return; } // no model file: show the image
+    if (!model) { (holder.box || box).classList?.add('v3d-failed'); return; } // no model file: show the image
     holder.timing = {downloadMs: Math.round(performance.now() - started), source: model.source};
-    if (card._v3d !== holder || !box.isConnected) return;
+    if (card._v3d !== holder) return;
     const stage = document.createElement('div');
     stage.className = 'v3d-stage';
-    box.appendChild(stage);
     holder.stage = stage;
+    // The user may have switched tabs while the model loaded: build into the current container, or park.
+    if (holder.box) holder.box.appendChild(stage);
     const viewer = await module.createVehicleViewer(stage, {
       modelUrl: url,
       modelBuffer: model.buffer.slice(0),
@@ -209,21 +224,25 @@ export async function syncVehicle3d(card, {v, status, dark}) {
       // The stage spans the whole hero, heading included: frame the car in the space below it.
       frameTop: () => headingBottom(box, stage),
     });
-    if (card._v3d !== holder || !box.isConnected) {
+    if (card._v3d !== holder) {
       viewer.dispose();
       return;
     }
     holder.viewer = viewer;
     holder.timing.totalMs = Math.round(performance.now() - started);
     viewer.setState(holder.pending);
-    const fallback = box.querySelector('.v3d-fallback');
-    if (fallback) fallback.style.visibility = 'hidden';
+    const current = holder.box;
+    if (current) {
+      current.classList?.add('v3d-ready');
+      const fallback = current.querySelector('.v3d-fallback');
+      if (fallback) fallback.style.visibility = 'hidden';
+    }
   } catch (error) {
     // No WebGL, a corrupt model or a network error: keep the PNG and do not retry on every render.
     if (error?.message === 'webgl-unavailable') webglBroken = true;
     console.warn('Carrot HA: 3D vehicle disabled', error);
     holder.stage?.remove();
     holder.stage = null;
-    box.classList?.add('v3d-failed');
+    (holder.box || box).classList?.add('v3d-failed');
   }
 }
