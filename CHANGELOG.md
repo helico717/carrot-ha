@@ -7,6 +7,7 @@
 - **카카오 REST API 키 상태 오류:** 실제 HA 설정에서 `확인 불가`와 `Cannot read properties of undefined (reading 'callWS')`가 보였습니다. 카드가 HA 연결 정보(hass)를 받기 전에 설정 칸이 먼저 만들어져 첫 상태 확인이 실패했고, 그 결과가 계속 남았습니다(설정 칸은 한 번만 만들어 재사용). 이제 hass가 올 때까지 상태 확인을 미뤘다가 실행합니다. 프리뷰에서 같은 문구를 재현하고 수정 후 사라짐을 확인했습니다. 키가 실제로 저장됐는지는 이번 반영 후 설정의 `설정됨` 표시로 확인해야 합니다.
 - 관련 파일: `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js`, `carrot-flow-css.js`, 테스트(`dashboard-ko-flow`, `dashboard-location-freshness`).
 - 검증: 화면 테스트 180건 중 168건 통과(실패 12건은 기존과 같은 목록). 프리뷰에서 데스크톱·모바일 폭의 열 겹침 없음, 탭 칩 적용, 온도 게이지를 확인했습니다. 영어판은 테스트로만 확인했습니다.
+- 배포: `main` 커밋 `b06b213` 푸시. HA 서버의 3개 파일이 직전 반영(`4807646`·`7369a47`)과 같음을 확인하고 `/config/carrot_ha/deployment-backups/b06b213/before/`에 백업한 뒤 직접 반영, SHA256 일치(`carrot-dashboard-ko.js` `735ecbe1…`, `carrot-dashboard-en.js` `3118e80e…`, `carrot-flow-css.js` `1a4b15e3…`). 프론트엔드 버전 `0.9.2-ba3591f861e9`. 화면 파일만 바뀌어 HA 재시작 없이 새로고침으로 적용됩니다. 실제 HA 화면은 미확인. 버전 변경·릴리즈 없음.
 
 ## 2026-12-28 — 충전 기록 행 세로 가운데 정렬, 최신 충전이 맨 위로
 
