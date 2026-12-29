@@ -420,7 +420,8 @@ ha-card.ov3{position:relative;isolation:isolate;display:block;background:var(--o
 .o-tabs button ha-icon{display:none}
 /* mobile: thumb-reach floating tab bar at the bottom of the screen */
 @container (max-width:640px){
-  ha-card.ov3{display:flex;flex-direction:column}
+  /* HA pads the view by the home-indicator height; the card's own background fills that strip */
+  ha-card.ov3{display:flex;flex-direction:column;padding-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));margin-bottom:calc(-1 * var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
   .o-main{order:2;padding-bottom:22px}
   .o-tabs{order:3;position:sticky;top:auto;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:60;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
     margin:0 10px 10px;padding:6px;border:1px solid var(--o-line-2);border-radius:22px;overflow:visible;
