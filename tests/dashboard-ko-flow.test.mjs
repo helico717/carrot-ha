@@ -141,3 +141,9 @@ test('the Kakao key status waits for hass instead of keeping a startup error', a
     assert.match(src, /this\._hass=hass;if\(this\._kakaoPending\)\{const f=this\._kakaoPending;this\._kakaoPending=null;f\(\);\}/, lang);
   }
 });
+
+test('wide screens keep the content within 1280px and the overview figures have dividers', () => {
+  assert.match(css, /@container \(min-width:1200px\)\{\n\s*@V \.o-top,@V \.o-main\{padding-left:max\(36px,calc\(\(100% - 1280px\) \/ 2\)\)/);
+  assert.match(css, /:host\(\[data-ov="flow"\]\[data-fill\]\) \.o-overview\{grid-template-rows:auto auto minmax\(170px,1fr\) auto\}/);
+  assert.match(css, /@V \.o-strip \.o-cell\+\.o-cell\{border-left:1px solid color-mix\(in srgb,var\(--o-ink\) 9%,transparent\)!important/);
+});

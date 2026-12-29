@@ -194,6 +194,19 @@ const FLOW = String.raw`
 @container (max-width:640px){
   @V .o-loc .map{height:clamp(420px,calc(100vh - 280px),640px)}
 }
+/* Wide screens: header, tabs and content stay within 1280px, centred, so the figures do not drift apart.
+   Filling a panel view, the spare height goes to the map cards instead of stretching the hero. */
+@container (min-width:1200px){
+  @V .o-top,@V .o-main{padding-left:max(36px,calc((100% - 1280px) / 2));padding-right:max(36px,calc((100% - 1280px) / 2))}
+  @V .o-tabs{padding-left:max(26px,calc((100% - 1280px) / 2 - 10px));padding-right:max(26px,calc((100% - 1280px) / 2 - 10px))}
+}
+@container (min-width:901px){:host([data-ov="flow"][data-fill]) .o-overview{grid-template-rows:auto auto minmax(170px,1fr) auto}}
+@V .o-media{align-items:stretch}
+/* Short dividers between the overview figures (tablet and wider). */
+@container (min-width:641px){
+  @V .o-strip{gap:0 24px}
+  @V .o-strip .o-cell+.o-cell{border-left:1px solid color-mix(in srgb,var(--o-ink) 9%,transparent)!important;padding-left:24px}
+}
 `;
 
 /* ============ D. SPLIT — a solid colour block for the car, data on the other half ============ */
