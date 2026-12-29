@@ -11,6 +11,7 @@
 - 테스트 갱신: 제거한 문구를 확인하던 `tests/actual-charge-power-display.test.mjs`, `tests/dashboard-assist-stats.test.mjs`를 문구가 없음을 확인하도록 변경. 화면 테스트 185건 중 173건 통과(실패 12건 기존 목록).
 - 프리뷰에서 주차 카드 메모 버튼(카드 모서리에서 12px)·누르면 작성 창이 열리고 탭 유지, 통계 문구 없음, 급속 충전 상태 안내 줄 없음 확인 후 사용자 승인("반영해"). 영어 화면은 브라우저로 확인하지 않음.
 - 참고: 확인 중 HA 서버의 `camera_session.py`, `github_actions.py`, `github_actions_runtime.py`, `parking_recorder.py`, `parking_recorder_http.py`, `terminal_ws.py`가 저장소와 다름을 발견. 이번 작업과 무관하여 손대지 않음.
+- 배포: `main` 커밋 `a52dd33` 푸시. HA 서버의 6개 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/a52dd33/before/`에 백업한 뒤 반영. SHA256 일치(`charge_ws.py` `79612880…`, `vehicle_journal/source.py` `e7659b0a…`, ko `a2398da8…`, en `455cce8e…`, flow `2082b40f…`, assist-stats `90922043…`), 프론트엔드 버전 `0.9.2-004926cd3b10`. 저장 지연 수정은 HA 재시작 후 적용되며, 재시작과 실제 저장 시간은 아직 확인하지 않음.
 
 ## 2026-12-30 — 휴대폰에서 누른 날짜 버튼이 한동안 검게 보이던 문제 수정
 
