@@ -101,6 +101,9 @@ const FLOW = String.raw`
 @V .o-track.stack .o-mark.end .o-mk{top:54px}
 @V .o-mark{top:-5px;bottom:-5px;opacity:1;background:color-mix(in srgb,var(--o-ink) 40%,transparent)}
 @V .o-cond-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;padding:2px 0 0!important;font-size:13px;min-height:0}
+@V .o-cond-bottom .aux-battery,@V .o-cond-bottom .mini-condition-camera-btn,@V .o-cond-bottom .o-memo-pill{flex:none;white-space:nowrap}
+@V .o-cond-bottom .o-memo-pill{margin-left:-4px}
+@container (max-width:420px){@V .o-memo:not(.o-memo-new){flex-wrap:wrap}@V .o-memo .o-memo-acts{order:3;width:100%}@V .o-memo .o-memo-acts button{flex:1}@V .o-cond-bottom{flex-wrap:wrap;row-gap:10px}@V .o-cond-bottom .aux-battery{flex-basis:100%}@V .o-cond-bottom .mini-condition-camera-btn{margin-left:0}}
 @V .o-cond-bottom .aux-battery{display:inline-flex;align-items:center;gap:6px;color:var(--o-muted);font-size:12.5px;font-weight:550}
 @V .o-cond-bottom .aux-battery b{font-size:14px;font-weight:600;color:var(--o-ink)}
 @V .o-cond-bottom .aux-battery b::before{width:7px;height:7px;margin:0 5px 1px 0}
@@ -154,7 +157,7 @@ const FLOW = String.raw`
 @V .o-ct.optimal{color:var(--o-green)}
 @V .o-ct.above_optimal{color:var(--o-red)}
 /* location tab: map takes the space; address under it */
-@V .o-loc .map{height:clamp(540px,calc(100vh - 300px),780px)}
+@V .o-loc .map{height:var(--o-loc-map-h,clamp(420px,calc(100vh - 420px),600px))}
 @V .o-loc-foot{flex-direction:column;align-items:flex-start;gap:4px}
 @V .o-loc-foot .o-addr{font-size:17px;font-weight:600;letter-spacing:-.02em;-webkit-line-clamp:2}
 @V .o-loc-me{font-size:12.5px;font-weight:600;color:var(--o-accent)}
@@ -192,10 +195,21 @@ const FLOW = String.raw`
 @V .o-row-eff small{margin-left:3px;font-size:11.5px;font-weight:500;color:var(--o-muted)}
 @V .o-row.selected .o-row-time b{color:var(--o-accent)}
 @container (max-width:640px){
-  @V .o-loc .map{height:clamp(420px,calc(100vh - 280px),640px)}
+  @V .o-loc .map{height:var(--o-loc-map-h,clamp(260px,calc(100vh - 480px),380px))}
 }
 /* Wide screens: header, tabs and content stay within 1280px, centred, so the figures do not drift apart.
    Filling a panel view, the spare height goes to the map cards instead of stretching the hero. */
+/* Wide cards: the parking memo sits in a column beside the map, so the map keeps the screen's height. */
+@container (min-width:900px){
+  @V .o-loc{display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:24px;align-items:start}
+  @V .o-loc>.map{grid-column:1;grid-row:1}
+  @V .o-loc>.o-loc-foot{grid-column:1;grid-row:2}
+  @V .o-loc>.o-memo{grid-column:2;grid-row:1 / span 2;margin-top:0}
+  @V .o-loc-over{right:calc(300px + 24px + 18px)}
+  @V .o-loc>.o-memo:not(.o-memo-new){flex-wrap:wrap}
+  @V .o-loc>.o-memo .o-memo-acts{order:3;width:100%}
+  @V .o-loc>.o-memo .o-memo-acts button{flex:1}
+}
 @container (min-width:1200px){
   @V .o-top,@V .o-main{padding-left:max(36px,calc((100% - 1280px) / 2));padding-right:max(36px,calc((100% - 1280px) / 2))}
   @V .o-tabs{padding-left:max(26px,calc((100% - 1280px) / 2 - 10px));padding-right:max(26px,calc((100% - 1280px) / 2 - 10px))}

@@ -108,6 +108,48 @@ const metric = (label,value,unit,ico,sub='',cls='') => `<div class="metric ${cls
 // --- rebuilt view primitives ---
 const OV_TABS=[['overview','내 차','car-electric'],['trips','주행','map-marker-path'],['parking','위치','map-marker-radius'],['charge','충전','ev-station'],['vehicle','주차 녹화','cctv']];
 const cell=(label,value,unit='',sub='',cls='')=>`<div class="o-cell ${cls}"><span class="o-label">${label}</span><strong>${esc(value)}${unit?`<small>${esc(unit)}</small>`:''}</strong>${sub?`<span class="o-hint">${esc(sub)}</span>`:''}</div>`;
+const MEMO_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8.5 13h7M8.5 16.5h4.5"/></svg>';
+const MEMO_EDIT_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
+const MEMO_PLUS_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const MEMO_CAMERA_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+// A photo is resized in the browser (long side 1600px, JPEG) before it is sent, so phone pictures stay small.
+async function shrinkPhoto(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,fail)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=fail;i.src=url;});
+    const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.82));
+  }finally{URL.revokeObjectURL(url);}
+}
+const MEMO_DIALOG_CSS=`dialog.carrot-memo-dlg{width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:0;border-radius:22px;background:var(--o-surface);color:var(--o-ink);box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:var(--ha-font-family-body,system-ui,sans-serif)}
+dialog.carrot-memo-dlg::backdrop{background:rgba(0,0,0,.5)}
+.carrot-memo-dlg form{display:flex;flex-direction:column;gap:14px;padding:22px}
+.carrot-memo-dlg h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
+.carrot-memo-dlg .sub{margin:-8px 0 0;font-size:12.5px;color:var(--o-muted);line-height:1.5}
+.carrot-memo-dlg textarea{box-sizing:border-box;width:100%;min-height:88px;padding:12px 14px;border:1px solid var(--o-line);border-radius:14px;background:color-mix(in srgb,var(--o-ink) 4%,transparent);color:var(--o-ink);font:inherit;font-size:15px;line-height:1.45;resize:vertical}
+.carrot-memo-dlg textarea:focus{outline:2px solid color-mix(in srgb,var(--o-accent) 55%,transparent);outline-offset:1px}
+.carrot-memo-dlg svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.carrot-memo-dlg input[type=file]{display:none}
+.carrot-memo-dlg .add{display:flex;align-items:center;justify-content:center;gap:8px;height:64px;border:1px dashed color-mix(in srgb,var(--o-ink) 22%,transparent);border-radius:14px;color:var(--o-muted);font-size:13.5px;font-weight:600;cursor:pointer}
+.carrot-memo-dlg .add svg{width:20px;height:20px}
+.carrot-memo-dlg .shot{position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--o-ink) 7%,transparent)}
+.carrot-memo-dlg .shot img{width:100%;height:100%;object-fit:cover;display:block}
+.carrot-memo-dlg .shot.busy{display:grid;place-items:center;aspect-ratio:auto;height:64px;color:var(--o-muted);font-size:13px}
+.carrot-memo-dlg .shot-acts{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.carrot-memo-dlg .shot-acts>*{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border:0;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;backdrop-filter:blur(6px)}
+.carrot-memo-dlg .err{margin:0;font-size:12.5px;color:#ef4444}
+.carrot-memo-dlg .err:empty{display:none}
+.carrot-memo-dlg .acts{display:flex;align-items:center;gap:8px;margin-top:4px}
+.carrot-memo-dlg .acts button{height:40px;padding:0 16px;border:0;border-radius:12px;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+.carrot-memo-dlg .del{margin-right:auto;background:none;color:#ef4444;padding:0 6px!important}
+.carrot-memo-dlg .cancel{background:color-mix(in srgb,var(--o-ink) 8%,transparent);color:var(--o-ink)}
+.carrot-memo-dlg .save{background:var(--o-accent);color:#fff}
+.carrot-memo-dlg button:disabled{opacity:.5;cursor:default}
+dialog.carrot-memo-view{padding:0;border:0;background:transparent;max-width:100vw;max-height:100vh}
+dialog.carrot-memo-view::backdrop{background:rgba(0,0,0,.88)}
+dialog.carrot-memo-view img{display:block;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border-radius:12px}`;
 const chevron=dir=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${({left:'m14 6-6 6 6 6',up:'m6 14 6-6 6 6',down:'m6 10 6 6 6-6'})[dir]||'m10 6 6 6-6 6'}"/></svg>`;
 const arrowSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const cogSvg='<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></svg>';
@@ -428,6 +470,8 @@ class CarrotDashboard extends HTMLElement {
     const moreBtn=this.shadowRoot.querySelector('[data-trips-more]');
     if(moreBtn)moreBtn.onclick=(e)=>{e.preventDefault();e.stopPropagation();this._tripsOpen=!this._tripsOpen;this.render();setTimeout(()=>this._mapFit?.(),80);};
     this.fitTripList();
+    this.bindMemo();
+    this.fitLocationMap();
     this.shadowRoot.querySelectorAll('[data-nav-page]').forEach(b=>b.onclick=(e)=>{
       e.stopPropagation();
       const dir=b.dataset.navPage;
@@ -520,7 +564,7 @@ class CarrotDashboard extends HTMLElement {
       const captionSub=isDriving
         ?'실시간 차량 위치'
         :v.parking_estimated?`주차 위치 추정 · 마지막 GPS 기준 (GPS 측정 ${time(v.parking_gps_at, this._hass?.config?.time_zone)})`:'';
-      return `<section class="o-loc"><div class="map"></div><div class="o-loc-over">${chipHtml}<h2>${isDriving?'차량 위치':'주차 위치'}</h2><p>${timeStr}</p></div><div class="o-loc-foot">${lat==null?'<b>위치 정보 대기 중</b>':isDriving?`<b>${n(lat,5)}, ${n(lng,5)}</b>`:this.parkingAddressHtml(v)}<span class="o-loc-me" data-me-distance>${esc(this._meDistance||'')}</span>${captionSub?`<span>${esc(captionSub)}</span>`:''}</div></section>`;
+      return `<section class="o-loc"><div class="map"></div><div class="o-loc-over">${chipHtml}${isDriving?'<h2>차량 위치</h2>':`<h2 class="o-loc-addr" title="${esc(this.parkingAddress(v))}">${esc(this.parkingAddress(v)||'주차 위치')}</h2>`}<p>${timeStr}</p></div><div class="o-loc-foot">${lat==null?'<b>위치 정보 대기 중</b>':isDriving?`<b>${n(lat,5)}, ${n(lng,5)}</b>`:''}<span class="o-loc-me" data-me-distance>${esc(this._meDistance||'')}</span>${captionSub?`<span>${esc(captionSub)}</span>`:''}</div>${isDriving?'':this.memoBlockHtml(v)}</section>`;
     }
     if(this.tab==='vehicle')return this.vehicleStatusView(v);
     if(this.tab==='charge'){
@@ -849,7 +893,7 @@ class CarrotDashboard extends HTMLElement {
             <circle cx="12" cy="13" r="4"></circle>
           </svg>
           <span>카메라 보기</span>
-        </button>`;
+        </button>${this.memoPillHtml(v)}`;
     }else if(displayState.key==='stale'){
       cameraConditionSlotHtml=`
         <span class="mini-condition-camera-disabled" title="데이터 지연으로 카메라가 비활성화되었습니다.">
@@ -1042,6 +1086,134 @@ class CarrotDashboard extends HTMLElement {
   // Long addresses: the province/metropolitan prefix is dropped on narrow cards, the rest wraps
   // between words (balanced, so a lone house number never sits on its own line) and is clamped to
   // two lines with an ellipsis. The full address stays in the title and accessible name.
+  // Location tab: the map takes whatever height the screen has left, so the address box, the map and the
+  // parking memo (or its button) all fit on the first screen, on a phone or a desktop. Recomputed on resize.
+  fitLocationMap(){
+    const sr=this.shadowRoot,map=sr.querySelector('.o-loc .map');
+    if(!map){return;}
+    if(!this._locResize){this._locResize=()=>{cancelAnimationFrame(this._locRaf);this._locRaf=requestAnimationFrame(()=>{if(this.tab==='parking')this.fitLocationMap();});};window.addEventListener('resize',this._locResize);window.visualViewport?.addEventListener('resize',this._locResize);}
+    // Page position of the map's top: its on-screen top plus how far every scrolling ancestor has scrolled.
+    let scrolled=window.scrollY||0;
+    for(let n=this;n;n=n.assignedSlot||n.parentNode||n.host){if(n.nodeType===1&&n!==document.documentElement)scrolled+=n.scrollTop||0;}
+    const top=map.getBoundingClientRect().top+scrolled;
+    // Everything under the map inside the location section (address line, memo) stays visible below it.
+    // (On wide cards the memo is a column beside the map and does not count.)
+    const loc=sr.querySelector('.o-loc'),mapBottom=map.getBoundingClientRect().bottom;
+    const under=[...loc.children].filter(el=>el!==map&&!el.classList.contains('o-loc-over')&&el.getBoundingClientRect().top>=mapBottom-1);
+    const below=Math.max(0,...under.map(el=>el.getBoundingClientRect().bottom-mapBottom));
+    // A bar pinned to the bottom (the phone tab bar) covers the end of the screen.
+    let bar=0;const tabs=sr.querySelector('.o-tabs');
+    if(tabs){const cs=getComputedStyle(tabs);if((cs.position==='sticky'||cs.position==='fixed')&&cs.bottom!=='auto')bar=tabs.getBoundingClientRect().height+(parseFloat(cs.bottom)||0)+8;}
+    const screen=window.visualViewport?.height||window.innerHeight;
+    const wide=this.getBoundingClientRect().width>640;
+    const h=Math.round(Math.min(wide?760:560,Math.max(wide?360:240,screen-top-below-bar-(wide?28:12))));
+    if(this._locMapH!==h){this._locMapH=h;this.style.setProperty('--o-loc-map-h',h+'px');}
+  }
+  // ---- Parking memo: a note and up to three photos, kept in HA and removed 300 m after leaving ----
+  memoBlockHtml(v){
+    const memo=v.parking_memo;
+    if(!memo)return `<button type="button" class="o-memo o-memo-new" data-memo-open><span class="o-memo-ic">${MEMO_PLUS_ICON}</span><span class="o-memo-body"><b>주차 메모</b><small>기둥 번호나 사진 남기기</small></span></button>`;
+    const id=memo.photos?.[0],url=id&&this._memoUrls?.[id];
+    const photo=id?`<button type="button" class="o-memo-ph" data-memo-photo="${esc(id)}" aria-label="메모 사진 크게 보기">${url?`<img src="${url}" alt="">`:''}</button>`:'';
+    return `<div class="o-memo"><div class="o-memo-body"><small>주차 메모</small>${memo.text?`<p class="o-memo-text">${esc(memo.text)}</p>`:'<p class="o-memo-text muted">사진 메모</p>'}</div>${photo}<div class="o-memo-acts"><button type="button" data-memo-open>수정</button><button type="button" data-memo-delete>삭제</button></div></div>`;
+  }
+  memoPillHtml(v){
+    const memo=v.parking_memo;
+    const label=memo?(memo.text?memo.text.split('\n')[0]:'사진 메모'):'주차 메모';
+    return `<button type="button" class="o-memo-pill ${memo?'has':''}" data-memo-${memo?'goto':'open'} aria-label="${memo?'주차 메모 보기':'주차 메모 남기기'}">${MEMO_ICON}<span>${esc(label)}</span></button>`;
+  }
+  bindMemo(){
+    const sr=this.shadowRoot;
+    sr.querySelectorAll('[data-memo-open]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.openMemoDialog();});
+    sr.querySelectorAll('[data-memo-goto]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.tab='parking';this.render();});
+    sr.querySelectorAll('[data-memo-delete]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.deleteMemo(b);});
+    sr.querySelectorAll('[data-memo-photo]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();this.viewMemoPhoto(b.dataset.memoPhoto);});
+    this.loadMemoPhotos();
+  }
+  async deleteMemo(btn){
+    if(!this.device?.entry_id||!window.confirm('주차 메모를 지울까요?'))return;
+    if(btn)btn.disabled=true;
+    try{await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`);this.setMemo(null);}
+    catch{if(btn)btn.disabled=false;window.alert('메모를 지우지 못했습니다. 잠시 후 다시 시도해 주세요.');}
+  }
+  memoUrl(path=''){return `/api/carrot_ha/v1/parking_memo/${encodeURIComponent(this.device?.entry_id||'')}${path}`;}
+  // Photos need HA's sign-in, so they are fetched once and kept as blob URLs while the memo lasts.
+  async loadMemoPhotos(){
+    const ids=this.v?.parking_memo?.photos||[];this._memoUrls=this._memoUrls||{};
+    for(const id of Object.keys(this._memoUrls))if(!ids.includes(id)){URL.revokeObjectURL(this._memoUrls[id]);delete this._memoUrls[id];}
+    if(!this._hass?.fetchWithAuth)return;
+    this._memoLoading=this._memoLoading||new Map();
+    let added=false;
+    const load=id=>{
+      if(!this._memoLoading.has(id))this._memoLoading.set(id,(async()=>{try{const r=await this._hass.fetchWithAuth(this.memoUrl(`/photos/${encodeURIComponent(id)}`));if(r.ok&&!this._memoUrls[id]){this._memoUrls[id]=URL.createObjectURL(await r.blob());added=true;}}catch{}finally{this._memoLoading.delete(id);}})());
+      return this._memoLoading.get(id);
+    };
+    // Waits for photos already on their way too, so a caller always gets the finished URLs.
+    await Promise.all(ids.filter(id=>!this._memoUrls[id]).map(load));
+    if(added)this.render();
+  }
+  setMemo(memo){this.v={...(this.v||{}),parking_memo:memo};this.render();}
+  memoTheme(dlg){
+    const src=this.shadowRoot.querySelector('ha-card')||this;const cs=getComputedStyle(src);
+    for(const k of ['--o-ink','--o-surface','--o-muted','--o-line','--o-accent'])dlg.style.setProperty(k,cs.getPropertyValue(k).trim());
+    if(!cs.getPropertyValue('--o-surface').trim())dlg.style.setProperty('--o-surface',cs.backgroundColor);
+  }
+  ensureMemoStyle(){let st=document.getElementById('carrot-memo-dialog');if(!st){st=document.createElement('style');st.id='carrot-memo-dialog';document.head.append(st);}if(st.textContent!==MEMO_DIALOG_CSS)st.textContent=MEMO_DIALOG_CSS;}
+  viewMemoPhoto(id){
+    const url=this._memoUrls?.[id];if(!url)return;this.ensureMemoStyle();
+    const dlg=document.createElement('dialog');dlg.className='carrot-memo-view';dlg.innerHTML=`<img alt="주차 메모 사진" src="${url}">`;
+    dlg.onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
+  }
+  openMemoDialog(){
+    if(!this.device?.entry_id)return;this.ensureMemoStyle();
+    const memo=this.v?.parking_memo,MAXLEN=200;
+    const dlg=document.createElement('dialog');dlg.className='carrot-memo-dlg';this.memoTheme(dlg);
+    dlg.innerHTML=`<form method="dialog"><h2>주차 메모</h2><textarea maxlength="${MAXLEN}" rows="3" placeholder="예: B2 · C-14 기둥, 엘리베이터 왼쪽"></textarea><div class="photos"></div><p class="err" role="alert"></p><div class="acts">${memo?'<button type="button" class="del">메모 삭제</button>':'<span style="margin-right:auto"></span>'}<button type="button" class="cancel">취소</button><button type="submit" class="save">저장</button></div></form>`;
+    const ta=dlg.querySelector('textarea'),grid=dlg.querySelector('.photos'),err=dlg.querySelector('.err'),save=dlg.querySelector('.save');
+    ta.value=memo?.text||'';
+    const fail=(text)=>{err.textContent=text;};
+    const drawPhotos=(busy=false)=>{
+      const id=this.v?.parking_memo?.photos?.[0],url=id&&this._memoUrls?.[id];
+      grid.innerHTML=busy?'<div class="shot busy"><span>사진 올리는 중</span></div>'
+        :id?`<div class="shot">${url?`<img alt="" src="${url}">`:''}<div class="shot-acts"><label>${MEMO_CAMERA_ICON}<span>바꾸기</span><input type="file" accept="image/*"></label><button type="button" data-del="${esc(id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>지우기</span></button></div></div>`
+        :`<label class="add">${MEMO_CAMERA_ICON}<span>사진 추가</span><input type="file" accept="image/*"></label>`;
+      grid.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+        b.disabled=true;fail('');
+        try{const r=await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}/photos/${encodeURIComponent(b.dataset.del)}`);this.setMemo(r?.memo??null);drawPhotos();}
+        catch{fail('사진을 지우지 못했습니다. 잠시 후 다시 시도해 주세요.');b.disabled=false;}
+      });
+      const input=grid.querySelector('input[type=file]');
+      if(input)input.onchange=async()=>{
+        const file=input.files?.[0];if(!file)return;fail('');drawPhotos(true);save.disabled=true;
+        // Text typed so far is sent first, so a photo never creates a memo without it.
+        if(ta.value.trim()&&ta.value.trim()!==(this.v?.parking_memo?.text||'')){try{const r=await this._hass.callApi('POST',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`,{text:ta.value});this.setMemo(r?.memo??null);}catch{}}
+        try{
+          const body=new FormData();body.append('file',await shrinkPhoto(file),'photo.jpg');
+          const r=await this._hass.fetchWithAuth(this.memoUrl('/photos'),{method:'POST',body});
+          const out=await r.json().catch(()=>({}));
+          if(!r.ok)throw new Error(out.error||'upload');
+          this.setMemo(out.memo??null);await this.loadMemoPhotos();
+        }catch{fail('사진을 올리지 못했습니다. 잠시 후 다시 시도해 주세요.');}
+        save.disabled=false;drawPhotos();
+      };
+    };
+    drawPhotos();this.loadMemoPhotos().then(()=>{if(dlg.open)drawPhotos();});
+    dlg.querySelector('.cancel').onclick=()=>dlg.close();
+    const del=dlg.querySelector('.del');
+    if(del)del.onclick=async()=>{
+      if(!window.confirm('주차 메모와 사진을 모두 지울까요?'))return;
+      del.disabled=true;
+      try{await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`);this.setMemo(null);dlg.close();}
+      catch{fail('메모를 지우지 못했습니다. 잠시 후 다시 시도해 주세요.');del.disabled=false;}
+    };
+    dlg.querySelector('form').onsubmit=async e=>{
+      e.preventDefault();save.disabled=true;fail('');
+      try{const r=await this._hass.callApi('POST',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`,{text:ta.value});this.setMemo(r?.memo??null);dlg.close();}
+      catch{fail('메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');save.disabled=false;}
+    };
+    dlg.onclose=()=>dlg.remove();
+    document.body.append(dlg);dlg.showModal();if(!memo)ta.focus();
+  }
   parkingAddressHtml(v){
     const full=this.parkingAddress(v);
     if(!full)return `<b class="o-addr">${esc(`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`)}</b>`;
@@ -1212,6 +1384,14 @@ class CarrotDashboard extends HTMLElement {
       const hasDayRoutes=!points.length&&dayTrips.length>0&&dayTrips.some(t=>(t.route||[]).some(p=>Number.isFinite(p.latitude)));
       if(!points.length&&!hasDayRoutes&&!targetPos){node.innerHTML='<div class="empty">유효한 위치 좌표를 기다리고 있습니다.</div>';return;}
       this.map=L.map(node,{scrollWheelZoom:false,zoomControl:true});
+      // Touch screens: one finger scrolls the page, two fingers move and zoom the map.
+      if(window.matchMedia?.('(pointer:coarse)').matches){
+        this.map.dragging.disable();
+        const box=this.map.getContainer(),hint=L.DomUtil.create('div','o-map-hint',box);hint.textContent='두 손가락으로 지도를 움직이세요';hint.setAttribute('aria-hidden','true');
+        let hintTimer;
+        box.addEventListener('touchmove',e=>{if(e.touches.length!==1)return;hint.classList.add('show');clearTimeout(hintTimer);hintTimer=setTimeout(()=>hint.classList.remove('show'),1400);},{passive:true});
+        box.addEventListener('touchstart',e=>{if(e.touches.length>1){clearTimeout(hintTimer);hint.classList.remove('show');}},{passive:true});
+      }
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(this.map);
       const areCoordsClose=(c1,c2,thresholdDeg=0.00035)=>{
         if(!c1||!c2)return false;

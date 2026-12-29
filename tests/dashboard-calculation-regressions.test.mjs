@@ -224,3 +224,22 @@ test('battery card range reads the range_km entity value before the SOC approxim
     assert.match(src, /\[v\.range_km, v\.estimated_range_km\]\.find/, name);
   }
 });
+
+test('parking note: empty button, then text with one thumbnail, edit and delete', () => {
+  for (const [Card, add, edit] of [[Korean, '주차 메모', '수정'], [English, 'Parking note', 'Edit']]) {
+    const card = new Card();
+    const empty = card.memoBlockHtml({parking_memo: null});
+    assert.match(empty, /o-memo-new/);
+    assert.match(empty, new RegExp(add));
+    card._memoUrls = {abc123: 'blob:x'};
+    const html = card.memoBlockHtml({parking_memo: {text: 'B2 <C-14>', photos: ['abc123'], has_location: true}});
+    assert.match(html, /B2 &lt;C-14&gt;/);
+    assert.equal((html.match(/data-memo-photo=/g) || []).length, 1);
+    assert.match(html, /src="blob:x"/);
+    assert.match(html, /data-memo-open/);
+    assert.match(html, /data-memo-delete/);
+    assert.match(html, new RegExp(`>${edit}<`));
+    assert.doesNotMatch(html, /\d{1,2}:\d{2}/);
+    assert.match(card.memoPillHtml({parking_memo: {text: 'B2\nleft', photos: []}}), /data-memo-goto[^>]*>.*B2</s);
+  }
+});

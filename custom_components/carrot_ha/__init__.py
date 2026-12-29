@@ -43,6 +43,8 @@ async def async_setup(hass, config):
     hass.http.register_view(CameraLiveView(hass))
     from .parking_recorder_http import register_parking_recorder_views
     register_parking_recorder_views(hass)
+    from .parking_memo_http import register as register_parking_memo
+    register_parking_memo(hass)
     from .terminal_http import TerminalDeviceView
     hass.http.register_view(TerminalDeviceView(hass))
     from .terminal_ws import async_register as async_register_terminal_ws
@@ -173,6 +175,12 @@ async def async_setup_entry(hass, entry):
     async def stop_parking_recorder(event):
         await parking_recorder.close()
     entry.async_on_unload(hass.bus.async_listen_once(_HA_STOP_EVENT, stop_parking_recorder))
+    try:
+        from .parking_memo_http import async_setup_memo
+        await async_setup_memo(hass, entry, runtime)
+    except Exception:
+        # A memo folder problem must not stop the vehicle entities.
+        _LOGGER.warning('Parking memo unavailable', exc_info=True)
     runtime['terminal_options'] = (entry.options.get('terminal_enabled', False), entry.options.get('terminal_token', ''))
     from .can_capture import CaptureFiles
     runtime['can_capture'] = await hass.async_add_executor_job(CaptureFiles,
@@ -448,6 +456,8 @@ class DashboardView(HomeAssistantView):
             await refresh_live(self.hass, runtime)
         data=values(runtime)
         data['charge_cost_totals'] = runtime.get('charge_cost_totals')
+        memo = runtime.get('parking_memo')
+        data['parking_memo'] = memo.public() if memo is not None else None
         data['live_status']=runtime.get('live_status')
         data['live_checked_at']=runtime.get('live_checked_at')
         from homeassistant.helpers import entity_registry as er

@@ -269,6 +269,30 @@ ha-card.ov3{position:relative;isolation:isolate;display:block;background:var(--o
 .o-loc-foot b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 .o-loc-foot span{font-size:12px;color:var(--o-muted)}
 .o-loc+.o-strip{margin-top:16px}
+.o-map-hint{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.45);color:#fff;font-size:15px;font-weight:650;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.o-map-hint.show{opacity:1}
+.o-loc-over h2.o-loc-addr{font-size:19px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.o-memo{position:relative;display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;margin-top:4px;padding:12px 12px 12px 14px;border:0;border-radius:18px;background:color-mix(in srgb,var(--o-ink) 5%,transparent);color:var(--o-ink);font:inherit;text-align:left}
+.o-memo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.o-memo-ph{flex:none;width:56px;height:56px;padding:0;border:0;border-radius:10px;overflow:hidden;background:color-mix(in srgb,var(--o-ink) 8%,transparent);cursor:zoom-in}
+.o-memo-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.o-memo-body{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.o-memo-body small{font-size:12px;font-weight:550;color:var(--o-muted);font-variant-numeric:tabular-nums}
+.o-memo-body b{font-size:15px;font-weight:650}
+.o-memo-text{margin:0;font-size:16px;font-weight:650;line-height:1.38;letter-spacing:-.01em;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.o-memo-text.muted{color:var(--o-muted);font-weight:550}
+.o-memo-acts{flex:none;display:flex;gap:6px}
+.o-memo-acts button{height:32px;padding:0 14px;border:0;border-radius:10px;background:color-mix(in srgb,var(--o-ink) 8%,transparent);color:var(--o-ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s}
+.o-memo-acts button:hover{background:color-mix(in srgb,var(--o-ink) 13%,transparent)}
+.o-memo-acts [data-memo-delete]{color:#ef4444}
+.o-memo-acts button:disabled{opacity:.5}
+.o-memo-new{cursor:pointer;transition:background .15s}
+.o-memo-new:hover{background:color-mix(in srgb,var(--o-ink) 8%,transparent)}
+.o-memo-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--o-accent) 14%,transparent);color:var(--o-accent)}
+.o-memo-pill{display:inline-flex;align-items:center;gap:6px;max-width:220px;height:32px;padding:0 12px 0 10px;border:0;border-radius:999px;background:color-mix(in srgb,var(--o-ink) 7%,transparent);color:var(--o-ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.o-memo-pill.has{background:color-mix(in srgb,var(--o-amber,#f59e0b) 16%,transparent);color:var(--o-ink)}
+.o-memo-pill svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.o-memo-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- charge ---------- */
 .o-split{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;margin:14px 4px 18px;font-size:12px;color:var(--o-muted);font-variant-numeric:tabular-nums}
