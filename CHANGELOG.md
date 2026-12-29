@@ -8,6 +8,7 @@
   - `carrot-flow-base-css.js`: 지도 조각을 257px로 그려 1px씩 겹침. 겹친 부분이 밝아지지 않도록 Leaflet의 `plus-lighter` 혼합을 끔.
   - `carrot-flow-css.js`: 그래프를 그리는 동안만 상자 위에 투명 테두리 24px을 더해 번개가 상자 안에 들어오게 하고, 위쪽 음수 여백을 없앰. 그래프 배치는 그대로.
 - 검증: 단색 조각으로 만든 지도를 배율 1.5·2.625에서 비교해 경계 줄이 사라짐을 확인. 그리는 도중 화면을 Chrome·WebKit에서 찍어 번개 전체가 보이고 선·축·번개 위치가 수정 전과 같음을 확인. 테스트 2건 추가, 대시보드 테스트 107건 중 104건 통과(실패 3건은 기존 목록). 실제 iPhone 화면은 두 항목 모두 사용자 확인 필요.
+- 배포: `main` 커밋 `77cebba` 푸시. HA 서버의 두 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/77cebba/before/`에 백업한 뒤 반영. SHA256 일치( carrot-flow-css.js cf8302ba carrot-flow-base-css.js 3cde4c69 ). 재시작 불필요(새로고침).
 
 ## 2026-12-30 — 주차 위치 카드의 메모 버튼을 바로가기 버튼과 같은 크기로 조정
 
