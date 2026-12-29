@@ -208,7 +208,7 @@ ha-card.ov3{position:relative;isolation:isolate;display:block;background:var(--o
 .o-day b{font-size:20px;font-weight:650;color:var(--o-ink);letter-spacing:-.02em}
 .o-day span{font-size:10.5px}
 .o-day em{position:absolute;top:3px;right:6px;width:5px;height:5px;border-radius:50%;background:var(--o-accent);font-size:0}
-.o-day:hover{background:var(--o-surface-2)}
+@media (hover:hover){.o-day:hover:not([aria-pressed="true"]){background:var(--o-surface-2)}}
 .o-day[aria-pressed="true"]{background:var(--o-ink);color:var(--o-bg)}
 .o-day[aria-pressed="true"] b{color:var(--o-bg)}
 .o-day[aria-pressed="true"] em{background:var(--o-bg)}

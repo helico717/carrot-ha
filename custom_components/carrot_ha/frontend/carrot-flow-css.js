@@ -20,7 +20,7 @@ const FLOW = String.raw`
 @V ha-card.ov3{border:0;border-radius:0;box-shadow:none;background:var(--o-bg)}
 @V{--o-line:transparent}
 @V :is(.o-row,.o-charge-row){border-top:0!important}
-@V .o-row:hover,@V .o-day:hover{background:color-mix(in srgb,var(--o-ink) 5%,transparent)}
+@media (hover:hover){@V .o-row:hover,@V .o-day:hover:not([aria-pressed="true"]){background:color-mix(in srgb,var(--o-ink) 5%,transparent)}}
 @V .o-loc-foot,@V .battery-chart-heading,@V .o-foot{border-top:0!important}
 @V .usage-stats,@V .usage-stats>div+div{border:0!important}
 @V .o-hero-car .vehicle3d,@V .o-hero-car .car-image{background:none!important}
@@ -258,9 +258,9 @@ const FLOW = String.raw`
 @V .o-tile .mini-map{transition:transform .6s cubic-bezier(.2,1,.3,1),filter .4s}
 @V .o-tile:hover .mini-map{transform:scale(1.06)}
 @V .o-day{transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
-@media (hover:hover){@V .o-day:hover:not(.active){transform:translateY(-3px)}}
+@media (hover:hover){@V .o-day:hover:not([aria-pressed="true"]){transform:translateY(-3px)}}
 @keyframes oTapPop{0%{transform:scale(.9)}55%{transform:scale(1.07)}100%{transform:none}}
-@V .o-day.active{animation:oTapPop .42s cubic-bezier(.2,1.4,.4,1),oFlash .7s ease-out}
+@V .o-day[aria-pressed="true"]{animation:oTapPop .42s cubic-bezier(.2,1.4,.4,1),oFlash .7s ease-out}
 @V .o-row{transition:background-color .25s,transform .18s}
 @V .o-row:hover{background:color-mix(in srgb,var(--o-ink) 4%,transparent)}
 @V .o-row.selected{animation:oFlash .8s ease-out}
