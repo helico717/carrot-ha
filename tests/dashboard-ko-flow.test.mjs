@@ -96,3 +96,43 @@ test('charge rows are vertically centred and the newest charge of a day comes fi
     assert.ok(html.indexOf('data-charge-record="1"') < html.indexOf('data-charge-record="0"'), lang + ': newest first');
   }
 });
+
+test('charging times sit in their own columns under the bar; the ticks only carry their percent', async () => {
+  const later = new Date(Date.now() + 3 * 86400000).toISOString();
+  for (const lang of ['ko', 'en']) {
+    const {default: C} = await import('../' + FE + `carrot-dashboard-${lang}.js`);
+    const c = new C(); c._hass = {config: {time_zone: 'Asia/Seoul'}, states: {}};
+    const base = {charging: true, driving: false, charge_mode: 'ac_charging', charge_power_kw: 10.8,
+      time_to_80_s: 5400, time_to_100_s: 12540, eta_80: later, eta_100: later};
+    const low = c.overview({...base, soc_percent: 62});
+    assert.match(low, /<span class="o-mark" style="left:80%"><em>80%<\/em><\/span><span class="o-mark end" style="left:100%"><em>100%<\/em><\/span>/, lang);
+    assert.doesNotMatch(low, /o-mark-eta/, lang);
+    assert.equal((low.match(/class="o-eta-col"/g) || []).length, 2, lang);
+    assert.match(low, lang === 'ko' ? /<span>80%까지<\/span><b>1시간 30분<\/b><small>[^<]+ 완료<\/small>/ : /<span>To 80%<\/span><b>[^<]+<\/b><small>done [^<]+<\/small>/);
+    const high = c.overview({...base, soc_percent: 86});
+    assert.equal((high.match(/class="o-eta-col"/g) || []).length, 1, `${lang}: only the 100% column above 80%`);
+    assert.doesNotMatch(c.overview({charging: false, driving: false, soc_percent: 62}), /o-eta-cols/, lang);
+  }
+  assert.match(css, /\.o-mark:not\(\.end\) em\{left:50%;right:auto;transform:translateX\(-50%\)/);
+  assert.match(css, /\.o-eta-cols\{display:flex;justify-content:flex-end/);
+});
+
+test('battery temperature gauge turns green from about 25 C (scale -5..50 C)', () => {
+  assert.match(css, /\.o-temp-track\{[^}]*#4f8dff 27\.3%,#1fcf78 54\.5%,#1fcf78 72\.7%,#ffad1f 81\.8%,#ff4d4f 100%/);
+});
+
+test('desktop and tablet tabs use a soft rounded fill, not a small accent bar', () => {
+  const block = css.slice(css.indexOf('@container (min-width:641px)'));
+  assert.match(block, /@V \.o-tabs button\{padding:8px 16px;border-radius:999px/);
+  assert.match(block, /@V \.o-tabs button\.active\{background:color-mix\(in srgb,var\(--o-ink\) 8%,transparent\)\}/);
+  assert.match(block, /@V \.o-tabs button\.active::after\{display:none\}/);
+  assert.doesNotMatch(css, /width:16px;right:auto;border-radius:4px;background:var\(--o-accent\)/);
+});
+
+test('the Kakao key status waits for hass instead of keeping a startup error', async () => {
+  for (const lang of ['ko', 'en']) {
+    const src = readFileSync(FE + `carrot-dashboard-${lang}.js`, 'utf8');
+    assert.match(src, /const check=\(\)=>\{if\(!this\._hass\?\.callWS\)\{this\._kakaoPending=check;return;\}/, lang);
+    assert.match(src, /this\._hass=hass;if\(this\._kakaoPending\)\{const f=this\._kakaoPending;this\._kakaoPending=null;f\(\);\}/, lang);
+  }
+});

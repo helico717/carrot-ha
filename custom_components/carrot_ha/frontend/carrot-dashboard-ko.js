@@ -164,7 +164,7 @@ class CarrotDashboard extends HTMLElement {
     this.setAttribute('data-theme',dark?'dark':'light');
     if(this.cameraModal)this.cameraModal.setTheme(dark?'dark':'light');
   }
-  set hass(hass){const oldCharging=this._hass?.states?.[this.config?.charging_entity||this.v?.entity_ids?.charging]?.state;const previous=this._hass?.states?.[this.config?.online_entity||this.v?.entity_ids?.comma_online]?.state;this._hass=hass;this.applyTheme();if(!this.initialized){this.initialized=true;if(!this.v||!Object.keys(this.v).length)this.loadCache();this.load();}else if(oldCharging!==hass.states?.[this.config?.charging_entity||this.v?.entity_ids?.charging]?.state||previous!==hass.states?.[this.config?.online_entity||this.v?.entity_ids?.comma_online]?.state){this.render();}}
+  set hass(hass){const oldCharging=this._hass?.states?.[this.config?.charging_entity||this.v?.entity_ids?.charging]?.state;const previous=this._hass?.states?.[this.config?.online_entity||this.v?.entity_ids?.comma_online]?.state;this._hass=hass;if(this._kakaoPending){const f=this._kakaoPending;this._kakaoPending=null;f();}this.applyTheme();if(!this.initialized){this.initialized=true;if(!this.v||!Object.keys(this.v).length)this.loadCache();this.load();}else if(oldCharging!==hass.states?.[this.config?.charging_entity||this.v?.entity_ids?.charging]?.state||previous!==hass.states?.[this.config?.online_entity||this.v?.entity_ids?.comma_online]?.state){this.render();}}
   connectedCallback(){
     this._disposed=false;
     clearInterval(this.timer);clearInterval(this.liveTimer);
@@ -799,8 +799,13 @@ class CarrotDashboard extends HTMLElement {
     const rangeText = rangeKm != null ? `${rangeKm} km` : '—';
 
     const socState=!charging&&soc!==null?(soc<15?'soc-critical':soc<30?'soc-low':''):'';
-    const markLabel=(pct,sec,eta)=>{const c=(typeof sec==='number'&&sec>0&&eta)?etaClock(eta,tz):'';return `<em>${pct}%</em><small>${sec==null?'계산 중':esc(chargeDuration(sec))}</small>${c?`<span class="o-mark-eta">${esc(c)} 완료</span>`:''}`;};
-    const marks=charging?`${(soc==null||socDisplay(soc)<80)?`<span class="o-mark" style="left:80%">${markLabel(80,v.time_to_80_s,v.eta_80)}</span>`:''}<span class="o-mark end" style="left:100%">${markLabel(100,v.time_to_100_s,v.eta_100)}</span>`:'';
+    // The ticks carry only their percent. The times sit in their own columns under the bar: hung under the
+    // ticks, the 100% column always ran into the 80% one (the two ticks are only a fifth of the bar apart).
+    const show80=charging&&(soc==null||socDisplay(soc)<80);
+    const markLabel=pct=>`<em>${pct}%</em>`;
+    const etaCol=(p,sec,eta)=>{const c=(typeof sec==='number'&&sec>0&&eta)?etaClock(eta,tz):'';return `<div class="o-eta-col"><span>${p}%까지</span><b>${sec==null?'계산 중':esc(chargeDuration(sec))}</b>${c?`<small>${esc(c)} 완료</small>`:''}</div>`;};
+    const etaLine=charging?`<div class="o-eta-cols">${show80?etaCol(80,v.time_to_80_s,v.eta_80):''}${etaCol(100,v.time_to_100_s,v.eta_100)}</div>`:'';
+    const marks=charging?`${show80?`<span class="o-mark" style="left:80%">${markLabel(80)}</span>`:''}<span class="o-mark end" style="left:100%">${markLabel(100)}</span>`:'';
     let cameraConditionSlotHtml='';
     if(isDriving||v.onroad===true||displayState.key==='driving'){
       cameraConditionSlotHtml=`<span>공조 <b>${v.ac_on==null?'—':v.ac_on?'ON':'OFF'}</b></span>`;
@@ -843,11 +848,11 @@ class CarrotDashboard extends HTMLElement {
       :`<div class="o-range">주행가능거리<b>${rangeText}</b></div>`;
     const below=charging?((v.charge_mode_evidence?.delayed||v.charging_eta_source==='held_last_valid')?`<div class="o-sub">${esc(etaCardSubText)}</div>`:''):`<div class="o-sub">${esc(sub)}</div>`;
     return `<div class="o-overview o-st-${key}">`
-      +`<section class="o-hero"><div class="o-hero-info"><span class="o-kicker">${esc(status).replace('\n',' ')}</span><div class="o-soc"><b>${soc==null?'—':socDisplay(soc)}</b><span>%</span></div>${rangeLine}<div class="o-track ${charging?'is-charging':''} ${charging&&(()=>{const kw=v.actual_charge_power_w!=null&&Number.isFinite(+v.actual_charge_power_w)?v.actual_charge_power_w/1000:(v.charge_power_kw??null);return kw!=null&&Number.isFinite(+kw)?+kw>11:isFast;})()?'fast':''} ${socState}" style="--soc:${soc??0}%"><i></i>${marks}</div>${below}</div>`
+      +`<section class="o-hero"><div class="o-hero-info"><span class="o-kicker">${esc(status).replace('\n',' ')}</span><div class="o-soc"><b>${soc==null?'—':socDisplay(soc)}</b><span>%</span></div>${rangeLine}<div class="o-track ${charging?'is-charging':''} ${charging&&(()=>{const kw=v.actual_charge_power_w!=null&&Number.isFinite(+v.actual_charge_power_w)?v.actual_charge_power_w/1000:(v.charge_power_kw??null);return kw!=null&&Number.isFinite(+kw)?+kw>11:isFast;})()?'fast':''} ${socState}" style="--soc:${soc??0}%"><i></i>${marks}</div>${etaLine}${below}</div>`
       +`<div class="o-hero-car">${this.vehicleImage()}</div>`
       +(condBottom?'':`<div class="o-cond mini-condition">${this.auxBatterySpan(v)}${cameraConditionSlotHtml}</div>`)+`</section>`
       +`<section class="o-strip">${cells}</section>`
-      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>주차 위치</span>${v.parking_latitude==null?'<b>위치 수신 대기</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' 주차'}${v.parking_estimated?' · 마지막 GPS 기준 추정':''}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · 주소 표시는 설정에서 카카오 API 키 등록':''}</small></div><span class="o-go">${arrowSvg}</span></button>`
+      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>주차 위치</span>${v.parking_latitude==null?'<b>위치 수신 대기</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' 주차'}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · 주소 표시는 설정에서 카카오 API 키 등록':''}</small></div><span class="o-go">${arrowSvg}</span></button>`
       +`<button class="o-tile shortcut" data-tab="trips"><div class="mini-map trip-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-path"></ha-icon>최근 주행</span><b>${latest?n(latest.distance_m==null?null:latest.distance_m/1000,2)+' km':'기록 없음'}</b><small>${latest?shortDuration(latest.duration_s):'새 주행 기록을 기다립니다'}</small></div><span class="o-go">${arrowSvg}</span></button></div>`
       +(condBottom?`<section class="o-cond o-cond-bottom mini-condition">${this.auxBatterySpan(v).replace('>배터리 <b','>12V 배터리 <b')}${cameraConditionSlotHtml}</section>`:'')+`</div>`;
   }
@@ -987,9 +992,12 @@ class CarrotDashboard extends HTMLElement {
     box.innerHTML=`<div class="kc-head"><span>카카오맵 REST API</span><em class="kc-state">확인 중</em></div><p class="kc-help">주차 위치를 도로명 주소로 표시합니다.</p>${admin?`<div class="kc-row"><input type="password" autocomplete="off" spellcheck="false" placeholder="REST API 키 32자리" aria-label="카카오 REST API 키"><button type="button" class="kc-save">저장</button></div><button type="button" class="kc-clear" hidden>키 삭제</button>`:'<p class="kc-help">관리자 계정에서만 변경할 수 있습니다.</p>'}<p class="kc-msg" role="status"></p>`;
     const state=box.querySelector('.kc-state'),msg=box.querySelector('.kc-msg'),input=box.querySelector('input'),save=box.querySelector('.kc-save'),clear=box.querySelector('.kc-clear');
     const show=r=>{const on=!!r?.kakao_rest_configured;state.textContent=on?'설정됨':'미설정';state.dataset.on=on?'1':'0';if(clear)clear.hidden=!on;};
-    const call=async body=>{try{const r=await this._hass.callWS({type:'carrot_ha/journal/settings',...body});show(r);return r;}catch(e){msg.textContent=e?.message||'설정을 저장하지 못했습니다.';throw e;}};
+    const call=async body=>{try{if(!this._hass?.callWS)throw new Error('Home Assistant 연결을 기다리는 중입니다.');const r=await this._hass.callWS({type:'carrot_ha/journal/settings',...body});show(r);return r;}catch(e){msg.textContent=e?.message||'설정을 저장하지 못했습니다.';throw e;}};
     if(this._kakaoState)show(this._kakaoState);
-    if(admin)call({}).then(r=>{this._kakaoState=r;}).catch(()=>{state.textContent='확인 불가';});else state.textContent='-';
+    // The control can be built before Home Assistant hands the card its hass object (setConfig renders first);
+    // the status check then waits for hass instead of failing once and leaving that error on screen.
+    const check=()=>{if(!this._hass?.callWS){this._kakaoPending=check;return;}msg.textContent='';call({}).then(r=>{this._kakaoState=r;}).catch(()=>{state.textContent='확인 불가';});};
+    if(admin)check();else state.textContent='-';
     const apply=async key=>{if(key&&!/^[0-9a-fA-F]{32}$/.test(key)){msg.textContent='키 형식을 확인해 주세요. (영문·숫자 32자리)';return;}msg.textContent='저장 중…';try{this._kakaoState=await call({kakao_rest_key:key});msg.textContent=key?'저장했습니다.':'삭제했습니다.';if(input)input.value='';this.ensureParkingAddress(this.v,true);}catch(_){}};
     save&&(save.onclick=()=>apply(input.value.trim()));
     input&&(input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply(input.value.trim());}});

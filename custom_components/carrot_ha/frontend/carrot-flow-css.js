@@ -36,7 +36,12 @@ const FLOW = String.raw`
   @V .o-tabs{position:static;gap:34px;padding:0 36px;margin-top:18px;border-bottom:0;background:none}
   @V .o-tabs button{font-size:16px;font-weight:600;letter-spacing:-.015em;color:var(--o-faint);padding:6px 0 10px}
   @V .o-tabs button.active{color:var(--o-ink)}
-  @V .o-tabs button.active::after{height:3px;bottom:0;width:16px;right:auto;border-radius:4px;background:var(--o-accent)}
+  /* Desktop and tablet: the selected tab sits on a soft rounded fill instead of a small accent bar. */
+  @V .o-tabs{gap:4px;padding:0 26px}
+  @V .o-tabs button{padding:8px 16px;border-radius:999px;font-size:15px;transition:color .15s,background-color .15s}
+  @V .o-tabs button:hover:not(.active){background:color-mix(in srgb,var(--o-ink) 4%,transparent)}
+  @V .o-tabs button.active{background:color-mix(in srgb,var(--o-ink) 8%,transparent)}
+  @V .o-tabs button.active::after{display:none}
 }
 @V .o-main{padding:28px 36px 40px}
 @V .o-strip,@V .o-panel,@V .o-mapcard,@V .battery-history,@V .o-tile,@V .o-hero,@V .o-loc,@V .assist{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
@@ -84,9 +89,13 @@ const FLOW = String.raw`
 }
 
 @V .o-track{height:6px;width:calc(100% - 8px)}
-@V .o-track:has(.o-mark){margin-bottom:62px}
-@V .o-mark .o-mark-eta{position:absolute;top:51px;right:6px;font-size:11.5px;font-weight:550;color:var(--o-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-@V .o-mark.end .o-mark-eta{right:0}
+@V .o-track:has(.o-mark){margin-bottom:22px}
+@V .o-mark:not(.end) em{left:50%;right:auto;transform:translateX(-50%);text-align:center}
+@V .o-eta-cols{display:flex;justify-content:flex-end;gap:28px;width:calc(100% - 8px)}
+@V .o-eta-col{display:grid;gap:2px;justify-items:end;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@V .o-eta-col span{font-size:11.5px;font-weight:550;color:var(--o-muted)}
+@V .o-eta-col b{font-size:14px;font-weight:650;letter-spacing:-.02em;color:var(--o-ink)}
+@V .o-eta-col small{font-size:11.5px;font-weight:550;color:var(--o-muted)}
 @V .o-mark{top:-5px;bottom:-5px;opacity:1;background:color-mix(in srgb,var(--o-ink) 40%,transparent)}
 @V .o-mark em,@V .o-mark small{top:auto;bottom:auto;left:auto;right:6px;transform:none;text-align:right;white-space:nowrap}
 @V .o-mark em{top:16px;font-size:11px;font-weight:600;color:var(--o-muted)}
@@ -124,8 +133,9 @@ const FLOW = String.raw`
   @V .o-tile-cap b{font-size:16px}
   @V .o-addr-region{display:none}
   @V .o-tile .leaflet-control-attribution{font-size:9px;padding:0 4px}
-  @V .o-track:has(.o-mark){margin-bottom:60px}
-  @V .o-mark small{font-size:12.5px}
+  @V .o-track:has(.o-mark){margin-bottom:22px}
+  @V .o-eta-cols{gap:20px}
+  @V .o-eta-col b{font-size:13px}
 }
 
 /* stacked layouts: vehicle first, SOC block below it */
@@ -137,7 +147,7 @@ const FLOW = String.raw`
 @container (max-width:640px){@V .o-hero{grid-template-rows:230px auto auto}}
 /* battery temperature slot (charging): value, -5..50 C gauge, charge-temperature status */
 @V .o-temp-gauge{margin:12px 0 2px;max-width:260px}
-@V .o-temp-track{position:relative;height:6px;border-radius:999px;background:linear-gradient(90deg,#4f8dff 0%,#4f8dff 18%,#1fcf78 36%,#1fcf78 64%,#ffad1f 82%,#ff4d4f 100%);opacity:.9}
+@V .o-temp-track{position:relative;height:6px;border-radius:999px;background:linear-gradient(90deg,#4f8dff 0%,#4f8dff 27.3%,#1fcf78 54.5%,#1fcf78 72.7%,#ffad1f 81.8%,#ff4d4f 100%);opacity:.9}
 @V .o-temp-range{position:absolute;top:-2px;bottom:-2px;border-radius:999px;background:color-mix(in srgb,var(--o-ink) 22%,transparent);min-width:4px}
 @V .o-temp-dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--o-bg,#fff);border:3px solid var(--o-ink);box-sizing:border-box}
 @V .o-temp-scale{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--o-faint);font-variant-numeric:tabular-nums}

@@ -164,7 +164,7 @@ class CarrotDashboard extends HTMLElement {
     this.setAttribute('data-theme',dark?'dark':'light');
     if(this.cameraModal)this.cameraModal.setTheme(dark?'dark':'light');
   }
-  set hass(hass){const oldCharging=this._hass?.states?.[this.config?.charging_entity||this.v?.entity_ids?.charging]?.state;const previous=this._hass?.states?.[this.config?.online_entity||this.v?.entity_ids?.comma_online]?.state;this._hass=hass;this.applyTheme();if(!this.initialized){this.initialized=true;if(!this.v||!Object.keys(this.v).length)this.loadCache();this.load();}else if(oldCharging!==hass.states?.[this.config?.charging_entity||this.v?.entity_ids?.charging]?.state||previous!==hass.states?.[this.config?.online_entity||this.v?.entity_ids?.comma_online]?.state){this.render();}}
+  set hass(hass){const oldCharging=this._hass?.states?.[this.config?.charging_entity||this.v?.entity_ids?.charging]?.state;const previous=this._hass?.states?.[this.config?.online_entity||this.v?.entity_ids?.comma_online]?.state;this._hass=hass;if(this._kakaoPending){const f=this._kakaoPending;this._kakaoPending=null;f();}this.applyTheme();if(!this.initialized){this.initialized=true;if(!this.v||!Object.keys(this.v).length)this.loadCache();this.load();}else if(oldCharging!==hass.states?.[this.config?.charging_entity||this.v?.entity_ids?.charging]?.state||previous!==hass.states?.[this.config?.online_entity||this.v?.entity_ids?.comma_online]?.state){this.render();}}
   connectedCallback(){
     this._disposed=false;
     clearInterval(this.timer);clearInterval(this.liveTimer);
@@ -799,8 +799,13 @@ class CarrotDashboard extends HTMLElement {
     const rangeText = rangeKm != null ? `${rangeKm} km` : '—';
 
     const socState=!charging&&soc!==null?(soc<15?'soc-critical':soc<30?'soc-low':''):'';
-    const markLabel=(pct,sec,eta)=>{const c=(typeof sec==='number'&&sec>0&&eta)?etaClock(eta,tz):'';return `<em>${pct}%</em><small>${sec==null?'Calculating':esc(chargeDuration(sec))}</small>${c?`<span class="o-mark-eta">done ${esc(c)}</span>`:''}`;};
-    const marks=charging?`${(soc==null||socDisplay(soc)<80)?`<span class="o-mark" style="left:80%">${markLabel(80,v.time_to_80_s,v.eta_80)}</span>`:''}<span class="o-mark end" style="left:100%">${markLabel(100,v.time_to_100_s,v.eta_100)}</span>`:'';
+    // The ticks carry only their percent. The times sit in their own columns under the bar: hung under the
+    // ticks, the 100% column always ran into the 80% one (the two ticks are only a fifth of the bar apart).
+    const show80=charging&&(soc==null||socDisplay(soc)<80);
+    const markLabel=pct=>`<em>${pct}%</em>`;
+    const etaCol=(p,sec,eta)=>{const c=(typeof sec==='number'&&sec>0&&eta)?etaClock(eta,tz):'';return `<div class="o-eta-col"><span>To ${p}%</span><b>${sec==null?'Calculating':esc(chargeDuration(sec))}</b>${c?`<small>done ${esc(c)}</small>`:''}</div>`;};
+    const etaLine=charging?`<div class="o-eta-cols">${show80?etaCol(80,v.time_to_80_s,v.eta_80):''}${etaCol(100,v.time_to_100_s,v.eta_100)}</div>`:'';
+    const marks=charging?`${show80?`<span class="o-mark" style="left:80%">${markLabel(80)}</span>`:''}<span class="o-mark end" style="left:100%">${markLabel(100)}</span>`:'';
     let cameraConditionSlotHtml='';
     if(isDriving||v.onroad===true||displayState.key==='driving'){
       cameraConditionSlotHtml=`<span>Climate <b>${v.ac_on==null?'—':v.ac_on?'ON':'OFF'}</b></span>`;
@@ -843,11 +848,11 @@ class CarrotDashboard extends HTMLElement {
       :`<div class="o-range">Range<b>${rangeText}</b></div>`;
     const below=charging?((v.charge_mode_evidence?.delayed||v.charging_eta_source==='held_last_valid')?`<div class="o-sub">${esc(etaCardSubText)}</div>`:''):`<div class="o-sub">${esc(sub)}</div>`;
     return `<div class="o-overview o-st-${key}">`
-      +`<section class="o-hero"><div class="o-hero-info"><span class="o-kicker">${esc(status).replace('\n',' ')}</span><div class="o-soc"><b>${soc==null?'—':socDisplay(soc)}</b><span>%</span></div>${rangeLine}<div class="o-track ${charging?'is-charging':''} ${charging&&(()=>{const kw=v.actual_charge_power_w!=null&&Number.isFinite(+v.actual_charge_power_w)?v.actual_charge_power_w/1000:(v.charge_power_kw??null);return kw!=null&&Number.isFinite(+kw)?+kw>11:isFast;})()?'fast':''} ${socState}" style="--soc:${soc??0}%"><i></i>${marks}</div>${below}</div>`
+      +`<section class="o-hero"><div class="o-hero-info"><span class="o-kicker">${esc(status).replace('\n',' ')}</span><div class="o-soc"><b>${soc==null?'—':socDisplay(soc)}</b><span>%</span></div>${rangeLine}<div class="o-track ${charging?'is-charging':''} ${charging&&(()=>{const kw=v.actual_charge_power_w!=null&&Number.isFinite(+v.actual_charge_power_w)?v.actual_charge_power_w/1000:(v.charge_power_kw??null);return kw!=null&&Number.isFinite(+kw)?+kw>11:isFast;})()?'fast':''} ${socState}" style="--soc:${soc??0}%"><i></i>${marks}</div>${etaLine}${below}</div>`
       +`<div class="o-hero-car">${this.vehicleImage()}</div>`
       +(condBottom?'':`<div class="o-cond mini-condition">${this.auxBatterySpan(v)}${cameraConditionSlotHtml}</div>`)+`</section>`
       +`<section class="o-strip">${cells}</section>`
-      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>Parking location</span>${v.parking_latitude==null?'<b>Waiting for location</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' parked'}${v.parking_estimated?' · Estimated parking · Last GPS fix':''}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · add a Kakao API key in settings to show the address':''}</small></div><span class="o-go">${arrowSvg}</span></button>`
+      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>Parking location</span>${v.parking_latitude==null?'<b>Waiting for location</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' parked'}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · add a Kakao API key in settings to show the address':''}</small></div><span class="o-go">${arrowSvg}</span></button>`
       +`<button class="o-tile shortcut" data-tab="trips"><div class="mini-map trip-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-path"></ha-icon>Recent trip</span><b>${latest?n(latest.distance_m==null?null:latest.distance_m/1000,2)+' km':'No records'}</b><small>${latest?shortDuration(latest.duration_s):'Waiting for a new trip'}</small></div><span class="o-go">${arrowSvg}</span></button></div>`
       +(condBottom?`<section class="o-cond o-cond-bottom mini-condition">${this.auxBatterySpan(v).replace('>Battery <b','>12V battery <b')}${cameraConditionSlotHtml}</section>`:'')+`</div>`;
   }
@@ -987,9 +992,12 @@ class CarrotDashboard extends HTMLElement {
     box.innerHTML=`<div class="kc-head"><span>Kakao Map REST API</span><em class="kc-state">Checking</em></div><p class="kc-help">Shows the parking location as a street address.</p>${admin?`<div class="kc-row"><input type="password" autocomplete="off" spellcheck="false" placeholder="32-character REST API key" aria-label="Kakao REST API key"><button type="button" class="kc-save">Save</button></div><button type="button" class="kc-clear" hidden>Remove key</button>`:'<p class="kc-help">Only an administrator can change this.</p>'}<p class="kc-msg" role="status"></p>`;
     const state=box.querySelector('.kc-state'),msg=box.querySelector('.kc-msg'),input=box.querySelector('input'),save=box.querySelector('.kc-save'),clear=box.querySelector('.kc-clear');
     const show=r=>{const on=!!r?.kakao_rest_configured;state.textContent=on?'Configured':'Not set';state.dataset.on=on?'1':'0';if(clear)clear.hidden=!on;};
-    const call=async body=>{try{const r=await this._hass.callWS({type:'carrot_ha/journal/settings',...body});show(r);return r;}catch(e){msg.textContent=e?.message||'Could not save the setting.';throw e;}};
+    const call=async body=>{try{if(!this._hass?.callWS)throw new Error('Waiting for the Home Assistant connection.');const r=await this._hass.callWS({type:'carrot_ha/journal/settings',...body});show(r);return r;}catch(e){msg.textContent=e?.message||'Could not save the setting.';throw e;}};
     if(this._kakaoState)show(this._kakaoState);
-    if(admin)call({}).then(r=>{this._kakaoState=r;}).catch(()=>{state.textContent='Unavailable';});else state.textContent='-';
+    // The control can be built before Home Assistant hands the card its hass object (setConfig renders first);
+    // the status check then waits for hass instead of failing once and leaving that error on screen.
+    const check=()=>{if(!this._hass?.callWS){this._kakaoPending=check;return;}msg.textContent='';call({}).then(r=>{this._kakaoState=r;}).catch(()=>{state.textContent='Unavailable';});};
+    if(admin)check();else state.textContent='-';
     const apply=async key=>{if(key&&!/^[0-9a-fA-F]{32}$/.test(key)){msg.textContent='Check the key format (32 letters and digits).';return;}msg.textContent='Saving…';try{this._kakaoState=await call({kakao_rest_key:key});msg.textContent=key?'Saved.':'Removed.';if(input)input.value='';this.ensureParkingAddress(this.v,true);}catch(_){}};
     save&&(save.onclick=()=>apply(input.value.trim()));
     input&&(input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply(input.value.trim());}});
