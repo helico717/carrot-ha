@@ -89,18 +89,17 @@ const FLOW = String.raw`
 }
 
 @V .o-track{height:6px;width:calc(100% - 8px)}
-@V .o-track:has(.o-mark){margin-bottom:22px}
-@V .o-mark:not(.end) em{left:50%;right:auto;transform:translateX(-50%);text-align:center}
-@V .o-eta-cols{display:flex;justify-content:flex-end;gap:28px;width:calc(100% - 8px)}
-@V .o-eta-col{display:grid;gap:2px;justify-items:end;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-@V .o-eta-col span{font-size:11.5px;font-weight:550;color:var(--o-muted)}
-@V .o-eta-col b{font-size:14px;font-weight:650;letter-spacing:-.02em;color:var(--o-ink)}
-@V .o-eta-col small{font-size:11.5px;font-weight:550;color:var(--o-muted)}
+@V .o-track:has(.o-mark){margin-bottom:62px}
+@V .o-mark em{position:absolute;top:16px;bottom:auto;left:auto;right:6px;transform:none;text-align:right;white-space:nowrap;font-size:11px;font-weight:600;color:var(--o-muted)}
+@V .o-mark.end em{right:0}
+@V .o-mk{position:absolute;top:32px;right:6px;display:grid;justify-items:end;gap:2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+@V .o-mark.end .o-mk{right:0}
+@V .o-mk b{font-size:13.5px;font-weight:650;letter-spacing:-.02em;color:var(--o-ink)}
+@V .o-mk small{position:static;inset:auto;transform:none;display:block;font-size:11.5px;font-weight:550;color:var(--o-muted)}
+/* not enough room between the ticks: one line per block, the 100% line under the 80% one (same height) */
+@V .o-track.stack .o-mk{display:flex;align-items:baseline;gap:6px}
+@V .o-track.stack .o-mark.end .o-mk{top:54px}
 @V .o-mark{top:-5px;bottom:-5px;opacity:1;background:color-mix(in srgb,var(--o-ink) 40%,transparent)}
-@V .o-mark em,@V .o-mark small{top:auto;bottom:auto;left:auto;right:6px;transform:none;text-align:right;white-space:nowrap}
-@V .o-mark em{top:16px;font-size:11px;font-weight:600;color:var(--o-muted)}
-@V .o-mark small{display:block;top:32px;font-size:13.5px;font-weight:650;letter-spacing:-.02em;color:var(--o-ink);font-variant-numeric:tabular-nums}
-@V .o-mark.end em,@V .o-mark.end small{right:0}
 @V .o-cond-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;padding:2px 0 0!important;font-size:13px;min-height:0}
 @V .o-cond-bottom .aux-battery{display:inline-flex;align-items:center;gap:6px;color:var(--o-muted);font-size:12.5px;font-weight:550}
 @V .o-cond-bottom .aux-battery b{font-size:14px;font-weight:600;color:var(--o-ink)}
@@ -133,9 +132,8 @@ const FLOW = String.raw`
   @V .o-tile-cap b{font-size:16px}
   @V .o-addr-region{display:none}
   @V .o-tile .leaflet-control-attribution{font-size:9px;padding:0 4px}
-  @V .o-track:has(.o-mark){margin-bottom:22px}
-  @V .o-eta-cols{gap:20px}
-  @V .o-eta-col b{font-size:13px}
+  @V .o-track:has(.o-mark){margin-bottom:60px}
+  @V .o-mk b{font-size:12.5px}
 }
 
 /* stacked layouts: vehicle first, SOC block below it */

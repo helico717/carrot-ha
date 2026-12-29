@@ -97,7 +97,7 @@ test('charge rows are vertically centred and the newest charge of a day comes fi
   }
 });
 
-test('charging times sit in their own columns under the bar; the ticks only carry their percent', async () => {
+test('charging times hang under their ticks, right-aligned, and narrow bars shorten the clock instead of shifting', async () => {
   const later = new Date(Date.now() + 3 * 86400000).toISOString();
   for (const lang of ['ko', 'en']) {
     const {default: C} = await import('../' + FE + `carrot-dashboard-${lang}.js`);
@@ -105,16 +105,21 @@ test('charging times sit in their own columns under the bar; the ticks only carr
     const base = {charging: true, driving: false, charge_mode: 'ac_charging', charge_power_kw: 10.8,
       time_to_80_s: 5400, time_to_100_s: 12540, eta_80: later, eta_100: later};
     const low = c.overview({...base, soc_percent: 62});
-    assert.match(low, /<span class="o-mark" style="left:80%"><em>80%<\/em><\/span><span class="o-mark end" style="left:100%"><em>100%<\/em><\/span>/, lang);
-    assert.doesNotMatch(low, /o-mark-eta/, lang);
-    assert.equal((low.match(/class="o-eta-col"/g) || []).length, 2, lang);
-    assert.match(low, lang === 'ko' ? /<span>80%까지<\/span><b>1시간 30분<\/b><small>[^<]+ 완료<\/small>/ : /<span>To 80%<\/span><b>[^<]+<\/b><small>done [^<]+<\/small>/);
+    assert.equal((low.match(/class="o-mk"/g) || []).length, 2, lang);
+    assert.match(low, lang === 'ko'
+      ? /<span class="o-mark" style="left:80%"><em>80%<\/em><span class="o-mk"><b>1시간 30분<\/b><small data-full="\([^)]+\) 오전 \d\d:\d\d|<span class="o-mark" style="left:80%"><em>80%<\/em><span class="o-mk"><b>1시간 30분<\/b><small data-full="\([^)]+\) 오후 \d\d:\d\d/
+      : /<span class="o-mark" style="left:80%"><em>80%<\/em><span class="o-mk"><b>[^<]+<\/b><small>\([^)]+\) \d\d:\d\d<\/small>/, lang);
+    if (lang === 'ko') assert.match(low, /data-short="\([^)]+\) \d\d:\d\d">\([^)]+\) 오[전후] \d\d:\d\d<\/small>/);
+    assert.doesNotMatch(low, /o-eta-col|o-mark-eta|까지<|완료<|done /, lang);
     const high = c.overview({...base, soc_percent: 86});
-    assert.equal((high.match(/class="o-eta-col"/g) || []).length, 1, `${lang}: only the 100% column above 80%`);
-    assert.doesNotMatch(c.overview({charging: false, driving: false, soc_percent: 62}), /o-eta-cols/, lang);
+    assert.equal((high.match(/class="o-mk"/g) || []).length, 1, `${lang}: only the 100% block above 80%`);
+    const src = readFileSync(FE + `carrot-dashboard-${lang}.js`, 'utf8');
+    assert.match(src, /clocks\.forEach\(c=>\{if\(c\.dataset\.short\)c\.textContent=c\.dataset\.short;\}\);\n\s*if\(hit\(\)\)track\.classList\.add\('stack'\);/, lang);
+    assert.doesNotMatch(src, /style\.translate=/, `${lang}: labels are never shifted sideways`);
   }
-  assert.match(css, /\.o-mark:not\(\.end\) em\{left:50%;right:auto;transform:translateX\(-50%\)/);
-  assert.match(css, /\.o-eta-cols\{display:flex;justify-content:flex-end/);
+  assert.match(css, /\.o-mk\{position:absolute;top:32px;right:6px;display:grid;justify-items:end/);
+  assert.match(css, /\.o-mark\.end \.o-mk\{right:0\}/);
+  assert.match(css, /\.o-track\.stack \.o-mark\.end \.o-mk\{top:54px\}/);
 });
 
 test('battery temperature gauge turns green from about 25 C (scale -5..50 C)', () => {

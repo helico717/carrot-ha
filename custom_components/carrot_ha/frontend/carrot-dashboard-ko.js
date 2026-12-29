@@ -59,6 +59,14 @@ const etaClock = (val, tz) => {
   const t = d.toLocaleTimeString('ko-KR', {hour: '2-digit', minute: '2-digit', ...opt});
   return day(d) === day(new Date()) ? t : `(${d.toLocaleDateString('ko-KR', {weekday: 'short', ...opt})}) ${t}`;
 };
+// Narrow bars: the same clock in 24-hour form ('(수) 02:56'), about 24px narrower than '(수) 오전 02:56'.
+const etaClockShort = (val, tz) => {
+  const d = new Date(val); if (Number.isNaN(d.getTime())) return '';
+  const opt = tz ? {timeZone: tz} : {};
+  const day = x => x.toLocaleDateString('en-CA', opt);
+  const t = d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...opt});
+  return day(d) === day(new Date()) ? t : `(${d.toLocaleDateString('ko-KR', {weekday: 'short', ...opt})}) ${t}`;
+};
 const tripDurationKo = s => {
   if(typeof s !== 'number' || !Number.isFinite(s) || s < 0) return '';
   const totalSec = Math.round(s);
@@ -799,13 +807,11 @@ class CarrotDashboard extends HTMLElement {
     const rangeText = rangeKm != null ? `${rangeKm} km` : '—';
 
     const socState=!charging&&soc!==null?(soc<15?'soc-critical':soc<30?'soc-low':''):'';
-    // The ticks carry only their percent. The times sit in their own columns under the bar: hung under the
-    // ticks, the 100% column always ran into the 80% one (the two ticks are only a fifth of the bar apart).
+    // Each tick carries its percent, time to reach it and finish clock, right-aligned to the tick; fitMarkLabels()
+    // keeps the two blocks apart on narrow bars without shifting them (see there).
     const show80=charging&&(soc==null||socDisplay(soc)<80);
-    const markLabel=pct=>`<em>${pct}%</em>`;
-    const etaCol=(p,sec,eta)=>{const c=(typeof sec==='number'&&sec>0&&eta)?etaClock(eta,tz):'';return `<div class="o-eta-col"><span>${p}%까지</span><b>${sec==null?'계산 중':esc(chargeDuration(sec))}</b>${c?`<small>${esc(c)} 완료</small>`:''}</div>`;};
-    const etaLine=charging?`<div class="o-eta-cols">${show80?etaCol(80,v.time_to_80_s,v.eta_80):''}${etaCol(100,v.time_to_100_s,v.eta_100)}</div>`:'';
-    const marks=charging?`${show80?`<span class="o-mark" style="left:80%">${markLabel(80)}</span>`:''}<span class="o-mark end" style="left:100%">${markLabel(100)}</span>`:'';
+    const markLabel=(pct,sec,eta)=>{const c=(typeof sec==='number'&&sec>0&&eta)?etaClock(eta,tz):'';return `<em>${pct}%</em><span class="o-mk"><b>${sec==null?'계산 중':esc(chargeDuration(sec))}</b>${c?`<small data-full="${esc(c)}" data-short="${esc(etaClockShort(eta,tz))}">${esc(c)}</small>`:''}</span>`;};
+    const marks=charging?`${show80?`<span class="o-mark" style="left:80%">${markLabel(80,v.time_to_80_s,v.eta_80)}</span>`:''}<span class="o-mark end" style="left:100%">${markLabel(100,v.time_to_100_s,v.eta_100)}</span>`:'';
     let cameraConditionSlotHtml='';
     if(isDriving||v.onroad===true||displayState.key==='driving'){
       cameraConditionSlotHtml=`<span>공조 <b>${v.ac_on==null?'—':v.ac_on?'ON':'OFF'}</b></span>`;
@@ -848,7 +854,7 @@ class CarrotDashboard extends HTMLElement {
       :`<div class="o-range">주행가능거리<b>${rangeText}</b></div>`;
     const below=charging?((v.charge_mode_evidence?.delayed||v.charging_eta_source==='held_last_valid')?`<div class="o-sub">${esc(etaCardSubText)}</div>`:''):`<div class="o-sub">${esc(sub)}</div>`;
     return `<div class="o-overview o-st-${key}">`
-      +`<section class="o-hero"><div class="o-hero-info"><span class="o-kicker">${esc(status).replace('\n',' ')}</span><div class="o-soc"><b>${soc==null?'—':socDisplay(soc)}</b><span>%</span></div>${rangeLine}<div class="o-track ${charging?'is-charging':''} ${charging&&(()=>{const kw=v.actual_charge_power_w!=null&&Number.isFinite(+v.actual_charge_power_w)?v.actual_charge_power_w/1000:(v.charge_power_kw??null);return kw!=null&&Number.isFinite(+kw)?+kw>11:isFast;})()?'fast':''} ${socState}" style="--soc:${soc??0}%"><i></i>${marks}</div>${etaLine}${below}</div>`
+      +`<section class="o-hero"><div class="o-hero-info"><span class="o-kicker">${esc(status).replace('\n',' ')}</span><div class="o-soc"><b>${soc==null?'—':socDisplay(soc)}</b><span>%</span></div>${rangeLine}<div class="o-track ${charging?'is-charging':''} ${charging&&(()=>{const kw=v.actual_charge_power_w!=null&&Number.isFinite(+v.actual_charge_power_w)?v.actual_charge_power_w/1000:(v.charge_power_kw??null);return kw!=null&&Number.isFinite(+kw)?+kw>11:isFast;})()?'fast':''} ${socState}" style="--soc:${soc??0}%"><i></i>${marks}</div>${below}</div>`
       +`<div class="o-hero-car">${this.vehicleImage()}</div>`
       +(condBottom?'':`<div class="o-cond mini-condition">${this.auxBatterySpan(v)}${cameraConditionSlotHtml}</div>`)+`</section>`
       +`<section class="o-strip">${cells}</section>`
@@ -971,17 +977,19 @@ class CarrotDashboard extends HTMLElement {
       returnFocusElem:triggerBtn
     });
   }
-  // The 80% labels sit left of their tick; when they would run into the 100% labels (narrow cards,
-  // long clocks such as '(화) 오전 01:00 완료'), slide them further left instead of overlapping.
+  // Under each tick: time to reach it and finish clock, right-aligned to the tick. The ticks are a fifth of the
+  // bar apart, so on narrow bars the clocks first switch to their 24-hour form (data-short); only if the blocks
+  // still collide does each become one line, the 100% one under the 80% one. Nothing is ever shifted sideways.
   fitMarkLabels(){
     const run=()=>{
-      const end=this.shadowRoot?.querySelector('.o-mark.end');const mid=this.shadowRoot?.querySelector('.o-mark:not(.end)');if(!end||!mid)return;
-      const kids=m=>[...m.querySelectorAll('em,small,.o-mark-eta')];
-      kids(mid).forEach(k=>k.style.translate='');
-      const pairs=[[0,0],[1,1],[2,2]];let shift=0;
-      const a=kids(mid),b=kids(end);
-      for(const [i,j] of pairs){if(!a[i]||!b[j])continue;const ra=a[i].getBoundingClientRect(),rb=b[j].getBoundingClientRect();if(!ra.width||!rb.width)continue;shift=Math.max(shift,ra.right+10-rb.left);}
-      if(shift>0)a.forEach(k=>k.style.translate=`${-Math.ceil(shift)}px 0`);
+      const track=this.shadowRoot?.querySelector('.o-track');if(!track)return;
+      const clocks=[...track.querySelectorAll('.o-mk small')];
+      track.classList.remove('stack');clocks.forEach(c=>{if(c.dataset.full!=null)c.textContent=c.dataset.full;});
+      const end=track.querySelector('.o-mark.end .o-mk'),mid=track.querySelector('.o-mark:not(.end) .o-mk');if(!end||!mid)return;
+      const hit=()=>{const ra=mid.getBoundingClientRect(),rb=end.getBoundingClientRect();return ra.width&&rb.width&&ra.right+8>rb.left;};
+      if(!hit())return;
+      clocks.forEach(c=>{if(c.dataset.short)c.textContent=c.dataset.short;});
+      if(hit())track.classList.add('stack');
     };
     run();requestAnimationFrame(run);
     if(!this._markRO&&window.ResizeObserver){this._markRO=new ResizeObserver(()=>run());this._markRO.observe(this);}
