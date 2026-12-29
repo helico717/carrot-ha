@@ -205,6 +205,20 @@ const FLOW = String.raw`
 }
 /* Wide screens: header, tabs and content stay within 1280px, centred, so the figures do not drift apart.
    Filling a panel view, the spare height goes to the map cards instead of stretching the hero. */
+/* Phone bottom tab bar: liquid glass (clear background; blur, light rim and shadow separate it) */
+@container (max-width:640px){
+  @V .o-tabs{border-radius:999px;padding:6px;backdrop-filter:blur(12px) saturate(2.1) brightness(1.06);-webkit-backdrop-filter:blur(12px) saturate(2.1) brightness(1.06)}
+  @V .o-tabs button{border-radius:999px}
+  @V .o-tabs button.active{color:var(--o-ink)}
+  @V .o-tabs button.active ha-icon{color:var(--o-accent)}
+  @V .o-tab-ink{border-radius:999px}
+  :host([data-ov="flow"][data-theme="dark"]) .o-tabs{background:transparent;border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 1px rgba(255,255,255,.12),inset 1px 0 0 rgba(255,255,255,.08),inset -1px 0 0 rgba(255,255,255,.08),0 16px 38px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3)}
+  :host([data-ov="flow"][data-theme="dark"]) .o-tabs button{color:rgba(255,255,255,.72)}
+  :host([data-ov="flow"][data-theme="dark"]) .o-tab-ink{border-radius:999px;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.1)}
+  :host([data-ov="flow"][data-theme="light"]) .o-tabs{background:transparent;border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 1px rgba(255,255,255,.5),0 0 0 .5px rgba(10,14,20,.12),0 14px 34px rgba(20,30,50,.2),0 2px 6px rgba(20,30,50,.1)}
+  :host([data-ov="flow"][data-theme="light"]) .o-tabs button{color:rgba(20,24,30,.62)}
+  :host([data-ov="flow"][data-theme="light"]) .o-tab-ink{border-radius:999px;background:rgba(255,255,255,.78);box-shadow:inset 0 1px 0 #fff,0 0 0 .5px rgba(10,14,20,.1),0 3px 10px rgba(20,30,50,.14)}
+}
 /* ===== Motion: every move animates (cues on the host: data-enter = tab/day/first, data-fx = expand/collapse) ===== */
 @keyframes oRise{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes oInR{from{opacity:0;transform:translateX(56px)}to{opacity:1;transform:none}}
