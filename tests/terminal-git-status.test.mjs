@@ -114,3 +114,9 @@ test('manual actions refresh sends force_actions_sync and toggles button state',
   assert.equal(nodes['actions-refresh'].textContent,'다시 확인');
   assert.equal(nodes['actions-pending'].textContent,'0개 · 최신 반영');
 });
+
+test('the card uses drawn icons and offers one of connect and disconnect at a time',()=>{
+  const source=fs.readFileSync('custom_components/carrot_ha/frontend/carrot-terminal-card.js','utf8');
+  assert.doesNotMatch(source,/\p{Extended_Pictographic}/u);
+  assert.match(source,/#disconnect:disabled, #connect:has\(\+ #disconnect:not\(:disabled\)\) \{ display: none; \}/);
+});

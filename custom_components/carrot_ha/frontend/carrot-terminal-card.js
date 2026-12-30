@@ -73,6 +73,7 @@ class CarrotTerminalCard extends HTMLElement {
   set hass(value) {
     const first = !this._hass && value;
     this._hass = value;
+    this.dataset.theme = value?.themes?.darkMode === false ? 'light' : 'dark';
     if (first) this._resubscribe();
   }
 
@@ -248,10 +249,10 @@ class CarrotTerminalCard extends HTMLElement {
       lineHeight: 1.28,
       fontFamily: '"Cascadia Code", "JetBrains Mono", "SF Mono", Menlo, Monaco, Consolas, monospace',
       theme: {
-        background: '#000000',
+        background: '#0b0d10',
         foreground: '#f0f3f6',
         cursor: '#7ee0a0',
-        cursorAccent: '#000000',
+        cursorAccent: '#0b0d10',
         selectionBackground: 'rgba(126, 224, 160, 0.35)',
       },
     });
@@ -471,189 +472,81 @@ class CarrotTerminalCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <link rel="stylesheet" href="${CARROT_TERMINAL_CSS}">
       <style>
-        .actions-sync { padding: 13px 16px; border-top:1px solid var(--divider-color, #343944); color:var(--primary-text-color,#e8eaf0); }
-        .sync-heading { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-        .sync-heading strong { font-size:12px; font-weight:650; }
-        .sync-state { display:inline-flex; align-items:center; gap:6px; font-size:11px; line-height:1.5; padding:3px 8px; border-radius:7px; color:var(--secondary-text-color,#a9b0be); background:color-mix(in srgb,currentColor 9%,transparent); }
-        .sync-state::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; }
-        .actions-sync[data-state="healthy"] .sync-state { color:var(--success-color,#43a878); }
-        .actions-sync:is([data-state="pending"],[data-state="overdue"],[data-state="no_schedule"],[data-state="unconfirmed"]) .sync-state { color:var(--warning-color,#be8a21); }
-        .actions-sync:is([data-state="failed"],[data-state="disabled"]) .sync-state { color:var(--error-color,#e36161); }
-        .actions-sync[data-state="running"] .sync-state { color:var(--primary-color,#2196f3); }
-        .sync-heading-actions { margin-left:auto; display:inline-flex; align-items:center; gap:10px; }
-        .sync-refresh-btn { border:1px solid var(--divider-color, rgba(127,127,127,0.28)); border-radius:7px; background:color-mix(in srgb, var(--primary-text-color, #fff) 6%, var(--card-background-color, #20232c)); color:var(--primary-text-color, #e8eaf0); padding:3px 9px; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; transition:background 0.15s ease, border-color 0.15s ease; }
-        .sync-refresh-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--primary-text-color, #fff) 14%, var(--card-background-color, #20232c)); }
-        .sync-refresh-btn:disabled { opacity:0.5; cursor:not-allowed; }
-        .sync-heading a { color:var(--primary-color,#2196f3); font-size:11px; text-decoration:none; padding:3px 0; }
-        .sync-heading a:hover { text-decoration:underline; }
-        .sync-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 18px; margin:13px 0 0; }
-        .sync-grid div { min-width:0; }
-        .sync-grid dt { font-size:10px; color:var(--secondary-text-color,#a9b0be); margin:0 0 4px; }
-        .sync-grid dd { font-size:12px; line-height:1.5; margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
-        .sync-note { font-size:10px; line-height:1.6; margin:12px 0 0; color:var(--secondary-text-color,#a9b0be); overflow-wrap:anywhere; }
-        @media(max-width:360px) { .sync-grid { grid-template-columns:1fr; } }
+        :host {
+          --p-bg: #f1f1ef; --p-surface: #ffffff; --p-raised: #eff1f4; --p-ink: #0b0e12; --p-muted: #69707a;
+          --p-accent: #1260e8; --p-good: #12854c; --p-caution: #96650a; --p-warn: #c9362b;
+          display: block; width: 100%; container-type: inline-size;
+          color: var(--p-ink); font-family: Pretendard, 'Noto Sans KR', Inter, system-ui, sans-serif;
+        }
+        :host([data-theme="dark"]) {
+          --p-bg: #111317; --p-surface: #181b20; --p-raised: #23272e; --p-ink: #f3f4f6; --p-muted: #8b919a;
+          --p-accent: #2f7bff; --p-good: #1fcf78; --p-caution: #f0b445; --p-warn: #ff6b6d;
+        }
+        ha-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 0; border-radius: 28px; background: var(--p-bg); color: inherit; box-shadow: none; box-sizing: border-box; overflow: hidden; }
+        header { display: flex; align-items: center; gap: 6px 14px; padding: 0 4px; }
+        h2 { margin: 0; font-size: 20px; font-weight: 750; line-height: 1.3; }
+        #badge, .sync-state { display: inline-flex; align-items: center; gap: 7px; color: var(--p-muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+        #badge::before, .sync-state::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+        #badge.ready, .actions-sync[data-state="healthy"] .sync-state { color: var(--p-good); }
+        .actions { margin-left: auto; display: flex; }
 
-        :host { display: block; width: 100%; }
-        ha-card {
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          background: var(--card-background-color, #101216);
-          border-radius: 12px;
-          border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.1));
-        }
-        header {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 12px 18px;
-          background: var(--card-background-color, #14171d);
-          border-bottom: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
-        }
-        #git-info { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 22px;
-          border-bottom: 1px solid var(--divider-color, rgba(255,255,255,.08)); font-size: 12px; }
-        #git-status { color: var(--primary-text-color); }
-        #git-message { color: var(--secondary-text-color); overflow-wrap: anywhere; }
-        h2 { margin: 0; flex: 1; font-size: 15px; font-weight: 700; color: var(--primary-text-color, #fff); }
-        #badge {
-          font-size: 11px;
-          font-weight: 700;
-          padding: 4px 10px;
-          border-radius: 999px;
-          background: var(--secondary-background-color, rgba(255, 255, 255, 0.08));
-          color: var(--secondary-text-color, #9e9e9e);
-        }
-        #badge.ready {
-          background: color-mix(in srgb, var(--success-color, #43a047) 20%, transparent);
-          color: var(--success-color, #43a047);
-        }
-        .actions { display: inline-flex; gap: 8px; }
-        .actions button {
-          border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.2));
-          border-radius: 8px;
-          background: color-mix(in srgb, var(--primary-text-color, #fff) 6%, var(--card-background-color, #242730));
-          color: var(--primary-text-color, #fff);
-          padding: 7px 14px;
-          font-size: 13px;
-          font-weight: 600;
-          cursor: pointer;
-          white-space: nowrap;
-          transition: all 0.15s ease;
-        }
-        .actions button:hover:not(:disabled) {
-          background: color-mix(in srgb, var(--primary-text-color, #fff) 14%, var(--card-background-color, #242730));
-        }
-        .actions button:disabled, .workflows button:disabled, .keys button:disabled {
-          opacity: 0.45;
-          cursor: not-allowed;
-        }
+        button { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 14px; background: var(--p-raised); color: var(--p-ink); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.25; white-space: nowrap; cursor: pointer; transition: background-color .2s, transform .16s; }
+        button:hover:not(:disabled) { background: color-mix(in srgb, var(--p-ink) 8%, var(--p-raised)); }
+        button:active:not(:disabled) { transform: scale(.97); }
+        button:disabled { opacity: .45; cursor: not-allowed; }
+        button:focus-visible, a:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
+        button svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        #connect { background: var(--p-accent); color: #ffffff; }
+        #connect:hover:not(:disabled) { background: color-mix(in srgb, #000 12%, var(--p-accent)); }
+        /* One button at a time: connect, or disconnect while connected. */
+        #disconnect:disabled, #connect:has(+ #disconnect:not(:disabled)) { display: none; }
 
-        /* Terminal Shell Viewport */
-        .shell {
-          flex: 1 1 auto;
-          background: #000;
-          padding: 12px 16px;
-          box-sizing: border-box;
-          overflow: hidden;
-          position: relative;
-          height: ${customHeight};
-          min-height: 480px;
-        }
-        #terminal {
-          width: 100%;
-          height: 100%;
-          box-sizing: border-box;
-        }
-        .xterm {
-          height: 100%;
-        }
+        /* The shell stays dark in both themes, like the device's own terminal. */
+        .shell { flex: 1 1 auto; height: ${customHeight}; min-height: 420px; padding: 16px; border-radius: 22px; background: #0b0d10; box-sizing: border-box; overflow: hidden; position: relative; }
+        #terminal { width: 100%; height: 100%; }
 
-        /* Workflows Quick Toolbar */
-        .workflows {
-          display: flex;
-          gap: 8px;
-          padding: 10px 14px;
-          background: var(--card-background-color, #13151b);
-          border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.15));
-          overflow-x: auto;
-          align-items: center;
-          -webkit-overflow-scrolling: touch;
-        }
-        .workflow-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.2));
-          border-radius: 8px;
-          background: color-mix(in srgb, var(--primary-text-color, #fff) 6%, var(--card-background-color, #20232c));
-          color: var(--primary-text-color, #fff);
-          padding: 7px 14px;
-          font-size: 12px;
-          font-weight: 600;
-          cursor: pointer;
-          white-space: nowrap;
-          transition: all 0.15s ease;
-        }
-        .workflow-btn:hover:not(:disabled) {
-          background: color-mix(in srgb, var(--primary-text-color, #fff) 14%, var(--card-background-color, #20232c));
-        }
-        .workflow-btn.primary {
-          border-color: color-mix(in srgb, var(--primary-color, #03a9f4) 60%, transparent);
-          background: color-mix(in srgb, var(--primary-color, #03a9f4) 15%, transparent);
-          color: var(--primary-color, #03a9f4);
-        }
-        .workflow-btn.primary:hover:not(:disabled) {
-          background: color-mix(in srgb, var(--primary-color, #03a9f4) 25%, transparent);
-        }
-        .workflow-btn.danger {
-          border-color: color-mix(in srgb, var(--error-color, #f44336) 50%, transparent);
-          background: color-mix(in srgb, var(--error-color, #f44336) 15%, transparent);
-          color: var(--error-color, #e53935);
-        }
-        .workflow-btn.danger:hover:not(:disabled) {
-          background: color-mix(in srgb, var(--error-color, #f44336) 25%, transparent);
-        }
+        .workflows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+        .workflow-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; background: var(--p-surface); }
+        .workflow-btn.danger { color: var(--p-warn); }
 
-        /* Mobile / Navigation Keys Bar */
-        .keys {
-          display: flex;
-          gap: 6px;
-          padding: 8px 14px;
-          background: var(--secondary-background-color, #0d0f13);
-          border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.12));
-          overflow-x: auto;
-          -webkit-overflow-scrolling: touch;
-        }
-        .keys button {
-          border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.22));
-          border-radius: 7px;
-          background: color-mix(in srgb, var(--primary-text-color, #fff) 8%, var(--card-background-color, #1c1f26));
-          color: var(--primary-text-color, #e0e0e0);
-          padding: 6px 12px;
-          font-size: 12px;
-          font-weight: 600;
-          cursor: pointer;
-          white-space: nowrap;
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-          transition: background 0.15s ease, border-color 0.15s ease;
-        }
-        .keys button:hover:not(:disabled) {
-          background: color-mix(in srgb, var(--primary-text-color, #fff) 16%, var(--card-background-color, #1c1f26));
-        }
-        .keys button.active {
-          background: var(--primary-color, #03a9f4) !important;
-          color: #ffffff !important;
-          border-color: var(--primary-color, #03a9f4) !important;
-        }
+        #git-info, .actions-sync { padding: 16px; border-radius: 22px; background: var(--p-surface); }
+        #git-info { display: flex; flex-direction: column; gap: 4px; line-height: 1.5; }
+        #git-status { font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+        #git-message { color: var(--p-muted); font-size: 13px; overflow-wrap: anywhere; }
 
-        #message {
-          padding: 8px 16px;
-          font-size: 11px;
-          color: var(--secondary-text-color, #888);
-          border-top: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
-          background: var(--card-background-color, #101216);
+        .sync-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+        .sync-heading strong { font-size: 15px; font-weight: 700; }
+        .actions-sync:is([data-state="pending"],[data-state="overdue"],[data-state="no_schedule"],[data-state="unconfirmed"]) .sync-state { color: var(--p-caution); }
+        .actions-sync:is([data-state="failed"],[data-state="disabled"]) .sync-state { color: var(--p-warn); }
+        .actions-sync[data-state="running"] .sync-state { color: var(--p-accent); }
+        .sync-heading-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 14px; }
+        .sync-heading a { padding: 10px 0; color: var(--p-accent); font-size: 13px; font-weight: 600; text-decoration: none; }
+        .sync-heading a:hover { text-decoration: underline; }
+        .sync-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 14px 0 0; }
+        .sync-grid dt { margin: 0 0 4px; color: var(--p-muted); font-size: 12.5px; }
+        .sync-grid dd { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+        .sync-note { margin: 14px 0 0; color: var(--p-muted); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+
+        .keys { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+        .keys::-webkit-scrollbar { display: none; }
+        .keys button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 8px 12px; }
+        .keys button.active { background: var(--p-accent); color: #ffffff; }
+
+        #message { padding: 0 4px; color: var(--p-muted); font-size: 12.5px; }
+        #message.error { color: var(--p-warn); }
+
+        @container (max-width: 700px) {
+          ha-card { padding: 14px; border-radius: 22px; }
+          header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+          header .actions { grid-column: 2; grid-row: 1 / span 2; }
+          h2 { font-size: 18px; }
+          .shell { height: 55vh; min-height: 360px; padding: 12px; border-radius: 18px; }
+          .workflow-btn { flex-direction: column; gap: 5px; padding: 10px 6px; white-space: normal; word-break: keep-all; }
+          .sync-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .sync-heading-actions { width: 100%; margin-left: 0; justify-content: space-between; }
+          .keys button { min-height: 44px; }
         }
-        #message.error { color: var(--error-color, #f44336); }
+        @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 
         /* Synchronous Shadow DOM xterm styles */
         .xterm { cursor: text; position: relative; user-select: none; -webkit-user-select: none; }
@@ -665,15 +558,10 @@ class CarrotTerminalCard extends HTMLElement {
           width: 0; height: 0; z-index: -5;
           white-space: nowrap; overflow: hidden; resize: none;
         }
-        .xterm .xterm-viewport { background-color: #000; overflow-y: auto !important; cursor: default; position: absolute; right: 0; left: 0; top: 0; bottom: 0; }
+        .xterm .xterm-viewport { background-color: #0b0d10; overflow-y: auto !important; cursor: default; position: absolute; right: 0; left: 0; top: 0; bottom: 0; }
         .xterm .xterm-screen { position: relative; }
         .xterm .xterm-screen canvas { position: absolute; left: 0; top: 0; }
         .xterm-char-measure-element { display: inline-block; visibility: hidden; position: absolute; top: 0; left: -9999em; line-height: normal; }
-
-        @media (max-width: 600px) {
-          header { flex-wrap: wrap; }
-          .shell { height: 55vh; min-height: 380px; }
-        }
       </style>
       <ha-card>
         <header>
@@ -689,13 +577,13 @@ class CarrotTerminalCard extends HTMLElement {
         <!-- Workflow Quick Actions -->
         <div class="workflows">
           <button id="btn-check" class="workflow-btn" disabled>
-            🔍 업데이트 확인
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>업데이트 확인
           </button>
           <button id="btn-pull" class="workflow-btn primary" disabled>
-            📥 당근 Git Pull
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14"/></svg>당근 Git Pull
           </button>
           <button id="btn-reboot" class="workflow-btn danger" disabled>
-            🔄 기기 재부팅
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4h-4"/></svg>기기 재부팅
           </button>
         </div>
 
@@ -705,7 +593,7 @@ class CarrotTerminalCard extends HTMLElement {
 
 
         <section id="actions-sync" class="actions-sync" aria-label="원본 자동 동기화" role="status" aria-live="polite">
-          <div class="sync-heading"><strong>원본 자동 동기화</strong><span id="actions-state" class="sync-state">첫 확인 중</span><div class="sync-heading-actions"><button id="actions-refresh" type="button" class="sync-refresh-btn">다시 확인</button><a id="actions-run-link" target="_blank" rel="noopener noreferrer" href="https://github.com/helico717/openpilot/actions/workflows/sync_upstream_model_selector.yml">GitHub에서 보기 ↗</a></div></div>
+          <div class="sync-heading"><strong>원본 자동 동기화</strong><span id="actions-state" class="sync-state">첫 확인 중</span><div class="sync-heading-actions"><button id="actions-refresh" type="button" class="sync-refresh-btn">다시 확인</button><a id="actions-run-link" target="_blank" rel="noopener noreferrer" href="https://github.com/helico717/openpilot/actions/workflows/sync_upstream_model_selector.yml">GitHub에서 보기</a></div></div>
           <dl class="sync-grid">
             <div><dt>최근 실행</dt><dd id="actions-latest">미확인</dd></div>
             <div><dt>최근 예약 실행</dt><dd id="actions-scheduled">미확인</dd></div>
@@ -728,10 +616,10 @@ class CarrotTerminalCard extends HTMLElement {
           <button data-key="end" disabled>End</button>
           <button data-key="pgup" disabled>PgUp</button>
           <button data-key="pgdn" disabled>PgDn</button>
-          <button data-key="up" disabled>↑</button>
-          <button data-key="down" disabled>↓</button>
-          <button data-key="left" disabled>←</button>
-          <button data-key="right" disabled>→</button>
+          <button data-key="up" aria-label="위" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5"/></svg></button>
+          <button data-key="down" aria-label="아래" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-5.5-5.5L12 19l5.5-5.5"/></svg></button>
+          <button data-key="left" aria-label="왼쪽" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m5.5-5.5L5 12l5.5 5.5"/></svg></button>
+          <button data-key="right" aria-label="오른쪽" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5.5-5.5L19 12l-5.5 5.5"/></svg></button>
         </div>
         <div id="message">관리자만 연결할 수 있습니다.</div>
       </ha-card>`;
