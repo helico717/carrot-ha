@@ -11,6 +11,7 @@
   - 모바일 섹션 간격 56px→32px 등 여백 축소.
 - 오픈파일럿 사용 통계(`carrot-assist-stats.js`): 최장 연속 기록 아래의 시각·해제 횟수 문구('11월 15일(일) 19:54 → 22:08 · 해제 604회' 등)를 뺌. 기록이 없거나 불러오는 중일 때의 안내는 유지.
 - 테스트: 통계·주행 표시 테스트를 새 문구에 맞춰 수정. 대시보드 테스트 188건 중 175건 통과, 실패 13건은 수정 전 HEAD와 같은 목록(수정 전 실패 2건은 이번에 통과). 프리뷰에서 모바일 다크·라이트 화면과 값 잘림 없음을 확인. 실제 iPhone 화면은 사용자 확인 필요.
+- 배포: `main` 커밋 `4f0fe91` 푸시. HA 서버의 4개 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/4f0fe91/before/`에 백업한 뒤 반영. SHA256 일치(carrot-assist-stats.js bfe67de6, carrot-dashboard-ko.js 76359dbd, carrot-dashboard-en.js ec7d358e, carrot-flow-css.js c97ec263). 프런트엔드 버전 0.9.2-8df9be5d81b0. 재시작 불필요(새로고침).
 
 ## 2026-12-30 — 위치 탭에서 주차 주소가 설정 창 위에 겹쳐 보이던 문제 수정
 
