@@ -12,6 +12,7 @@ import math
 from pathlib import Path
 import re
 import shutil
+import time
 
 SEGMENT = re.compile(r'^[A-Za-z0-9_|.-]{1,96}--[0-9]{1,6}$')
 CHUNK = 256 * 1024
@@ -19,6 +20,7 @@ JSON_FILES = ('hud.json.gz', 'pt.json.gz', 'info.json.gz')
 FILES = (*JSON_FILES, 'qcamera.mp4')
 MAX_FILE = {'hud.json.gz': 16 << 20, 'pt.json.gz': 4 << 20, 'info.json.gz': 4 << 20, 'qcamera.mp4': 64 << 20}
 MAX_JSON = 96 << 20
+KEEP_DAYS = 14  # the device sends no older ones either
 LIMIT_BYTES = 20 << 30  # about 130 hours
 MIN_FREE_BYTES = 10 << 30
 STEP_S = 5  # resolution of the speed overview
@@ -110,6 +112,7 @@ class ReplayStore:
                 self.index[directory.name] = saved.get(directory.name) or self.row(directory)
             except (OSError, ValueError, KeyError):
                 continue  # incomplete: the device sends it again
+        self.expire()
         if self.index != saved:
             self.save()
 
@@ -181,8 +184,17 @@ class ReplayStore:
         shutil.rmtree(target, ignore_errors=True)
         directory.replace(target)
         self.index[name] = self.row(target)
+        self.expire()
         self.retain()
         self.save()
+
+    def expire(self):
+        oldest = (time.time() - KEEP_DAYS * 86400) * 1000
+        names = [name for name, row in self.index.items() if row[0] + row[1] * 1000 < oldest]
+        for name in names:
+            del self.index[name]
+            shutil.rmtree(self.segments / name, ignore_errors=True)
+        return bool(names)
 
     def retain(self):
         """Remove whole drives, oldest first."""
@@ -202,6 +214,8 @@ class ReplayStore:
                 return
 
     def listing(self):
+        if self.expire():
+            self.save()
         return sorted([name, *row[:4]] for name, row in self.index.items())
 
     def drive(self, start_ms, end_ms):

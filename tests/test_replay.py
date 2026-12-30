@@ -7,8 +7,10 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import time
 import types
 import unittest
+import unittest.mock
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
@@ -35,7 +37,7 @@ def load():
 
 
 store, http = load()
-START = 1_790_000_000_000
+START = int(time.time() - 3 * 86400) * 1000
 TOKEN = 't' * 40
 
 
@@ -111,6 +113,17 @@ class StoreTest(unittest.TestCase):
         self.put('newer--0', files(200))
         self.assertEqual(sorted(self.store.index), ['new--0', 'newer--0'])
         self.assertFalse((self.root / 'segments/old--0').exists())
+
+    def test_only_two_weeks_are_kept(self):
+        day = 24 * 60
+        self.put('past--0', files(-12 * day))
+        self.assertEqual(self.store.index, {})
+        self.assertFalse((self.root / 'segments/past--0').exists())
+        self.put('r--0', files(-10 * day))
+        self.assertEqual([row[0] for row in self.store.listing()], ['r--0'])
+        with unittest.mock.patch.object(store.time, 'time', return_value=time.time() + 2 * 86400):
+            self.assertEqual(self.store.listing(), [])
+        self.assertEqual(store.ReplayStore(self.root).index, {})
 
     def test_no_space(self):
         self.store.min_free = 1 << 60
