@@ -266,6 +266,14 @@ async def record_location(hass,connection,msg):
     if r:await execute(hass,connection,msg,r['journal'].change_location,msg['record_id'],msg['expected_version'],msg['location'])
 
 
+@websocket_api.websocket_command({vol.Required('type'):'carrot_ha/journal/charge_memo',
+    vol.Required('entry_id'):str,vol.Required('payment_id'):str})
+@websocket_api.async_response
+async def charge_memo(hass,connection,msg):
+    r=runtime(hass,connection,msg)
+    if r:await execute(hass,connection,msg,lambda:{'memo':r['journal'].payment_memo(msg['payment_id'])})
+
+
 @websocket_api.websocket_command({vol.Required('type'):'carrot_ha/journal/location/edit_hint',
     vol.Required('entry_id'):str,vol.Required('record_id'):str})
 @websocket_api.async_response
@@ -455,7 +463,7 @@ async def location_search(hass,connection,msg):
 
 
 def register(hass):
-    for method in (entries,query,save,refuel_compare,status,purge,comparison_save,vehicle_create,vehicle_update,vehicle_delete,map_config,record_location,location_edit_hint,nearby_chargers,favorite_list,favorite_save,favorite_delete,favorite_rate,charge_rates,settings,location_search,station_lookup,nas_config,nas_action,user_default_set):websocket_api.async_register_command(hass,method)
+    for method in (entries,query,save,refuel_compare,status,purge,comparison_save,vehicle_create,vehicle_update,vehicle_delete,map_config,record_location,charge_memo,location_edit_hint,nearby_chargers,favorite_list,favorite_save,favorite_delete,favorite_rate,charge_rates,settings,location_search,station_lookup,nas_config,nas_action,user_default_set):websocket_api.async_register_command(hass,method)
 
 
 @websocket_api.websocket_command({vol.Required('type'):'carrot_ha/journal/stations/lookup',vol.Required('kind'):vol.In(['charging','refueling']),vol.Required('latitude'):vol.Coerce(float),vol.Required('longitude'):vol.Coerce(float),vol.Required('date'):str,vol.Optional('fuel',default='gasoline'):str,vol.Optional('price_only',default=False):bool})

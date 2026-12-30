@@ -318,8 +318,6 @@ const FLOW = String.raw`
 @V .o-strip .o-cell strong,@V .o-soc>b{transition:color .4s}
 @V .o-state{transition:background-color .4s,color .4s}
 @V input,@V select,@V textarea{transition:border-color .2s,box-shadow .2s,background-color .2s}
-@V .camera360-modal-root{animation:oFadeIn .3s ease both}
-@V .camera360-modal-root>*{animation:oRise .45s cubic-bezier(.2,1.2,.4,1) both}
 @media (prefers-reduced-motion:reduce){@V *,@V *::before,@V *::after{animation:none!important;transition:none!important}}
 /* Wide cards: the parking memo sits in a column beside the map, so the map keeps the screen's height. */
 @container (min-width:900px){
@@ -373,6 +371,169 @@ const FLOW = String.raw`
 @V .o-day span{font-size:9.5px}
 @V .o-day em{top:2px;right:3px}
 @V .o-days{margin-bottom:12px}
+/* Parking recording, flow design: sections without boxes, pill controls, dashboard colours.
+   Scoped under the host element so it outranks the module's own stylesheet, which is appended later. */
+:host([data-ov="flow"]) .parking-nvr-host .nvr-shell{--nv-panel:var(--o-surface);--nv-raised:color-mix(in srgb,var(--o-ink) 7%,transparent);--nv-hover:color-mix(in srgb,var(--o-ink) 5%,transparent);--nv-sunk:color-mix(in srgb,var(--o-ink) 10%,transparent);--nv-accent:var(--o-accent);--nv-red:var(--o-red);--nv-amber:var(--o-amber);--nv-mono:inherit;--line:color-mix(in srgb,var(--o-ink) 9%,transparent);gap:0}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-head-text{display:grid;gap:4px;min-width:0}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-head h2{margin:0;font-size:18px;font-weight:650;letter-spacing:-.02em;color:var(--o-ink)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-status-meta{font-size:12.5px;color:var(--o-muted)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-state{flex:none;height:28px;padding:0 11px;border-radius:999px;background:var(--nv-raised);font-size:12.5px;font-weight:650}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-state.recording{background:color-mix(in srgb,var(--o-red) 14%,transparent)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-state.reconnecting{background:color-mix(in srgb,var(--o-amber) 16%,transparent)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-actions{display:flex;gap:8px;margin-top:14px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn{height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--nv-raised);font-size:13.5px;justify-content:center}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn.icon{width:40px;padding:0;color:var(--o-muted)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn.rec{background:var(--o-ink);color:var(--o-bg)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn.rec svg{color:var(--o-red)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn.stop{background:var(--o-red);color:#fff}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-panel{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 44px;margin-top:20px;background:none;border:0;border-radius:0;overflow:visible}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-monitor-card{background:none}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-viewport{border-radius:22px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-osd{font-family:inherit;font-variant-numeric:tabular-nums}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-transport-wrap{padding:12px 2px 0;gap:8px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-tl-tick{border-left:0;padding-left:0;transform:translateX(-50%)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-tl-tick.end{border-right:0;transform:translateX(-100%)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-tl-bar,:host([data-ov="flow"]) .parking-nvr-host .nvr-tl:hover .nvr-tl-bar{top:22px;height:6px;border-radius:999px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-tl-head{top:19px;bottom:auto;height:12px;width:12px;margin-left:-6px;border-radius:50%;background:var(--o-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--o-accent) 25%,transparent)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-tl-head::before{display:none}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-tl-tip{font-family:inherit;border-radius:999px;padding:2px 8px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-ib{border-radius:999px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-ib.primary{width:42px;height:42px;background:var(--o-accent);color:#fff}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-ib.primary:hover{background:var(--o-accent)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-time b{font-family:inherit;font-weight:600}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-views{gap:2px;padding:3px;border-radius:999px;background:var(--nv-raised)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-view{height:28px;padding:0 11px;border-radius:999px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-view.active{background:color-mix(in srgb,var(--o-ink) 12%,transparent)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-select{height:34px;border-radius:999px;padding:0 26px 0 12px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-menu-pop{border:0;border-radius:14px;background:var(--o-surface-2);box-shadow:0 12px 30px rgba(0,0,0,.35)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-sidebar{border:0!important}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-sidebar-head{flex-wrap:wrap;padding:0 0 12px;gap:10px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-sidebar-head h3{font-size:18px;font-weight:650;letter-spacing:-.02em}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-sidebar-head h3 span{font-size:13px;margin-left:6px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-chips{display:flex;gap:6px;width:100%;overflow-x:auto;scrollbar-width:none}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-chips button{appearance:none;flex:none;height:30px;padding:0 13px;border:0;border-radius:999px;background:var(--nv-raised);color:var(--o-muted);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background-color .2s,color .2s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-chips button[aria-pressed="true"]{background:var(--o-ink);color:var(--o-bg)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-clip-scroll{padding:0}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-day{padding:12px 2px 6px;font-size:12px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row{padding:8px;border-radius:14px;column-gap:12px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row.selected{background:color-mix(in srgb,var(--o-ink) 4.5%,transparent)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-thumb{border-radius:10px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-thumb .d{font-family:inherit;font-variant-numeric:tabular-nums;border-radius:999px;padding:1px 6px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row-time{font-size:15px;font-weight:600}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-mini{border-radius:999px;width:28px;height:28px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-confirm button{border-radius:999px;padding:5px 12px}
+@container (max-width:780px){
+  :host([data-ov="flow"]) .parking-nvr-host .nvr-panel{grid-template-columns:1fr}
+  :host([data-ov="flow"]) .parking-nvr-host .nvr-sidebar{margin-top:32px}
+  :host([data-ov="flow"]) .parking-nvr-host .nvr-clip-scroll{max-height:none!important}
+}
+@container (max-width:640px){
+  :host([data-ov="flow"]) .parking-nvr-host .nvr-views{order:-1}
+}
+
+:host([data-ov="flow"]) .parking-nvr-host .nvr-actions .nvr-btn{flex:1}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn{transition:transform .18s cubic-bezier(.2,.8,.2,1),background-color .2s,color .2s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn:active:not(:disabled),:host([data-ov="flow"]) .parking-nvr-host .nvr-chips button:active,:host([data-ov="flow"]) .parking-nvr-host .nvr-ib:active,:host([data-ov="flow"]) .parking-nvr-host .nvr-view:active{transform:scale(.95)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-view,:host([data-ov="flow"]) .parking-nvr-host .nvr-ib{transition:transform .18s cubic-bezier(.2,.8,.2,1),background-color .2s,color .2s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row{transition:background-color .2s,transform .18s cubic-bezier(.2,.8,.2,1)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row:active{transform:scale(.985)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row.just-selected{animation:nvrSel .45s cubic-bezier(.2,.8,.2,1)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row.just-selected .nvr-thumb{animation:nvrThumb .45s cubic-bezier(.2,.8,.2,1)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row .nvr-thumb{transition:box-shadow .2s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row.selected .nvr-thumb{box-shadow:0 0 0 2px var(--o-accent)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row.locked .nvr-thumb::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px var(--o-amber);pointer-events:none}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row.selected.locked .nvr-thumb{box-shadow:0 0 0 2px var(--o-accent)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-lock{width:30px;height:30px;transition:background-color .25s,color .25s,transform .18s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-lock.on{background:color-mix(in srgb,var(--o-amber) 18%,transparent);color:var(--o-amber)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-lock.on:hover{background:color-mix(in srgb,var(--o-amber) 26%,transparent);color:var(--o-amber)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-lock.pulse{animation:nvrLock .5s cubic-bezier(.2,.9,.3,1.4)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-lock.pulse svg{animation:nvrLockIc .5s cubic-bezier(.2,.9,.3,1.4)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row-sub .lk.on{gap:4px;align-items:center;height:20px;padding:0 8px 0 6px;border-radius:999px;background:color-mix(in srgb,var(--o-amber) 15%,transparent);color:var(--o-amber);font-size:11.5px;font-weight:650}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row-sub .lk.on svg{width:12px;height:12px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row-sub .lk.pulse{animation:nvrChip .35s cubic-bezier(.2,.8,.2,1)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-row-actions .danger{animation:nvrFade .25s ease-out}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-list-anim .nvr-row,:host([data-ov="flow"]) .parking-nvr-host .nvr-list-anim .nvr-day,:host([data-ov="flow"]) .parking-nvr-host .nvr-list-anim .nvr-list-empty{animation:nvrUp .32s cubic-bezier(.2,.8,.2,1) both}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-head,:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-actions,:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-monitor-card,:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-sidebar-head,:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-clip-scroll>*{animation:nvrUp .45s cubic-bezier(.2,.8,.2,1) both}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-actions{animation-delay:.04s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-monitor-card{animation-delay:.08s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-sidebar-head{animation-delay:.12s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-clip-scroll>*:nth-child(1){animation-delay:.15s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-clip-scroll>*:nth-child(2){animation-delay:.18s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-clip-scroll>*:nth-child(3){animation-delay:.21s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-enter .nvr-clip-scroll>*:nth-child(n+4){animation-delay:.24s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-list-anim>*:nth-child(2){animation-delay:.03s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-list-anim>*:nth-child(3){animation-delay:.06s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-list-anim>*:nth-child(n+4){animation-delay:.09s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-state i{transition:background-color .3s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-state.recording i{animation:nvrRec 1.4s ease-in-out infinite}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-set-overlay.anim{animation:nvrFade .22s ease-out}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-set-overlay.anim .nvr-set-modal{animation:nvrSheet .34s cubic-bezier(.2,.8,.2,1)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-picker.step .nvr-set-body{animation:nvrStep .26s cubic-bezier(.2,.8,.2,1)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-set-modal{border:0;border-radius:24px;background:var(--o-surface-2,var(--o-surface))}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-set-pill{border-radius:999px;transition:background-color .2s,color .2s,transform .18s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-set-pill:active{transform:scale(.95)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-switch,:host([data-ov="flow"]) .parking-nvr-host .nvr-switch::after{transition:background-color .25s,transform .25s cubic-bezier(.2,.8,.2,1)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-pick-item{transition:background-color .18s,transform .18s}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-pick-item:active:not(.static){transform:scale(.985)}
+@keyframes nvrUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes nvrFade{from{opacity:0}to{opacity:1}}
+@keyframes nvrSel{0%{background-color:transparent}100%{background-color:color-mix(in srgb,var(--o-ink) 4.5%,transparent)}}
+@keyframes nvrThumb{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:none}}
+@keyframes nvrLock{0%{transform:scale(1)}35%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes nvrLockIc{0%{transform:translateY(0) rotate(0)}30%{transform:translateY(-2px) rotate(-12deg)}60%{transform:rotate(8deg)}100%{transform:none}}
+@keyframes nvrChip{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+@keyframes nvrRec{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes nvrSheet{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes nvrStep{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){:host([data-ov="flow"]) .parking-nvr-host *{animation:none!important;transition:none!important}}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn:disabled{opacity:.38;cursor:not-allowed}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn.rec:disabled svg{color:currentColor}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-state.offline{color:var(--o-muted)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-state.offline i{background:var(--o-muted)}
+/* Parking recording: the tab-change cue reaches the pieces inside the module, not only its outer block. */
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .o-main>.parking-nvr-host>*{animation:none}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-head{animation:oRise .6s cubic-bezier(.2,1,.3,1) both;animation-delay:90ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-actions .nvr-btn:nth-child(1){animation:oPopIn .55s cubic-bezier(.2,1.3,.4,1) both;animation-delay:145ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-actions .nvr-btn:nth-child(2){animation:oPopIn .55s cubic-bezier(.2,1.3,.4,1) both;animation-delay:200ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-actions .nvr-btn:nth-child(3){animation:oPopIn .55s cubic-bezier(.2,1.3,.4,1) both;animation-delay:255ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-viewport{animation:oRise .6s cubic-bezier(.2,1,.3,1) both;animation-delay:310ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-transport-wrap{animation:oRise .6s cubic-bezier(.2,1,.3,1) both;animation-delay:365ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-controls-row{animation:oRise .6s cubic-bezier(.2,1,.3,1) both;animation-delay:420ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-sidebar-head h3{animation:oRise .6s cubic-bezier(.2,1,.3,1) both;animation-delay:475ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-chips button:nth-child(1){animation:oPopIn .55s cubic-bezier(.2,1.3,.4,1) both;animation-delay:530ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-chips button:nth-child(2){animation:oPopIn .55s cubic-bezier(.2,1.3,.4,1) both;animation-delay:563ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-chips button:nth-child(3){animation:oPopIn .55s cubic-bezier(.2,1.3,.4,1) both;animation-delay:596ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-chips button:nth-child(4){animation:oPopIn .55s cubic-bezier(.2,1.3,.4,1) both;animation-delay:629ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-clip-scroll>*:nth-child(1){animation:oRise .6s cubic-bezier(.2,1,.3,1) both;animation-delay:640ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-clip-scroll>*:nth-child(2){animation:oRise .6s cubic-bezier(.2,1,.3,1) both;animation-delay:695ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-clip-scroll>*:nth-child(3){animation:oRise .6s cubic-bezier(.2,1,.3,1) both;animation-delay:750ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-clip-scroll>*:nth-child(4){animation:oRise .6s cubic-bezier(.2,1,.3,1) both;animation-delay:805ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-clip-scroll>*:nth-child(n+5){animation:oRise .6s cubic-bezier(.2,1,.3,1) both;animation-delay:860ms}
+:host([data-ov="flow"][data-enter]:not([data-enter="day"])) .parking-nvr-host .nvr-viewport{animation:nvrZoomIn .7s cubic-bezier(.2,1,.3,1) both;animation-delay:310ms}
+@keyframes nvrZoomIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+/* One button system for the flow design: pill shape, no outline, three sizes (S 30 / M 32 / L 40).
+   primary = accent fill, secondary = ink tint, danger = red tint, success = green fill. */
+@V .charge-payment-pill{height:30px;padding:0 12px;border:0;border-radius:999px;background:color-mix(in srgb,var(--o-ink) 8%,transparent);color:var(--o-ink);font-size:12.5px;font-weight:650;transition:background-color .2s,transform .16s}
+@V .charge-payment-pill:hover{background:color-mix(in srgb,var(--o-ink) 13%,transparent)}
+@V .charge-payment-pill.needs-input{background:var(--o-accent);color:#fff}
+@V .charge-payment-pill:active,@V .kc-save:active,@V .o-memo-acts button:active,@V .charge-delete-action:active{transform:scale(.95)}
+@V .charge-delete-action:not([hidden]){height:30px;padding:0 13px;align-items:center;border-radius:999px;font-weight:650}
+@V .kc-save{height:32px;padding:0 14px;border-radius:999px;transition:filter .2s,transform .16s}
+@V .kc-save:hover{filter:brightness(1.08)}
+@V .o-memo-acts button{height:32px;padding:0 13px;border-radius:999px;font-weight:650}
+@V .o-more{border-radius:999px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-confirm button{height:30px;padding:0 13px;border:0;border-radius:999px;font-weight:650}
+/* Pop-overs: open and close with a short scale-and-fade. */
+@keyframes oPopOut{to{opacity:0;transform:scale(.92) translateY(-4px)}}
+@V .o-settings.is-closing .o-settings-pop{animation:oPopOut .17s ease-in both;transform-origin:top right}
+@V .vc-pop:not([hidden]){animation:oPopIn .32s cubic-bezier(.2,1.3,.4,1) both;transform-origin:top right}
+@V .vc-pop.is-closing{animation:oPopOut .16s ease-in both}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-menu[open] .nvr-menu-pop{animation:oPopIn .3s cubic-bezier(.2,1.3,.4,1) both;transform-origin:bottom right}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-menu.is-closing .nvr-menu-pop{animation:oPopOut .17s ease-in both}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-set-overlay.closing{animation:nvrFade .2s ease-in reverse both}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-set-overlay.closing .nvr-set-modal{animation:nvrSheet .2s ease-in reverse both}
+@media (prefers-reduced-motion:reduce){@V .o-settings-pop,@V .vc-pop{animation:none!important}}
 /* Compact summary row: four small figures in one tinted band (trip under the map, charge at the bottom). */
 @V .o-strip.o-mini{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:11px 0;border-radius:16px!important;background:color-mix(in srgb,var(--o-ink) 5%,transparent)!important}
 @V .o-strip.o-mini .o-cell{gap:3px;padding:0 12px!important;border-left:0!important}
@@ -443,6 +604,35 @@ const dialogVariant = {
 ${D('flow')} .ccd-kv-card,${D('flow')} .ccd-loc-box{border:0;border-radius:0;padding-inline:0;background:transparent}
 ${D('flow')} .ccd-input-wrap{border-width:0 0 2px;border-radius:0;background:transparent}
 ${D('flow')} .ccd-soc-title{font-size:40px}
-${D('flow')} .ccd-head,${D('flow')} .ccd-foot{border:0}`,
+${D('flow')} .ccd-head,${D('flow')} .ccd-foot{border:0}
+${D('flow')}{--d-close-ms:200}
+${D('flow')}.is-closing{animation:ccdOut .2s ease-in both!important}
+${D('flow')}.is-closing::backdrop{animation:ccdFade .2s ease-in reverse both}
+${D('flow')} .ccd-btn{height:40px;padding:0 18px;border:0;border-radius:999px;background:color-mix(in srgb,var(--d-ink) 9%,transparent);color:var(--d-ink);font-size:13.5px;font-weight:650;transition:background-color .25s,color .25s,filter .2s,transform .16s}
+${D('flow')} .ccd-btn:hover:not(:disabled){background:color-mix(in srgb,var(--d-ink) 14%,transparent)}
+${D('flow')} .ccd-btn:active:not(:disabled),${D('flow')} .ccd-pill-btn:active:not(:disabled),${D('flow')} .ccd-close:active{transform:scale(.95)}
+${D('flow')} .ccd-btn.primary{background:var(--d-blue);color:#fff}
+${D('flow')} .ccd-btn.primary:hover:not(:disabled){background:var(--d-blue);filter:brightness(1.08)}
+${D('flow')} .ccd-btn.danger{background:color-mix(in srgb,#ef4444 14%,transparent);color:#ef4444}
+${D('flow')} .ccd-btn.primary.loading,${D('flow')}[data-theme="light"] .ccd-btn.primary.loading{background:var(--d-blue-soft);color:var(--d-blue);border:0}
+${D('flow')} .ccd-btn.danger.loading{background:color-mix(in srgb,#ef4444 14%,transparent);border:0}
+${D('flow')} .ccd-btn.primary.done,${D('flow')} .ccd-btn.danger.done,${D('flow')}[data-theme="light"] .ccd-btn.primary.done{background:#16a34a;color:#fff;border:0;animation:ccdDone .45s cubic-bezier(.2,1.3,.4,1)}
+${D('flow')} .ccd-btn.done .ccd-progress-fill{background:transparent!important}
+${D('flow')} .ccd-btn.done .ccd-check-icon{color:#fff}
+${D('flow')} .ccd-pill-btn,${D('flow')} .ccd-close{height:32px;padding:0 13px;border:0;border-radius:999px;background:color-mix(in srgb,var(--d-ink) 9%,transparent);color:var(--d-ink);font-size:12.5px;font-weight:650;transition:background-color .2s,transform .16s}
+${D('flow')} .ccd-pill-btn:hover:not(:disabled),${D('flow')} .ccd-close:hover{background:color-mix(in srgb,var(--d-ink) 14%,transparent);border:0}
+${X('flow')}{border:0!important;border-radius:24px!important}
+${X('flow')}[open]{animation:ccdIn .38s cubic-bezier(.2,1.25,.4,1) both}
+${X('flow')}[open]::backdrop{animation:ccdFade .3s ease both}
+${X('flow')}.is-closing{--d-close-ms:200;animation:ccdOut .2s ease-in both}
+${X('flow')}{--d-close-ms:200}
+${X('flow')} button{height:40px;padding:0 18px;border:0;border-radius:999px;background:rgba(255,255,255,.09);font-weight:650;transition:filter .2s,transform .16s}
+${X('flow')} button:active{transform:scale(.95)}
+${X('flow')} button.confirm{background:#e5484d}
+@keyframes ccdIn{from{opacity:0;transform:translateY(24px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes ccdOut{to{opacity:0;transform:translateY(16px) scale(.96)}}
+@keyframes ccdFade{from{opacity:0}to{opacity:1}}
+@keyframes ccdDone{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){dialog.carrot-ov-delete,dialog.carrot-charge-dialog{animation:none!important}}`,
 };
 export const DIALOGS_CSS = ['base', 'flow'].map(v => dialogBase(v) + (dialogVariant[v] || '')).join('\n');

@@ -15,6 +15,10 @@ const dependencyURL = name => {
   return url.href;
 };
 
+// Folder explorer for the save location. HA does not serve folder lists yet (storage/roots, browse,
+// mkdir, discover, mount), so it stays off and the NAS path is typed; the preview turns it on.
+const FOLDER_PICKER = Boolean(globalThis.__carrotFolderPicker);
+
 const PRESETS = [
   { id: 1800, ko: '30분', en: '30m' },
   { id: 3600, ko: '1시간', en: '1h' },
@@ -82,6 +86,8 @@ const I = {
   dot: '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>',
   stop: '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>',
   live: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/></svg>',
+  cog: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  lockFill: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M7 11V8a5 5 0 0 1 10 0v3h.5A1.5 1.5 0 0 1 19 12.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-7A1.5 1.5 0 0 1 6.5 11zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>',
   gear: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13a.6.6 0 0 0 .9.5l10.2-6.5a.6.6 0 0 0 0-1L8.9 5a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>',
   pause: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1" fill="currentColor"/></svg>',
@@ -95,6 +101,13 @@ const I = {
   trash: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>',
   list: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></svg>',
   close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  folder: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
+  nasbox: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8h7M8.5 11.5h7"/><circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none"/></svg>',
+  hdd: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><circle cx="16.5" cy="12" r="1" fill="currentColor" stroke="none"/><path d="M7 12h5"/></svg>',
+  chevR: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>',
+  chevL: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  search: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>',
   camera: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3"/></svg>',
 };
 
@@ -273,6 +286,48 @@ export const PARKING_NVR_CSS = `
   .nvr-set-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .nvr-set-toggle p{margin:3px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
   .nvr-err{padding:10px 12px;border-radius:10px;background:rgba(240,82,82,.12);color:var(--nv-red);font-size:12.5px}
+
+  /* storage location + folder explorer */
+  .nvr-set-pills.two .nvr-set-pill{flex:1 1 0}
+  .nvr-loc{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--nv-raised)}
+  .nvr-loc.off em{color:var(--nv-amber)}
+  .nvr-loc-ic{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--nv-sunk);color:var(--ink)}
+  .nvr-loc-ic.f{color:var(--nv-accent);background:color-mix(in srgb,var(--nv-accent) 14%,transparent)}
+  .nvr-loc-txt{display:grid;gap:2px;min-width:0;text-align:left}
+  .nvr-loc-txt b{font-size:13.5px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nvr-loc-txt small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nvr-loc em{font-style:normal;font-size:11.5px;color:var(--muted);white-space:nowrap}
+  .nvr-btn.nvr-pick-btn{justify-content:center;width:100%}
+  .nvr-btn.primary{background:var(--nv-accent);border-color:var(--nv-accent);color:#fff}
+  .nvr-btn.sm{height:30px;padding:0 12px;font-size:12.5px}
+  .nvr-picker .nvr-set-head{gap:6px;padding-left:10px}
+  .nvr-picker .nvr-set-head strong{flex:1}
+  .nvr-picker .nvr-set-body{gap:6px;padding-bottom:0}
+  .nvr-pick-sec{display:flex;align-items:center;gap:8px;margin:10px 2px 2px;font-size:11.5px;font-weight:650;color:var(--muted)}
+  .nvr-pick-spin{font-weight:500}
+  .nvr-pick-list{display:grid;gap:2px}
+  .nvr-pick-item{appearance:none;display:grid;grid-template-columns:36px minmax(0,1fr) auto auto;align-items:center;gap:10px;width:100%;padding:8px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  .nvr-pick-item:hover:not(.static){background:var(--nv-hover)}
+  .nvr-pick-item>svg{color:var(--muted)}
+  .nvr-pick-item.static{cursor:default}
+  .nvr-pick-item.add{grid-template-columns:36px 1fr}
+  .nvr-pick-item.add b{color:var(--nv-accent)}
+  .nvr-pick-item.new{grid-template-columns:36px minmax(0,1fr) auto auto}
+  .nvr-pick-item em{font-style:normal;font-size:11.5px;color:var(--muted);white-space:nowrap}
+  .nvr-pick-empty{padding:18px 8px;text-align:center;font-size:12.5px;color:var(--muted)}
+  .nvr-pick-note{margin:4px 2px 6px;font-size:12px;line-height:1.55;color:var(--muted)}
+  .nvr-pick-err{margin:0 18px 6px}
+  .nvr-crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin:2px 0 6px}
+  .nvr-crumbs button{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:600;padding:4px 8px;border-radius:999px;cursor:pointer}
+  .nvr-crumbs button:hover{background:var(--nv-hover);color:var(--ink)}
+  .nvr-crumbs button[aria-current]{background:var(--nv-raised);color:var(--ink)}
+  .nvr-crumbs i{display:inline-flex;color:var(--muted);opacity:.6}
+  .nvr-crumbs i svg{width:12px;height:12px}
+  .nvr-pick-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 0 16px}
+  .nvr-pick-foot.sticky{position:sticky;bottom:0;margin-top:6px;border-top:1px solid var(--line);background:var(--nv-panel)}
+  .nvr-pick-path{flex:1;min-width:0;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nvr-field{display:grid;gap:6px;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--ink)}
+  .nvr-field .nvr-set-input{height:38px;font-family:inherit;font-size:13px}
 `;
 
 export class ParkingNvrController {
@@ -341,6 +396,7 @@ export class ParkingNvrController {
       rootNode.appendChild(st);
     }
     if (this.rootEl.parentNode !== hostEl) {
+      this._entered = false;
       hostEl.textContent = '';
       hostEl.appendChild(this.rootEl);
     }
@@ -475,6 +531,7 @@ export class ParkingNvrController {
     if (status === 'reconnecting' && active) {
       return { cls: 'reconnecting', label: ko ? '연결 끊김' : 'Connection lost', meta: ko ? `${active.reconnect_elapsed_s}초째 재연결 중 · 직전까지 저장됨` : `Reconnecting for ${active.reconnect_elapsed_s}s · saved up to the drop` };
     }
+    if (!st?.camera_ready) return { cls: 'offline', label: ko ? '오프라인' : 'Offline', meta: ko ? '콤마 연결 안 됨' : 'Comma not connected' };
     return { cls: 'idle', label: ko ? '대기' : 'Standby', meta: `${target} · ${cap}` };
   }
 
@@ -518,6 +575,7 @@ export class ParkingNvrController {
       return await this.card._hass.callApi('POST', `carrot_ha/v1/parking_recordings/${id}${path}`, body);
     } catch (err) {
       this.error = err?.body?.error || err?.message || 'Request failed';
+      if (this.picker) this.picker.error = this.error;
       this.render();
       return null;
     }
@@ -668,18 +726,19 @@ export class ParkingNvrController {
     const confirm = attr === 'data-nvr-clip' && this.confirmDelId === c.id;
     const thumb = this._thumbs.get(c.id);
     return `
-      <div class="nvr-row ${sel ? 'selected' : ''}" ${attr}="${esc(c.id)}">
+      <div class="nvr-row ${sel ? 'selected' : ''} ${c.locked ? 'locked' : ''} ${this._justSelected === c.id ? 'just-selected' : ''}" ${attr}="${esc(c.id)}">
         <div class="nvr-thumb ${c.end_reason === 'poweroff' ? 'poweroff' : ''}" data-thumb="${esc(c.id)}">${thumb ? `<img class="ok" alt="" src="${thumb}">` : ''}<span class="d">${fmtClock(c.duration_s)}</span></div>
         <div class="nvr-row-body">
         <div class="nvr-row-main"><span class="nvr-row-time">${time}</span>
           ${attr === 'data-nvr-clip' ? `<span class="nvr-row-actions">
-            <button type="button" class="nvr-mini ${c.locked ? 'on' : ''}" data-nvr-lock="${esc(c.id)}" title="${c.locked ? (ko ? '잠금 해제' : 'Unlock') : (ko ? '잠금 (자동 정리에서 제외)' : 'Lock')}">${c.locked ? I.unlock : I.lock}</button>
-            <button type="button" class="nvr-mini danger" data-nvr-del="${esc(c.id)}" ${c.locked ? 'disabled' : ''} title="${c.locked ? (ko ? '잠금을 해제해야 지울 수 있습니다' : 'Unlock to delete') : (ko ? '삭제' : 'Delete')}">${I.trash}</button>
+            ${this.card?.dataset?.ov === 'flow' ? `<button type="button" class="nvr-mini nvr-lock ${c.locked ? 'on' : ''} ${this._lockPulse === c.id ? 'pulse' : ''}" data-nvr-lock="${esc(c.id)}" aria-pressed="${c.locked ? 'true' : 'false'}" title="${c.locked ? (ko ? '잠금됨 · 눌러서 해제' : 'Locked · tap to unlock') : (ko ? '잠금 (자동 삭제·삭제에서 보호)' : 'Lock (protect from deletion)')}">${c.locked ? I.lockFill : I.unlock}</button>
+            ${c.locked ? '' : `<button type="button" class="nvr-mini danger" data-nvr-del="${esc(c.id)}" title="${ko ? '삭제' : 'Delete'}">${I.trash}</button>`}` : `<button type="button" class="nvr-mini ${c.locked ? 'on' : ''}" data-nvr-lock="${esc(c.id)}" title="${c.locked ? (ko ? '잠금 해제' : 'Unlock') : (ko ? '잠금 (자동 정리에서 제외)' : 'Lock')}">${c.locked ? I.unlock : I.lock}</button>
+            <button type="button" class="nvr-mini danger" data-nvr-del="${esc(c.id)}" ${c.locked ? 'disabled' : ''} title="${c.locked ? (ko ? '잠금을 해제해야 지울 수 있습니다' : 'Unlock to delete') : (ko ? '삭제' : 'Delete')}">${I.trash}</button>`}
           </span>` : ''}
         </div>
         <div class="nvr-row-sub">
           <span>${fmtSize(c.size_bytes)}</span>${storage}
-          ${c.locked ? `<span class="lk" title="${ko ? '잠금됨 · 자동 정리에서 제외' : 'Locked'}">${I.lock}</span>` : ''}
+          ${c.locked ? (this.card?.dataset?.ov === 'flow' ? `<span class="lk on ${this._lockPulse === c.id ? 'pulse' : ''}">${I.lockFill}${ko ? '잠금됨' : 'Locked'}</span>` : `<span class="lk" title="${ko ? '잠금됨 · 자동 정리에서 제외' : 'Locked'}">${I.lock}</span>`) : ''}
         </div>
         ${notes ? `<div class="nvr-row-sub">${notes}</div>` : ''}
         </div>
@@ -732,6 +791,8 @@ export class ParkingNvrController {
     const wasFullscreen = this.fullscreen;
     if (this._fsPortal) this._teardownPortal();
     const ko = this.lang !== 'en';
+    // The new dashboard design ("flow") gets its own header, filter chips and storage band; classic keeps the old layout.
+    const flow = this.card?.dataset?.ov === 'flow';
     const st = this.state;
     const status = st?.status || 'idle';
     const settings = st?.settings || { preset_seconds: 72000, storage_target: 'local', local_path: '/media/carrot_ha/parking_recordings', nas_path: '', fifo_enabled: false };
@@ -786,8 +847,18 @@ export class ParkingNvrController {
     const fsTitle = this.fullscreen ? (ko ? '전체화면 닫기 (Esc)' : 'Exit fullscreen (Esc)') : (ko ? '전체화면' : 'Fullscreen');
 
     this.host.innerHTML = `
-      <div class="nvr-shell">
+      <div class="nvr-shell ${flow && !this._entered && st ? 'nvr-enter' : ''}">
         ${this.error ? `<div class="nvr-err">${esc(this.error)}</div>` : ''}
+        ${flow ? `
+        <div class="nvr-head">
+          <div class="nvr-head-text"><h2>${ko ? '주차 녹화' : 'Parking recording'}</h2><span class="nvr-status-meta">${line.meta}</span></div>
+          <span class="nvr-state ${line.cls}"><i></i>${line.label}</span>
+        </div>
+        <div class="nvr-actions">
+          ${recBtn}
+          <button type="button" class="nvr-btn" data-nvr="open-live360" ${cameraReady ? '' : 'disabled'}>${I.live}${ko ? '실시간 보기' : 'Live view'}</button>
+          <button type="button" class="nvr-btn" data-nvr="open-settings">${I.cog}${ko ? '설정' : 'Settings'}</button>
+        </div>` : `
         <div class="nvr-status">
           <div class="nvr-status-text"><span class="nvr-state ${line.cls}"><i></i>${line.label}</span><span class="nvr-status-meta">${line.meta}</span></div>
           <div class="nvr-status-actions">
@@ -795,7 +866,7 @@ export class ParkingNvrController {
             <button type="button" class="nvr-btn ghost" data-nvr="open-settings">${I.gear}${ko ? '설정' : 'Settings'}</button>
             ${recBtn}
           </div>
-        </div>
+        </div>`}
 
         <div class="nvr-panel">
           <section class="nvr-monitor-card" id="nvrMonitorCard">
@@ -854,39 +925,53 @@ export class ParkingNvrController {
           <aside class="nvr-sidebar">
             <div class="nvr-sidebar-head">
               <h3>${ko ? '녹화 기록' : 'Recordings'}<span>${clips.length}</span></h3>
-              <select class="nvr-select" data-nvr="filter" aria-label="${ko ? '필터' : 'Filter'}">
+              ${flow ? `<div class="nvr-chips" role="group" aria-label="${ko ? '필터' : 'Filter'}">${[['all', ko ? '전체' : 'All'], ['locked', ko ? '잠금' : 'Locked'], ['poweroff', ko ? '전원 꺼짐' : 'Power off'], ['recovered', ko ? '연결 끊김' : 'Dropouts']].map(([k, l]) => `<button type="button" data-nvr-filter="${k}" aria-pressed="${this.filter === k}">${l}</button>`).join('')}</div>` : `<select class="nvr-select" data-nvr="filter" aria-label="${ko ? '필터' : 'Filter'}">
                 <option value="all" ${this.filter === 'all' ? 'selected' : ''}>${ko ? '전체' : 'All'}</option>
                 <option value="locked" ${this.filter === 'locked' ? 'selected' : ''}>${ko ? '잠금' : 'Locked'}</option>
                 <option value="poweroff" ${this.filter === 'poweroff' ? 'selected' : ''}>${ko ? '전원 꺼짐' : 'Power off'}</option>
                 <option value="recovered" ${this.filter === 'recovered' ? 'selected' : ''}>${ko ? '연결 끊김' : 'Dropouts'}</option>
-              </select>
+              </select>`}
             </div>
-            <div class="nvr-clip-scroll">
+            <div class="nvr-clip-scroll ${this._listAnim ? 'nvr-list-anim' : ''}">
               ${filtered.length ? this._listHtml(filtered, clip?.id, ko, 'data-nvr-clip') : `<div class="nvr-list-empty">${clips.length ? (ko ? '조건에 맞는 영상이 없습니다.' : 'Nothing matches this filter.') : (ko ? '녹화하면 여기에 쌓입니다.' : 'Recordings will appear here.')}</div>`}
             </div>
-            <div class="nvr-sidebar-foot">
+            ${flow ? '' : `<div class="nvr-sidebar-foot">
               <div style="flex:1">
                 <div style="display:flex;justify-content:space-between;gap:8px"><span>${fmtSize(totalBytes)} ${ko ? '사용' : 'used'}</span><span>${storageInfo?.available ? `${fmtSize(storageInfo.free_bytes)} ${ko ? '남음' : 'free'}` : ''}</span></div>
                 ${storageInfo?.available ? `<div class="nvr-meter"><i style="width:${Math.min(100, totalBytes / Math.max(1, totalBytes + Number(storageInfo.free_bytes || 0)) * 100).toFixed(1)}%"></i></div>` : ''}
                 <div style="margin-top:6px">${settings.storage_target === 'nas' ? 'NAS' : (ko ? 'HA 로컬' : 'HA local')} · ${settings.fifo_enabled ? (ko ? `${settings.fifo_limit_gb} GB 넘으면 오래된 것부터 삭제` : `Oldest deleted past ${settings.fifo_limit_gb} GB`) : (ko ? '자동 삭제 안 함' : 'No auto-delete')}</div>
               </div>
-            </div>
+            </div>`}
           </aside>
         </div>
 
         ${this.settingsOpen ? this._settingsModalHtml(settings, st?.storage || {}, ko) : ''}
       </div>
     `;
+    if (st) this._entered = true;
     this._bindEvents(clip);
     this._loadThumbs();
     if (wasFullscreen) this.setFullscreen(true);
   }
 
+  // Where recordings go: pick HA local or a NAS, then browse folders like a file explorer (open, create; never delete).
   _settingsModalHtml(settings, storage, ko) {
-    const free = s => s?.available ? `${fmtSize(s.free_bytes)} ${ko ? '남음' : 'free'}` : (ko ? '연결 안 됨' : 'Not connected');
+    if (this.picker) return this._pickerModalHtml(settings, ko);
     const nas = settings.storage_target === 'nas';
+    const info = nas ? storage.nas : storage.local;
+    const path = nas ? settings.nas_path : settings.local_path;
+    const free = s => s?.available ? `${fmtSize(s.free_bytes)} ${ko ? '남음' : 'free'}` : (ko ? '연결 안 됨' : 'Not connected');
+    const shown = path ? path.split('/').filter(Boolean) : [];
+    const loc = path ? `
+      <div class="nvr-loc ${info?.available ? '' : 'off'}">
+        <span class="nvr-loc-ic">${nas ? I.nasbox : I.hdd}</span>
+        <span class="nvr-loc-txt"><b>${esc(shown.at(-1) || path)}</b><small>${esc(path)}</small></span>
+        <em>${free(info)}</em>
+      </div>` : `
+      <div class="nvr-loc off"><span class="nvr-loc-ic">${I.nasbox}</span><span class="nvr-loc-txt"><b>${ko ? 'NAS 폴더를 아직 고르지 않았습니다' : 'No NAS folder chosen yet'}</b><small>${FOLDER_PICKER ? (ko ? 'NAS를 고른 뒤 저장할 폴더를 지정하세요' : 'Pick a NAS, then the folder to save into') : (ko ? 'HA에 연결된 NAS 경로를 입력하세요' : 'Enter the NAS path mounted in HA')}</small></span></div>`;
+    const limits = [20, 50, 100, 200, 500];
     return `
-      <div class="nvr-set-overlay" id="nvrSetOverlay">
+      <div class="nvr-set-overlay ${this._modalAnim ? 'anim' : ''}" id="nvrSetOverlay">
         <div class="nvr-set-modal" role="dialog" aria-modal="true">
           <div class="nvr-set-head"><strong>${ko ? '주차 녹화 설정' : 'Parking recording'}</strong><button type="button" class="nvr-ib" data-nvr="close-settings" title="${ko ? '닫기' : 'Close'}">${I.close}</button></div>
           <div class="nvr-set-body">
@@ -896,22 +981,121 @@ export class ParkingNvrController {
             </div>
             <div class="nvr-set-row">
               <div class="nvr-set-label"><span>${ko ? '저장 위치' : 'Save to'}</span></div>
-              <div>
-                <button type="button" class="nvr-set-radio ${!nas ? 'active' : ''}" data-set-storage="local"><span class="r"></span><span><b>${ko ? 'HA 로컬' : 'HA local'}</b><small>${esc(settings.local_path)}</small></span><em>${free(storage.local)}</em></button>
-                <button type="button" class="nvr-set-radio ${nas ? 'active' : ''}" data-set-storage="nas"><span class="r"></span><span><b>NAS</b><small>${esc(settings.nas_path || '/media/nas/carrot_parking')}</small></span><em>${free(storage.nas)}</em></button>
-                ${nas ? `<div class="nvr-set-nas"><input type="text" class="nvr-set-input" id="nvrNasInput" value="${esc(settings.nas_path || '')}" placeholder="/media/nas/carrot_parking"><button type="button" class="nvr-btn" style="height:32px" data-set-save-nas="1">${ko ? '확인' : 'Check'}</button></div>` : ''}
+              <div class="nvr-set-pills two">
+                <button type="button" class="nvr-set-pill ${!nas ? 'active' : ''}" data-set-storage="local">${ko ? 'HA 로컬' : 'HA local'}</button>
+                <button type="button" class="nvr-set-pill ${nas ? 'active' : ''}" data-set-storage="nas">NAS</button>
               </div>
+              ${loc}
+              ${FOLDER_PICKER ? `<button type="button" class="nvr-btn nvr-pick-btn" data-pick-open="${nas ? 'nas' : 'local'}">${I.folder}${path ? (ko ? '폴더 변경' : 'Change folder') : (ko ? 'NAS 선택' : 'Choose NAS')}</button>` : (nas ? `<div class="nvr-set-nas"><input type="text" class="nvr-set-input" id="nvrNasInput" value="${esc(settings.nas_path || '')}" placeholder="/media/nas/carrot_parking"><button type="button" class="nvr-btn" data-set-save-nas="1">${ko ? '확인' : 'Check'}</button></div>` : '')}
             </div>
             <div class="nvr-set-row">
               <div class="nvr-set-toggle">
                 <div><div class="nvr-set-label"><span>${ko ? '오래된 영상 자동 삭제' : 'Delete old recordings'}</span></div>
-                <p>${settings.fifo_enabled ? (ko ? `${settings.fifo_limit_gb} GB를 넘으면 잠금하지 않은 오래된 영상부터 지웁니다.` : `Unlocked recordings are removed oldest-first past ${settings.fifo_limit_gb} GB.`) : (ko ? '꺼져 있으면 직접 지울 때까지 보관합니다.' : 'When off, recordings stay until you delete them.')}</p></div>
+                <p>${settings.fifo_enabled ? (ko ? `녹화가 끝날 때 전체가 ${settings.fifo_limit_gb} GB를 넘으면, 잠금하지 않은 영상을 오래된 것부터 지웁니다.` : `When a recording ends and the total passes ${settings.fifo_limit_gb} GB, unlocked recordings are removed oldest-first.`) : (ko ? '꺼져 있으면 직접 지울 때까지 보관합니다.' : 'When off, recordings stay until you delete them.')}</p></div>
                 <button type="button" class="nvr-switch" role="switch" aria-checked="${settings.fifo_enabled ? 'true' : 'false'}" data-set-fifo="1"></button>
               </div>
+              ${settings.fifo_enabled ? `<div class="nvr-set-pills">${limits.map(g => `<button type="button" class="nvr-set-pill ${Number(settings.fifo_limit_gb) === g ? 'active' : ''}" data-set-fifo-gb="${g}">${g} GB</button>`).join('')}</div>` : ''}
             </div>
           </div>
         </div>
       </div>`;
+  }
+
+  _pickerModalHtml(settings, ko) {
+    const pk = this.picker;
+    const nas = pk.target === 'nas';
+    const title = pk.step === 'roots' ? (nas ? (ko ? 'NAS 선택' : 'Choose a NAS') : (ko ? '저장 공간 선택' : 'Choose storage')) : (pk.step === 'connect' ? (ko ? 'NAS 연결' : 'Connect NAS') : (ko ? '저장할 폴더 선택' : 'Choose a folder'));
+    let body = '';
+    if (pk.loading) body = `<div class="nvr-pick-empty">${ko ? '불러오는 중…' : 'Loading…'}</div>`;
+    else if (pk.step === 'roots') {
+      const roots = pk.roots || [];
+      body = `
+        ${roots.length ? `<div class="nvr-pick-sec">${nas ? (ko ? 'HA에 연결된 NAS' : 'Connected to HA') : (ko ? 'HA 저장 공간' : 'HA storage')}</div>` : ''}
+        <div class="nvr-pick-list">${roots.map(r => `
+          <button type="button" class="nvr-pick-item" data-pick-root="${esc(r.path)}">
+            <span class="nvr-loc-ic">${nas ? I.nasbox : I.hdd}</span>
+            <span class="nvr-loc-txt"><b>${esc(r.name)}</b><small>${esc(r.server ? `${r.server}${r.share ? ' · ' + r.share : ''}` : r.path)}</small></span>
+            <em>${r.free_bytes != null ? `${fmtSize(r.free_bytes)} ${ko ? '남음' : 'free'}` : ''}</em>${I.chevR}
+          </button>`).join('') || `<div class="nvr-pick-empty">${nas ? (ko ? 'HA에 연결된 NAS가 없습니다.' : 'No NAS is connected to HA.') : (ko ? '사용할 수 있는 저장 공간이 없습니다.' : 'No storage available.')}</div>`}</div>
+        ${nas ? `
+        <div class="nvr-pick-sec">${ko ? '같은 네트워크에서 찾은 NAS' : 'Found on your network'}${pk.scanning ? `<span class="nvr-pick-spin">${ko ? '찾는 중…' : 'Searching…'}</span>` : ''}</div>
+        <div class="nvr-pick-list">${(pk.found || []).map(f => `
+          <div class="nvr-pick-item static">
+            <span class="nvr-loc-ic">${I.nasbox}</span>
+            <span class="nvr-loc-txt"><b>${esc(f.name)}</b><small>${esc(f.host)}${f.model ? ' · ' + esc(f.model) : ''}</small></span>
+            <button type="button" class="nvr-btn sm" data-pick-connect="${esc(f.host)}">${ko ? '연결' : 'Connect'}</button>
+          </div>`).join('') || (pk.scanning ? '' : `<div class="nvr-pick-empty">${ko ? '찾은 NAS가 없습니다.' : 'No NAS found.'}</div>`)}</div>
+        <button type="button" class="nvr-btn nvr-pick-btn ghost" data-pick-scan="1" ${pk.scanning ? 'disabled' : ''}>${I.search}${ko ? '다시 찾기' : 'Search again'}</button>` : ''}`;
+    } else if (pk.step === 'connect') {
+      const c = pk.connect || {};
+      body = `
+        <p class="nvr-pick-note">${ko ? `${esc(c.host)}의 공유 폴더를 HA 네트워크 저장소로 연결합니다. 연결하면 HA 설정 > 시스템 > 저장소에도 나타납니다.` : `Adds a shared folder on ${esc(c.host)} as HA network storage. It also appears under Settings > System > Storage.`}</p>
+        <label class="nvr-field"><span>${ko ? '이름' : 'Name'}</span><input class="nvr-set-input" id="nvrConName" value="${esc(c.name || 'Synology')}"></label>
+        <label class="nvr-field"><span>${ko ? '방식' : 'Protocol'}</span><div class="nvr-set-pills two"><button type="button" class="nvr-set-pill ${c.proto !== 'nfs' ? 'active' : ''}" data-con-proto="cifs">SMB</button><button type="button" class="nvr-set-pill ${c.proto === 'nfs' ? 'active' : ''}" data-con-proto="nfs">NFS</button></div></label>
+        <label class="nvr-field"><span>${c.proto === 'nfs' ? (ko ? '원격 경로' : 'Remote path') : (ko ? '공유 폴더' : 'Share')}</span><input class="nvr-set-input" id="nvrConShare" placeholder="${c.proto === 'nfs' ? '/volume1/surveillance' : 'surveillance'}"></label>
+        ${c.proto === 'nfs' ? '' : `<label class="nvr-field"><span>${ko ? '사용자 이름' : 'Username'}</span><input class="nvr-set-input" id="nvrConUser" autocomplete="username"></label>
+        <label class="nvr-field"><span>${ko ? '비밀번호' : 'Password'}</span><input class="nvr-set-input" id="nvrConPass" type="password" autocomplete="current-password"></label>`}
+        <div class="nvr-pick-foot"><button type="button" class="nvr-btn" data-pick-back="1">${ko ? '취소' : 'Cancel'}</button><button type="button" class="nvr-btn primary" data-pick-mount="1">${ko ? '연결' : 'Connect'}</button></div>`;
+    } else {
+      const crumbs = pk.crumbs || [];
+      body = `
+        <div class="nvr-crumbs">${crumbs.map((c, i) => `${i ? `<i>${I.chevR}</i>` : ''}<button type="button" data-pick-go="${esc(c.path)}" ${i === crumbs.length - 1 ? 'aria-current="true"' : ''}>${esc(c.name)}</button>`).join('')}</div>
+        <div class="nvr-pick-list folders">${(pk.dirs || []).map(d => `
+          <button type="button" class="nvr-pick-item" data-pick-go="${esc(d.path)}"><span class="nvr-loc-ic f">${I.folder}</span><span class="nvr-loc-txt"><b>${esc(d.name)}</b></span>${I.chevR}</button>`).join('') || `<div class="nvr-pick-empty">${ko ? '하위 폴더가 없습니다.' : 'No subfolders.'}</div>`}
+          ${pk.creating ? `<div class="nvr-pick-item static new"><span class="nvr-loc-ic f">${I.folder}</span><input class="nvr-set-input" id="nvrNewFolder" placeholder="${ko ? '새 폴더 이름' : 'New folder name'}" value="${esc(pk.newName || '')}"><button type="button" class="nvr-btn sm" data-pick-mkdir="1">${ko ? '만들기' : 'Create'}</button><button type="button" class="nvr-ib" data-pick-cancel-new="1" title="${ko ? '취소' : 'Cancel'}">${I.close}</button></div>`
+            : `<button type="button" class="nvr-pick-item add" data-pick-new="1"><span class="nvr-loc-ic f">${I.plus}</span><span class="nvr-loc-txt"><b>${ko ? '새 폴더' : 'New folder'}</b></span></button>`}
+        </div>
+        <div class="nvr-pick-foot sticky"><span class="nvr-pick-path">${esc(pk.path)}</span><button type="button" class="nvr-btn primary" data-pick-use="1">${ko ? '이 폴더에 저장' : 'Save here'}</button></div>`;
+    }
+    return `
+      <div class="nvr-set-overlay" id="nvrSetOverlay">
+        <div class="nvr-set-modal nvr-picker ${pk.loading ? '' : 'step'}" role="dialog" aria-modal="true">
+          <div class="nvr-set-head"><button type="button" class="nvr-ib" data-pick-back="1" title="${ko ? '뒤로' : 'Back'}">${I.chevL}</button><strong>${title}</strong><button type="button" class="nvr-ib" data-nvr="close-settings" title="${ko ? '닫기' : 'Close'}">${I.close}</button></div>
+          ${pk.error ? `<div class="nvr-err nvr-pick-err">${esc(pk.error)}</div>` : ''}
+          <div class="nvr-set-body">${body}</div>
+        </div>
+      </div>`;
+  }
+
+  _closeSettings() {
+    const ov = this.host?.querySelector('#nvrSetOverlay');
+    const done = () => { this.settingsOpen = false; this.picker = null; this.render(); };
+    if (!ov || this.card?.dataset?.ov !== 'flow' || matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+    if (ov.classList.contains('closing')) return;
+    ov.classList.add('closing');
+    setTimeout(done, 200);
+  }
+
+  async _apiGet(path) {
+    const id = encodeURIComponent(this.entryId);
+    return this.card._hass.callApi('GET', `carrot_ha/v1/parking_recordings/${id}${path}`);
+  }
+
+  async _pickLoad(patch) {
+    Object.assign(this.picker, patch, { loading: true, error: '' });
+    this.render();
+    try {
+      const pk = this.picker;
+      if (pk.step === 'roots') {
+        const r = await this._apiGet(`/storage/roots?target=${pk.target}`);
+        Object.assign(pk, { roots: r.roots || [] });
+        if (pk.target === 'nas' && !pk.found) this._pickScan();
+      } else if (pk.step === 'folder') {
+        const r = await this._apiGet(`/storage/browse?target=${pk.target}&path=${encodeURIComponent(pk.path)}`);
+        Object.assign(pk, { path: r.path, dirs: r.dirs || [], crumbs: r.crumbs || [] });
+      }
+    } catch (err) {
+      if (this.picker) this.picker.error = err?.body?.error || err?.message || (this.lang === 'en' ? 'Could not read folders.' : '폴더를 읽지 못했습니다.');
+    }
+    if (this.picker) { this.picker.loading = false; this.render(); }
+  }
+
+  async _pickScan() {
+    const pk = this.picker; if (!pk) return;
+    pk.scanning = true; this.render();
+    try { pk.found = (await this._apiGet('/storage/discover')).found || []; }
+    catch { pk.found = []; }
+    if (this.picker === pk) { pk.scanning = false; this.render(); }
   }
 
   _pickClip(id) {
@@ -938,11 +1122,49 @@ export class ParkingNvrController {
       if (res) { this.state = res; if (res.clips?.length) this.selectedClipId = res.clips[0].id; this.render(); }
     });
     on('[data-nvr="open-live360"]', () => this.card?.openCamera360?.());
-    on('[data-nvr="open-settings"]', () => { this.settingsOpen = true; this.render(); });
-    on('[data-nvr="close-settings"]', () => { this.settingsOpen = false; this.render(); });
-    on('#nvrSetOverlay', e => { if (e.target.id === 'nvrSetOverlay') { this.settingsOpen = false; this.render(); } });
+    on('[data-nvr="open-settings"]', () => { this.settingsOpen = true; this._modalAnim = true; this.render(); this._modalAnim = false; });
+    on('[data-nvr="close-settings"]', () => this._closeSettings());
+    on('#nvrSetOverlay', e => { if (e.target.id === 'nvrSetOverlay') this._closeSettings(); });
     on('[data-set-preset]', async (e, b) => { const r = await this._apiPost('/settings', { preset_seconds: Number(b.dataset.setPreset) }); if (r?.state) { this.state = r.state; this.render(); } });
-    on('[data-set-storage]', async (e, b) => { const r = await this._apiPost('/settings', { storage_target: b.dataset.setStorage }); if (r?.state) { this.state = r.state; this.render(); } });
+    on('[data-set-storage]', async (e, b) => {
+      if (FOLDER_PICKER && b.dataset.setStorage === 'nas' && !this.state?.settings?.nas_path) { this.picker = { target: 'nas' }; this._pickLoad({ step: 'roots' }); return; } const r = await this._apiPost('/settings', { storage_target: b.dataset.setStorage }); if (r?.state) { this.state = r.state; this.render(); } });
+    on('[data-pick-open]', (e, b) => {
+      const target = b.dataset.pickOpen, cur = target === 'nas' ? this.state?.settings?.nas_path : this.state?.settings?.local_path;
+      this.picker = { target };
+      this._pickLoad(cur ? { step: 'folder', path: cur } : { step: 'roots' });
+    });
+    on('[data-pick-back]', () => {
+      const pk = this.picker;
+      if (pk.creating) { pk.creating = false; this.render(); return; }
+      if (pk.step === 'folder' && pk.crumbs?.length > 1) { this._pickLoad({ path: pk.crumbs.at(-2).path }); return; }
+      if (pk.step === 'folder' || pk.step === 'connect') { this._pickLoad({ step: 'roots' }); return; }
+      this.picker = null; this.render();
+    });
+    on('[data-pick-root]', (e, b) => this._pickLoad({ step: 'folder', path: b.dataset.pickRoot }));
+    on('[data-pick-go]', (e, b) => this._pickLoad({ step: 'folder', path: b.dataset.pickGo, creating: false }));
+    on('[data-pick-scan]', () => this._pickScan());
+    on('[data-pick-new]', () => { this.picker.creating = true; this.render(); h.querySelector('#nvrNewFolder')?.focus(); });
+    on('[data-pick-cancel-new]', () => { this.picker.creating = false; this.render(); });
+    on('[data-pick-mkdir]', async () => {
+      const name = h.querySelector('#nvrNewFolder')?.value?.trim() || '';
+      if (!name) return;
+      const r = await this._apiPost('/storage/mkdir', { target: this.picker.target, path: this.picker.path, name });
+      if (r?.path) this._pickLoad({ path: r.path, creating: false });
+    });
+    on('[data-pick-use]', async () => {
+      const pk = this.picker;
+      const body = pk.target === 'nas' ? { storage_target: 'nas', nas_path: pk.path } : { storage_target: 'local', local_path: pk.path };
+      const r = await this._apiPost('/settings', body);
+      if (r?.state) { this.state = r.state; this.picker = null; this.render(); }
+    });
+    on('[data-pick-connect]', (e, b) => { this.picker.step = 'connect'; this.picker.connect = { host: b.dataset.pickConnect, proto: 'cifs' }; this.render(); });
+    on('[data-con-proto]', (e, b) => { this.picker.connect.proto = b.dataset.conProto; this.render(); });
+    on('[data-pick-mount]', async () => {
+      const c = this.picker.connect, v = id => h.querySelector(id)?.value?.trim() || '';
+      const r = await this._apiPost('/storage/mount', { host: c.host, protocol: c.proto, name: v('#nvrConName'), share: v('#nvrConShare'), username: v('#nvrConUser'), password: h.querySelector('#nvrConPass')?.value || '' });
+      if (r?.path) this._pickLoad({ step: 'folder', path: r.path });
+    });
+    on('[data-set-fifo-gb]', async (e, b) => { const r = await this._apiPost('/settings', { fifo_limit_gb: Number(b.dataset.setFifoGb) }); if (r?.state) { this.state = r.state; this.render(); } });
     on('[data-set-save-nas]', async () => { const val = h.querySelector('#nvrNasInput')?.value?.trim() || ''; const r = await this._apiPost('/settings', { storage_target: 'nas', nas_path: val }); if (r?.state) { this.state = r.state; this.render(); } });
     on('[data-set-fifo]', async () => { const r = await this._apiPost('/settings', { fifo_enabled: !this.state?.settings?.fifo_enabled }); if (r?.state) { this.state = r.state; this.render(); } });
 
@@ -958,6 +1180,7 @@ export class ParkingNvrController {
       this.render();
     }, 'change');
     on('[data-nvr="filter"]', (e, s) => { this.filter = s.value; this.render(); }, 'change');
+    on('[data-nvr-filter]', (e, b) => { if (this.filter === b.dataset.nvrFilter) return; this.filter = b.dataset.nvrFilter; this._listAnim = true; this.render(); this._listAnim = false; });
     on('[data-nvr="toggle-fs"]', () => { this.fsDrawerOpen = false; this.setFullscreen(!this.fullscreen); });
     const setDrawer = open => {
       this.fsDrawerOpen = Boolean(open);
@@ -976,8 +1199,18 @@ export class ParkingNvrController {
       mon.addEventListener('pointermove', () => { if (this.fullscreen) this._bumpHud(); });
       mon.addEventListener('pointerdown', () => { if (this.fullscreen) this._bumpHud(); });
     }
-    on('[data-nvr-clip]', (e, el) => { if (e.target.closest('button')) return; if (el.dataset.nvrClip !== this.selectedClipId) this._pickClip(el.dataset.nvrClip); });
-    on('[data-nvr-lock]', async (e, b) => { e.stopPropagation(); const r = await this._apiPost(`/clips/${encodeURIComponent(b.dataset.nvrLock)}/lock`, {}); if (r) await this.refresh(true).then(() => this.render()); });
+    on('[data-nvr-clip]', (e, el) => { if (e.target.closest('button')) return; if (el.dataset.nvrClip !== this.selectedClipId) { this._justSelected = el.dataset.nvrClip; this._pickClip(el.dataset.nvrClip); this._justSelected = null; } });
+    on('[data-nvr-lock]', async (e, b) => {
+      e.stopPropagation();
+      const id = b.dataset.nvrLock;
+      const clip = this.state?.clips?.find(c => c.id === id);
+      // Show the new state at once; the server answer confirms it, a failure puts it back.
+      const want = clip ? !clip.locked : null;
+      if (clip) { clip.locked = want; if (want && this.confirmDelId === id) this.confirmDelId = null; this._lockPulse = id; this.render(); this._lockPulse = null; }
+      const r = await this._apiPost(`/clips/${encodeURIComponent(id)}/lock`, want == null ? {} : { locked: want });
+      if (!r && clip) { clip.locked = !want; this.render(); return; }
+      if (r) await this.refresh(true);
+    });
     on('[data-nvr-del]', (e, b) => { e.stopPropagation(); this.confirmDelId = b.dataset.nvrDel; this.render(); });
     on('[data-nvr-del-no]', e => { e.stopPropagation(); this.confirmDelId = null; this.render(); });
     on('[data-nvr-del-yes]', async (e, b) => {

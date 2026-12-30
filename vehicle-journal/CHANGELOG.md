@@ -1,3 +1,10 @@
+## 2026-12-30 — vehicle-journal: 대시보드 충전 수정 창 메모 공유, 숫자 칸 키패드
+
+- 변경: 대시보드 충전 기록 수정 창에 메모 칸을 넣고, 그 메모를 차계부의 해당 충전 기록 메모로 저장·조회. `vehicle_journal/store.py`에 `payment_memo()`·`set_payment_memo()` 추가(기록 입력값에 보관해 결제 재투영 뒤에도 유지, 버전 증가, 변경 기록 남김), `vehicle_journal/api.py`에 `carrot_ha/journal/charge_memo`, `charge_ws.py` 저장에 `memo` 인자.
+- 차계부 입력 화면(`carrot-vehicle-journal.js`): 연료량·청구 충전량·배터리 충전량·시작/종료 SOC·주행 에너지 칸에 `inputmode="decimal"`을 넣어 모바일에서 숫자 키패드가 나오게 함.
+- 테스트: `vehicle-journal/tests/test_save_latency.py`에 메모 공유·재투영 유지·길이 제한 테스트 추가.
+- 배포: 저장소 `CHANGELOG.md` 같은 날 항목 참고(HA 재시작 필요).
+
 ## 2026-12-30 — 차계부 반영 대기열이 주행 보정 재기록으로 계속 밀리던 원인 제거
 
 - 변경: 차계부 코드는 바꾸지 않음. 차계부 1분 동기화(`source.py`의 `_ensure_derivations` 호출)가 차량 기록 수신 때마다 주행 보정 438건·에너지 캐시를 다시 써서 대기열(`journal_outbox`) 번호를 올리던 동작을, 입력이 바뀐 경우에만 계산하고 바뀐 행만 쓰도록 수정(`storage.py`, `trip_repair.py`).

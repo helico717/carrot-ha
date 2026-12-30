@@ -55,6 +55,23 @@ class SaveTests(unittest.TestCase):
         with self.assertRaises(Conflict):
             self.save()  # Old browser version must still be rejected.
 
+    def test_dashboard_charge_memo_is_the_journal_memo(self):
+        group = self.archive.charge_history('car')[0]['data']
+        payment = group['payment_id']
+        self.assertEqual(self.journal.payment_memo(payment), '')
+        self.assertTrue(self.journal.set_payment_memo(payment, 'B2 charger'))
+        self.assertEqual(self.journal.payment_memo(payment), 'B2 charger')
+        row = next(r for r in self.journal.query('2026-09-01', '2026-09-30')['records'] if r['id'] == self.key)
+        self.assertEqual(row['memo'], 'B2 charger')
+        self.assertGreater(row['version'], self.version)
+        # A later payment edit and re-projection keeps the memo.
+        self.archive.set_charge_payment('car', payment, group['source_event_ids'], group['payment_version'], 5000)
+        source.sync_payment_group(self.archive, self.journal, payment)
+        self.assertEqual(self.journal.payment_memo(payment), 'B2 charger')
+        self.assertIsNone(self.journal.payment_memo('missing'))
+        with self.assertRaises(ValueError):
+            self.journal.set_payment_memo(payment, 'x' * 4001)
+
     def test_manual_expense_skips_both_full_snapshots(self):
         with patch.object(source, 'snapshot', wraps=source.snapshot) as snapshot:
             key = str(uuid4())

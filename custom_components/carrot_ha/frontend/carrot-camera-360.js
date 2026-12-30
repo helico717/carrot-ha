@@ -580,7 +580,9 @@ export class CarrotCamera360Modal {
   buildDOM() {
     const isEn = this.lang === 'en';
     const wrapper = document.createElement('div');
-    wrapper.className = 'camera360-modal-root';
+    // The new dashboard design ("flow") gets its own look; classic dashboards keep the old one.
+    const flow = this.container?.host?.dataset?.ov === 'flow';
+    wrapper.className = flow ? 'camera360-modal-root is-flow' : 'camera360-modal-root';
     wrapper.setAttribute('data-theme', this.theme);
     wrapper.style.display = 'none';
 
@@ -1060,7 +1062,71 @@ export class CarrotCamera360Modal {
           }
         }
       </style>
-
+      ${flow ? `
+      <style>
+        .camera360-modal-root.is-flow{background:rgba(0,0,0,.55);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);font-family:inherit;color:var(--o-ink,#f1f5f9)}
+        .camera360-modal-root.is-flow{transition:opacity .26s ease,backdrop-filter .3s ease}
+        .camera360-modal-root.is-flow .camera360-card{background:var(--o-surface,#16181b);color:var(--o-ink,#f1f5f9);border:0;border-radius:28px;box-shadow:0 30px 80px rgba(0,0,0,.45);max-width:980px;opacity:0;transform:translateY(36px) scale(.9);transition:transform .24s cubic-bezier(.4,0,1,1),opacity .2s ease-in}
+        .camera360-modal-root.is-flow.is-visible .camera360-card{opacity:1;transform:none;transition:transform .55s cubic-bezier(.2,1.2,.35,1),opacity .3s ease-out}
+        .camera360-modal-root.is-flow .camera360-viewport{transition:transform .6s cubic-bezier(.2,1,.3,1)}
+        .camera360-modal-root.is-flow:not(.is-visible) .camera360-viewport{transform:scale(.97)}
+        .camera360-modal-root.is-flow[data-theme="light"] .camera360-card{background:var(--o-surface,#fff);color:var(--o-ink,#0f172a);border:0;box-shadow:0 30px 70px rgba(0,0,0,.18)}
+        .camera360-modal-root.is-flow .camera360-topbar,.camera360-modal-root.is-flow[data-theme="light"] .camera360-topbar{border:0;padding:18px 18px 14px 22px;flex-wrap:nowrap}
+        .camera360-modal-root.is-flow .camera360-header-info{gap:10px;min-width:0;flex-wrap:nowrap}
+        .camera360-modal-root.is-flow .camera360-title{font-size:18px;font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+        .camera360-modal-root.is-flow .camera360-title svg{display:none}
+        .camera360-modal-root.is-flow .camera360-pill{height:26px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:650;white-space:nowrap}
+        .camera360-modal-root.is-flow .pill-status,.camera360-modal-root.is-flow[data-theme="light"] .pill-status{background:color-mix(in srgb,var(--o-ink) 8%,transparent)!important;color:var(--o-muted)!important;border:0!important;box-shadow:none!important}
+        .camera360-modal-root.is-flow .pill-status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+        .camera360-modal-root.is-flow .pill-status.status-playing,.camera360-modal-root.is-flow[data-theme="light"] .pill-status.status-playing{background:color-mix(in srgb,#22c55e 15%,transparent)!important;color:#22c55e!important}
+        .camera360-modal-root.is-flow[data-theme="light"] .pill-status.status-playing{color:#15803d!important}
+        .camera360-modal-root.is-flow .pill-status.status-playing::before{animation:c360Live 1.6s ease-in-out infinite}
+        .camera360-modal-root.is-flow .pill-status.status-waiting,.camera360-modal-root.is-flow[data-theme="light"] .pill-status.status-waiting{background:color-mix(in srgb,var(--o-amber) 16%,transparent)!important;color:var(--o-amber)!important}
+        .camera360-modal-root.is-flow .pill-status.status-error,.camera360-modal-root.is-flow[data-theme="light"] .pill-status.status-error{background:color-mix(in srgb,var(--o-red) 14%,transparent)!important;color:var(--o-red)!important}
+        .camera360-modal-root.is-flow .pill-sync-warn{background:color-mix(in srgb,var(--o-red) 14%,transparent);color:var(--o-red);border:0}
+        .camera360-modal-root.is-flow .camera360-close-btn{flex:none;width:38px;height:38px;padding:0;border-radius:50%;background:color-mix(in srgb,var(--o-ink) 8%,transparent);color:var(--o-muted);transition:background-color .2s,color .2s,transform .18s}
+        .camera360-modal-root.is-flow .camera360-close-btn:hover,.camera360-modal-root.is-flow[data-theme="light"] .camera360-close-btn:hover{background:color-mix(in srgb,var(--o-ink) 14%,transparent);color:var(--o-ink)}
+        .camera360-modal-root.is-flow .camera360-close-btn:active{transform:scale(.92)}
+        .camera360-modal-root.is-flow .camera360-close-btn svg{width:18px;height:18px;stroke-width:2.2}
+        .camera360-modal-root.is-flow .camera360-viewport,.camera360-modal-root.is-flow[data-theme="light"] .camera360-viewport{width:auto;margin:0 14px;border-radius:20px;background:#000}
+        .camera360-modal-root.is-flow .camera360-hud{top:12px!important;left:12px!important;height:28px;padding:0 11px!important;border:0!important;border-radius:999px!important;background:rgba(0,0,0,.42)!important;box-shadow:none!important;font-size:12px!important;font-weight:600!important;font-variant-numeric:tabular-nums}
+        .camera360-modal-root.is-flow .camera360-hud span{text-shadow:none}
+        .camera360-modal-root.is-flow .hud-dot{width:7px;height:7px;background:#22c55e;box-shadow:none;animation:c360Live 1.6s ease-in-out infinite}
+        .camera360-modal-root.is-flow .camera360-ptz,.camera360-modal-root.is-flow[data-theme="light"] .camera360-ptz{right:12px;bottom:12px;grid-template-columns:repeat(3,32px);grid-template-rows:repeat(3,32px);gap:0;padding:4px;border:0;border-radius:50%;background:rgba(0,0,0,.42);box-shadow:none}
+        .camera360-modal-root.is-flow .ptz-btn,.camera360-modal-root.is-flow[data-theme="light"] .ptz-btn,.camera360-modal-root.is-flow .ptz-center,.camera360-modal-root.is-flow[data-theme="light"] .ptz-center{background:transparent;border:0;border-radius:50%;color:#fff;transition:background-color .18s,transform .18s}
+        .camera360-modal-root.is-flow .ptz-btn:hover{background:rgba(255,255,255,.18)!important;border:0!important;transform:none}
+        .camera360-modal-root.is-flow .ptz-btn:active{background:rgba(255,255,255,.28)!important;transform:scale(.9)}
+        .camera360-modal-root.is-flow .ptz-center{background:rgba(255,255,255,.12)}
+        .camera360-modal-root.is-flow .camera360-overlay,.camera360-modal-root.is-flow[data-theme="light"] .camera360-overlay{background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);gap:16px}
+        .camera360-modal-root.is-flow .camera360-spinner,.camera360-modal-root.is-flow[data-theme="light"] .camera360-spinner{width:34px;height:34px;border:3px solid rgba(255,255,255,.18);border-top-color:var(--o-accent,#4c8dff)}
+        .camera360-modal-root.is-flow .camera360-msg,.camera360-modal-root.is-flow[data-theme="light"] .camera360-msg{color:rgba(255,255,255,.85);font-size:13.5px;font-weight:500}
+        .camera360-modal-root.is-flow .camera360-retry-btn{height:40px;min-height:0;padding:0 20px;border-radius:999px;background:var(--o-accent,#1260e8);box-shadow:none;font-size:13.5px;font-weight:650}
+        .camera360-modal-root.is-flow .camera360-retry-btn:hover{transform:none;box-shadow:none}
+        .camera360-modal-root.is-flow .camera360-retry-btn:active{transform:scale(.95)}
+        .camera360-modal-root.is-flow .camera360-bottombar,.camera360-modal-root.is-flow[data-theme="light"] .camera360-bottombar{border:0;padding:14px 14px 16px;justify-content:center}
+        .camera360-modal-root.is-flow .camera360-hint{display:none}
+        .camera360-modal-root.is-flow .camera360-controls{width:100%;justify-content:space-between;gap:8px}
+        .camera360-modal-root.is-flow .camera360-view-tabs,.camera360-modal-root.is-flow[data-theme="light"] .camera360-view-tabs{flex-wrap:nowrap;gap:2px;padding:3px;border-radius:999px;background:color-mix(in srgb,var(--o-ink) 7%,transparent)}
+        .camera360-modal-root.is-flow .view-btn{min-height:0;height:34px;padding:0 15px;border-radius:999px;color:var(--o-muted);font-size:13px;font-weight:600;transition:background-color .22s,color .22s,transform .18s}
+        .camera360-modal-root.is-flow .view-btn.is-active{background:color-mix(in srgb,var(--o-ink) 14%,transparent)!important;color:var(--o-ink)!important;box-shadow:none;font-weight:650}
+        .camera360-modal-root.is-flow .view-btn:active{transform:scale(.94)}
+        .camera360-modal-root.is-flow .reset-btn,.camera360-modal-root.is-flow[data-theme="light"] .reset-btn{min-height:0;height:40px;padding:0 15px;border:0;border-radius:999px;background:color-mix(in srgb,var(--o-ink) 7%,transparent);color:var(--o-ink);font-size:13px;font-weight:600;transition:background-color .2s,transform .18s}
+        .camera360-modal-root.is-flow .reset-btn:hover{background:color-mix(in srgb,var(--o-ink) 12%,transparent)}
+        .camera360-modal-root.is-flow .reset-btn:active{transform:scale(.95)}
+        @keyframes c360Live{0%,100%{opacity:1}50%{opacity:.35}}
+        @media (max-width:640px){
+          .camera360-modal-root.is-flow .camera360-card{border:0;border-radius:24px}
+          .camera360-modal-root.is-flow .camera360-topbar,.camera360-modal-root.is-flow[data-theme="light"] .camera360-topbar{padding:14px 12px 12px 18px}
+          .camera360-modal-root.is-flow .camera360-viewport{margin:0 10px}
+          .camera360-modal-root.is-flow .camera360-bottombar,.camera360-modal-root.is-flow[data-theme="light"] .camera360-bottombar{padding:12px 10px 14px}
+          .camera360-modal-root.is-flow .view-btn{padding:0 12px}
+          .camera360-modal-root.is-flow .reset-btn span{display:none}
+          .camera360-modal-root.is-flow .reset-btn,.camera360-modal-root.is-flow[data-theme="light"] .reset-btn{width:40px;padding:0;justify-content:center}
+          .camera360-modal-root.is-flow .camera360-ptz,.camera360-modal-root.is-flow[data-theme="light"] .camera360-ptz{grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px)}
+        }
+        @media (prefers-reduced-motion:reduce){.camera360-modal-root.is-flow *{animation:none!important;transition:none!important}}
+      </style>
+` : ''}
       <div class="camera360-card" role="dialog" aria-modal="true" aria-labelledby="cam360Title">
         <header class="camera360-topbar">
           <div class="camera360-header-info">
@@ -1070,10 +1136,10 @@ export class CarrotCamera360Modal {
                 <ellipse cx="12" cy="12" rx="10" ry="4"></ellipse>
                 <line x1="12" y1="2" x2="12" y2="22"></line>
               </svg>
-              <span>${isEn ? '360° Camera Monitoring' : '360° 카메라 모니터링'}</span>
+              <span>${flow ? (isEn ? 'Live view' : '실시간 보기') : (isEn ? '360° Camera Monitoring' : '360° 카메라 모니터링')}</span>
             </h2>
             <span class="camera360-pill pill-status" id="cam360StatusPill">${isEn ? 'Connecting...' : '연결 중...'}</span>
-            <span class="camera360-pill pill-sync-warn" id="cam360SyncWarn">⚠️ ${isEn ? 'Sync Delta' : '동기화 편차'}</span>
+            <span class="camera360-pill pill-sync-warn" id="cam360SyncWarn">${isEn ? 'Sync delta' : '동기화 편차'}</span>
           </div>
           <button type="button" class="camera360-close-btn" id="cam360CloseBtn" aria-label="${isEn ? 'Close' : '닫기'}">
             <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2.5" fill="none">
@@ -1125,17 +1191,17 @@ export class CarrotCamera360Modal {
           </div>
           <div class="camera360-controls">
             <div class="camera360-view-tabs">
-              <button type="button" class="view-btn is-active" data-view="0">${isEn ? '360° View' : '360° 합성'}</button>
-              <button type="button" class="view-btn" data-view="1">${isEn ? 'Front' : '전방 광각'}</button>
-              <button type="button" class="view-btn" data-view="3">${isEn ? 'Telephoto · Full frame' : '텔레포토 원본'}</button>
-              <button type="button" class="view-btn" data-view="2">${isEn ? 'Cabin' : '실내 광각'}</button>
+              <button type="button" class="view-btn is-active" data-view="0">${flow ? '360°' : (isEn ? '360° View' : '360° 합성')}</button>
+              <button type="button" class="view-btn" data-view="1">${flow ? (isEn ? 'Front' : '전방') : (isEn ? 'Front' : '전방 광각')}</button>
+              <button type="button" class="view-btn" data-view="3">${flow ? (isEn ? 'Tele' : '망원') : (isEn ? 'Telephoto · Full frame' : '텔레포토 원본')}</button>
+              <button type="button" class="view-btn" data-view="2">${flow ? (isEn ? 'Cabin' : '실내') : (isEn ? 'Cabin' : '실내 광각')}</button>
             </div>
             <button type="button" class="reset-btn" id="cam360ResetBtn">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
                 <path d="M3 3v5h5"></path>
               </svg>
-              <span>${isEn ? 'Front' : '정면 리셋'}</span>
+              <span>${flow ? (isEn ? 'Reset' : '정면') : (isEn ? 'Front' : '정면 리셋')}</span>
             </button>
           </div>
         </footer>
@@ -1429,6 +1495,7 @@ export class CarrotCamera360Modal {
 
     // Apply modal appearance
     this.wrapper.style.display = 'flex';
+    void this.wrapper.offsetWidth; // apply the hidden state first so the opening transition runs
     requestAnimationFrame(() => this.wrapper.classList.add('is-visible'));
     document.body.style.overflow = 'hidden'; // Lock background scroll
 
@@ -1586,7 +1653,7 @@ export class CarrotCamera360Modal {
           // Measure sync delta
           if (frame.deltaMs > 500) {
             this.syncWarn.style.display = 'inline-flex';
-            this.syncWarn.textContent = `⚠️ ${isEn ? 'Sync Delta' : '동기화 편차'}: ${(frame.deltaMs / 1000).toFixed(2)}s`;
+            this.syncWarn.textContent = `${isEn ? 'Sync delta' : '동기화 편차'} ${(frame.deltaMs / 1000).toFixed(2)}s`;
           } else {
             this.syncWarn.style.display = 'none';
           }
@@ -1914,7 +1981,7 @@ export class CarrotCamera360Modal {
           const deltaUs = Math.abs(wideTs - driverTs);
           if (deltaUs > FRAME_SYNC_TOLERANCE_US) {
             this.syncWarn.style.display = 'inline-flex';
-            this.syncWarn.textContent = `⚠️ ${isEn ? 'Sync Delta' : '동기화 편차'}: ${(deltaUs / 1000).toFixed(0)}ms`;
+            this.syncWarn.textContent = `${isEn ? 'Sync delta' : '동기화 편차'} ${(deltaUs / 1000).toFixed(0)}ms`;
           } else {
             this.syncWarn.style.display = 'none';
           }
@@ -2009,7 +2076,7 @@ export class CarrotCamera360Modal {
         this.returnFocusElem.focus();
       }
       this.onClose();
-    }, 200);
+    }, this.wrapper.classList.contains('is-flow') ? 280 : 200);
   }
 
   destroy() {

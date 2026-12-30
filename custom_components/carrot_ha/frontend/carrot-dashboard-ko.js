@@ -146,8 +146,8 @@ dialog.carrot-memo-dlg::backdrop{background:rgba(0,0,0,.5)}
 .carrot-memo-dlg .err{margin:0;font-size:12.5px;color:#ef4444}
 .carrot-memo-dlg .err:empty{display:none}
 .carrot-memo-dlg .acts{display:flex;align-items:center;gap:8px;margin-top:4px}
-.carrot-memo-dlg .acts button{height:40px;padding:0 16px;border:0;border-radius:12px;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
-.carrot-memo-dlg .del{margin-right:auto;background:none;color:#ef4444;padding:0 6px!important}
+.carrot-memo-dlg .acts button{height:40px;padding:0 18px;border:0;border-radius:999px;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+.carrot-memo-dlg .del{margin-right:auto;background:color-mix(in srgb,#ef4444 14%,transparent);color:#ef4444}
 .carrot-memo-dlg .cancel{background:color-mix(in srgb,var(--o-ink) 8%,transparent);color:var(--o-ink)}
 .carrot-memo-dlg .save{background:var(--o-accent);color:#fff}
 .carrot-memo-dlg button:disabled{opacity:.5;cursor:default}
@@ -248,6 +248,13 @@ class CarrotDashboard extends HTMLElement {
     if(this.initialized)this._onVisible();
     this.updateFill();
     this.setupTabsObserver();
+    // Drop-down panels (<details>) play a short closing animation instead of vanishing.
+    if(!this._detailsCloseBound&&this.shadowRoot){this._detailsCloseBound=true;this.shadowRoot.addEventListener('click',e=>{
+      const s=e.target.closest?.('summary'),d=s?.parentElement;
+      if(!d||d.tagName!=='DETAILS'||!d.open||this.dataset.ov!=='flow'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      e.preventDefault();if(d.classList.contains('is-closing'))return;
+      d.classList.add('is-closing');setTimeout(()=>{d.open=false;d.classList.remove('is-closing');},170);
+    });}
   }
   disconnectedCallback(){this._disposed=true;if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}if(this._parkingNvr){try{this._parkingNvr.destroy();}catch(e){}this._parkingNvr=null;}}
   // Panel view: fill the screen height. config.fill_height true/false overrides the detection.
@@ -432,7 +439,7 @@ class CarrotDashboard extends HTMLElement {
     const trip=isSpecificTrip?(this.trips[this.selected]?.data||{}):{};
     const route=trip.route||[];
     const state=this.vehicleStatus(v),badge=state.label;
-    updateView(this.shadowRoot,`<link rel="stylesheet" href="${assetBase}leaflet.css"><style>${BATTERY_LINE_CHART_CSS}${OV3_CSS}${OV_VARIANTS_CSS}</style><div class="carrot-floating-bubble" aria-hidden="true"><span class="bubble-dot"></span><span class="bubble-dot"></span><span class="bubble-dot"></span></div><ha-card class="ov3"><header class="o-top"><div class="o-id"><h1>${esc(this.config?.vehicle_name||this.v?.vehicle_model||'Volkswagen MEB')}</h1><span class="o-state ${state.key}"><i></i>${badge}</span></div><div class="o-tools"><span class="o-conn ${(v.live_status||v.cloud_status)==='ok'?'ok':''}" title="차량 정보 수신 ${esc(time(v.measured_at))}"><i></i><span>수신기 ${esc(v.live_status||v.cloud_status||'확인 중')} · ${esc(timeOnly(v.live_checked_at||v.last_sync))}</span></span><details class="o-settings"><summary aria-label="표시 설정">${cogSvg}</summary><div class="o-settings-pop"><b>표시 설정</b></div></details></div></header><nav class="nav o-tabs" aria-label="대시보드 탭"><span class="o-tab-ink" aria-hidden="true"></span>${OV_TABS.map(([key,label,ic])=>`<button data-tab="${key}" class="${this.tab===key?'active':''}" aria-current="${this.tab===key?'page':'false'}"><ha-icon icon="mdi:${ic}" aria-hidden="true"></ha-icon><span>${label}</span></button>`).join('')}</nav><main class="main o-main">${this.error||this.liveError?`<div class="error">${esc(this.error||this.liveError)}</div>`:''}${this.body(v,trip,isTrip)}</main></ha-card>`);
+    updateView(this.shadowRoot,`<link rel="stylesheet" href="${assetBase}leaflet.css"><style>${BATTERY_LINE_CHART_CSS}${OV3_CSS}${OV_VARIANTS_CSS}</style><div class="carrot-floating-bubble" aria-hidden="true"><span class="bubble-dot"></span><span class="bubble-dot"></span><span class="bubble-dot"></span></div><ha-card class="ov3"><header class="o-top"><div class="o-id"><h1>${esc(this.config?.vehicle_name||this.v?.vehicle_model||'Volkswagen MEB')}</h1><span class="o-state ${state.key}"><i></i>${badge}</span></div><div class="o-tools"><span class="o-conn ${(v.live_status||v.cloud_status)==='ok'?'ok':''}" title="차량 정보 수신 ${esc(time(v.measured_at))}"><i></i><span>수신기${(v.live_status||v.cloud_status)==='ok'?'':` ${esc(v.live_status||v.cloud_status||'확인 중')}`}</span></span><details class="o-settings"><summary aria-label="표시 설정">${cogSvg}</summary><div class="o-settings-pop"><b>표시 설정</b></div></details></div></header><nav class="nav o-tabs" aria-label="대시보드 탭"><span class="o-tab-ink" aria-hidden="true"></span>${OV_TABS.map(([key,label,ic])=>`<button data-tab="${key}" class="${this.tab===key?'active':''}" aria-current="${this.tab===key?'page':'false'}"><ha-icon icon="mdi:${ic}" aria-hidden="true"></ha-icon><span>${label}</span></button>`).join('')}</nav><main class="main o-main">${this.error||this.liveError?`<div class="error">${esc(this.error||this.liveError)}</div>`:''}${this.body(v,trip,isTrip)}</main></ha-card>`);
     this.shadowRoot.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='trips'&&this.tab!=='trips'){this.selected=null;this.tripDay=null;}if(b.dataset.tab==='charge'&&this.tab!=='charge'){this.chargeDay=null;this.batteryDay=null;}this.tab=b.dataset.tab;this.render();this.saveViewState();});
     this.setupTabsObserver();
     this.updateFill();
@@ -957,7 +964,7 @@ class CarrotDashboard extends HTMLElement {
     wrap.innerHTML=`<span>차량 색상</span><button type="button" class="vc-trigger" aria-haspopup="dialog" aria-expanded="false"><i class="vc-dot"></i><span class="vc-name"></span></button><div class="vc-pop" role="dialog" aria-label="차량 색상" hidden><div class="vc-swatches">${VEHICLE_COLORS.map(([hex,name])=>`<button type="button" class="vc-swatch" data-color="${hex}" title="${name}" aria-label="${name}" aria-pressed="false" style="--c:${hex}"></button>`).join('')}<label class="vc-swatch vc-custom" title="직접 선택"><input type="color" aria-label="직접 선택"></label></div><div class="vc-foot"><small>이 기기에만 저장</small><button type="button" class="vc-reset">기본값</button></div></div>`;
     const trigger=wrap.querySelector('.vc-trigger'),pop=wrap.querySelector('.vc-pop'),picker=wrap.querySelector('input[type=color]');
     const outside=e=>{if(!e.composedPath().includes(wrap))toggle(false);};
-    const toggle=open=>{pop.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open)document.addEventListener('pointerdown',outside,true);else document.removeEventListener('pointerdown',outside,true);};
+    const toggle=open=>{clearTimeout(pop._t);pop.classList.remove('is-closing');if(!open&&!pop.hidden&&this.dataset.ov==='flow'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){pop.classList.add('is-closing');pop._t=setTimeout(()=>{pop.hidden=true;pop.classList.remove('is-closing');},160);}else pop.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open)document.addEventListener('pointerdown',outside,true);else document.removeEventListener('pointerdown',outside,true);};
     trigger.onclick=()=>toggle(pop.hidden);
     wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden){e.stopPropagation();toggle(false);trigger.focus();}});
     wrap.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>this.setVehicleColor(b.dataset.color));

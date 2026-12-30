@@ -43,7 +43,7 @@ ha-card.ov3{position:relative;isolation:isolate;display:block;background:var(--o
 .o-state.offline i{background:var(--o-red)}
 .o-tools{display:flex;align-items:center;gap:10px}
 .o-conn{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--o-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-.o-conn i{width:6px;height:6px;border-radius:50%;background:var(--o-amber)}
+.o-conn i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--o-amber);transform:translateY(1px)}
 .o-conn.ok i{background:var(--o-green)}
 .o-settings{position:relative}
 .o-settings summary{list-style:none;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;color:var(--o-muted);cursor:pointer;transition:background .15s,color .15s}

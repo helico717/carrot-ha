@@ -655,6 +655,32 @@ class Journal:
         if (lat is None)!=(lon is None):raise ValueError('위도와 경도를 함께 입력해 주세요.')
         if lat is not None and (type(lat) not in (float,int) or type(lon) not in (float,int) or not math.isfinite(lat) or not math.isfinite(lon) or not -90<=lat<=90 or not -180<=lon<=180):raise ValueError('좌표 범위를 확인해 주세요.')
 
+    def payment_memo(self,payment_id):
+        """Memo of the journal expense that mirrors one automatic charge payment."""
+        with self.connect() as db:
+            row=db.execute('SELECT memo FROM expenses WHERE vehicle_id=? AND payment_id=?',(self.vehicle,payment_id)).fetchone()
+        return (row[0] or '') if row else None
+
+    def set_payment_memo(self,payment_id,memo):
+        """Set the memo from the dashboard charge editor; it is the same memo the journal edits.
+
+        It is kept in the record's input, which re-projection of the payment reads back."""
+        if not isinstance(memo,str) or len(memo)>4000:raise ValueError('메모가 너무 길어요.')
+        with self.lock,self.connect() as db:
+            row=db.execute('''SELECT e.record_id,e.accounting_date,e.actual_krw,r.extra_json,COALESCE(e.memo,'') FROM expenses e
+                JOIN records r ON r.vehicle_id=e.vehicle_id AND r.id=e.record_id WHERE e.vehicle_id=? AND e.payment_id=?''',(self.vehicle,payment_id)).fetchone()
+            if not row:return False
+            key,accounting,actual,raw,old=row
+            if old==memo:return True
+            extra=json.loads(raw)
+            if extra.get('purged'):raise Conflict('영구 삭제된 기록이에요.')
+            local=dict(extra.get('input') or {'kind':'expense','date':accounting,'category':'charging','actual_krw':actual})
+            local['memo']=memo;extra['input']=local
+            db.execute('UPDATE records SET extra_json=?,version=version+1,updated_at=? WHERE vehicle_id=? AND id=?',(encode(extra),now(),self.vehicle,key))
+            db.execute('UPDATE expenses SET memo=? WHERE vehicle_id=? AND record_id=?',(memo,self.vehicle,key))
+            db.execute('INSERT INTO change_log(vehicle_id,record_id,actor,operation,after_json,changed_at) VALUES (?,?,?,?,?,?)',(self.vehicle,key,'administrator','memo',encode({'memo':memo}),now()))
+        return True
+
     def change_location(self,key,expected,location):
         self.validate_location(location)
         with self.lock,self.connect() as db:

@@ -3,6 +3,14 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const PIN_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
 const STAR_SVG = '<svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor" aria-hidden="true" style="flex:none"><path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.2Z"/></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><polyline points="20 6 9 17 4 12"/></svg>';
+// Play the closing animation (class "is-closing", styled per design) before the dialog leaves the page.
+const closeAnimated = (dialog, done) => {
+  if (dialog.classList.contains('is-closing')) return;
+  const animated = !matchMedia('(prefers-reduced-motion: reduce)').matches && getComputedStyle(dialog).getPropertyValue('--d-close-ms').trim();
+  if (!animated) { done(); return; }
+  dialog.classList.add('is-closing');
+  setTimeout(done, parseInt(animated, 10) || 180);
+};
 const CHEVRON_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;flex:none"><polyline points="6 9 12 15 18 9"/></svg>';
 
 export function chargeCostLabel(totals, en=false) {
@@ -231,6 +239,8 @@ export function openChargePayment(card, charge, en=false) {
       .ccd-map{width:100%;height:195px;border-radius:11px;overflow:hidden;border:1px solid var(--d-border);background:var(--d-raised)}
       .ccd-map-wrap.no-map .ccd-fav-dropdown{position:static;max-width:100%}
       .ccd-map-wrap.no-map .ccd-fav-chips{position:static;margin-top:6px;width:100%}
+      .ccd-memo{display:block;resize:vertical;min-height:58px;padding:9px 10px;font-weight:500;line-height:1.45}
+      .ccd-memo-field{display:grid;gap:5px}
       .ccd-hint{font-size:11px;color:var(--d-muted);line-height:1.45;margin:0}
       .ccd-results{display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto}
       .ccd-result-item{text-align:left;padding:8px 10px;border-radius:9px;border:1px solid var(--d-border);background:var(--d-bg);color:var(--d-ink);cursor:pointer;display:flex;flex-direction:column;gap:2px}
@@ -325,7 +335,7 @@ export function openChargePayment(card, charge, en=false) {
             <div class="ccd-field">
               <label class="ccd-label" for="ccdBilledKwh"><span>${en?'Energy':'충전량'}</span><small>${Number(data.energy_kwh||0).toFixed(1)}</small></label>
               <div class="ccd-input-wrap">
-                <input class="ccd-input" id="ccdBilledKwh" type="number" step="0.01" min="0" value="${esc(initKwh)}">
+                <input class="ccd-input" id="ccdBilledKwh" type="text" inputmode="decimal" autocomplete="off" value="${esc(initKwh)}">
                 <span class="ccd-unit">kWh</span>
               </div>
             </div>
@@ -338,7 +348,9 @@ export function openChargePayment(card, charge, en=false) {
               </div>
             </div>
           </div>
-          <p class="ccd-hint">${en?'Editing amount or kWh auto-updates the unedited field. Favorite charger default rates are never overwritten.':'금액·충전량을 수정하면 직접 입력하지 않은 항목이 자동 계산됩니다. 즐겨찾기 기본 단가는 바뀌지 않습니다.'}</p>
+          <label class="ccd-field ccd-memo-field" for="ccdMemo"><span class="ccd-label"><span>${en?'Memo':'메모'}</span></span>
+            <textarea class="ccd-input ccd-memo" id="ccdMemo" maxlength="4000" rows="2"></textarea>
+          </label>
         </div>
         <div class="ccd-col">
           <div class="ccd-loc-box">
@@ -460,7 +472,19 @@ export function openChargePayment(card, charge, en=false) {
     priceEl.placeholder = amt > 0 && kwh > 0 ? numFmt(Math.round(amt / kwh)) : '0';
   };
   amountEl.addEventListener('input', () => { formatCommaInput(amountEl); touched.amount = amountEl.value.trim() !== ''; recalcFields('amount'); });
-  kwhEl.addEventListener('input', () => { touched.kwh = kwhEl.value.trim() !== ''; recalcFields('kwh'); });
+  kwhEl.addEventListener('input', () => {
+    // Digits and one decimal point only (the keypad allows pasting other text).
+    const clean = kwhEl.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+    if (clean !== kwhEl.value) kwhEl.value = clean;
+    touched.kwh = kwhEl.value.trim() !== ''; recalcFields('kwh');
+  });
+  // Same memo as the vehicle journal record of this charge.
+  const memoEl = $('ccdMemo');
+  let memoLoaded = null, memoTouched = false;
+  memoEl.addEventListener('input', () => { memoTouched = true; });
+  card._hass.callWS({type:'carrot_ha/journal/charge_memo', entry_id:entryId, payment_id:data.payment_id})
+    .then(r => { memoLoaded = r?.memo ?? null; if (!memoTouched && memoLoaded) memoEl.value = memoLoaded; })
+    .catch(() => {});
   priceEl.addEventListener('input', () => {
     formatCommaInput(priceEl);
     touched.price = priceEl.value.trim() !== '';
@@ -631,7 +655,8 @@ export function openChargePayment(card, charge, en=false) {
 
   const close = () => {
     if (pending) return;
-    dialog.close(); dialog.remove(); card._chargePaymentEditor = null;
+    closeAnimated(dialog, () => { dialog.close(); dialog.remove(); });
+    card._chargePaymentEditor = null;
     card.shadowRoot.querySelector(`[data-charge-payment="${card.charges.findIndex(e=>e.data?.payment_id===data.payment_id)}"]`)?.focus({preventScroll:true});
   };
   dialog.addEventListener('click', e => {
@@ -713,7 +738,8 @@ export function openChargePayment(card, charge, en=false) {
           actual_cost_krw: amount,
           billed_charge_kwh: kwh,
           unit_price_krw: unitPrice,
-          location: finalLoc
+          location: finalLoc,
+          ...(memoTouched && memoEl.value !== (memoLoaded || '') ? {memo: memoEl.value} : {})
         } : {})
       });
       data.actual_cost_krw = deleting ? null : amount;
@@ -728,7 +754,7 @@ export function openChargePayment(card, charge, en=false) {
       }
       data.payment_version++;
       setBtnProgress(activeBtn, 'done', deleting ? (en ? 'Removed' : '삭제 완료') : (en ? 'Saved' : '저장 완료'), 100);
-      await new Promise(r => setTimeout(r, 340));
+      await new Promise(r => setTimeout(r, 650));
       pending = false; close();
       try { await refreshChargeCosts(card); }
       catch { card.error = en ? 'Saved. Refresh to update totals.' : '저장되었습니다. 합계 갱신을 위해 새로고침하세요.'; card.render(); }
@@ -740,7 +766,7 @@ export function openChargePayment(card, charge, en=false) {
     } finally {
       pending = false;
       for (const el of lockedControls) if (el) el.disabled = false;
-      if (dialog.isConnected) resetButtons();
+      if (dialog.isConnected && !dialog.classList.contains('is-closing')) resetButtons();
     }
   };
   dialog.querySelector('form').onsubmit = e => { e.preventDefault(); submit(false); };
@@ -783,7 +809,7 @@ export function confirmChargeDeletion(card,charge,en=false) {
   const cancel=dialog.querySelector('.cancel'),confirm=dialog.querySelector('.confirm'),error=dialog.querySelector('.error');
   cancel.textContent=en?'Cancel':'취소';confirm.textContent=en?'Confirm deletion':'삭제 확인';
   let pending=false;
-  const close=()=>{if(pending)return;dialog.close();dialog.remove();card._chargeDeleteDialog=null;};
+  const close=()=>{if(pending)return;closeAnimated(dialog,()=>{dialog.close();dialog.remove();});card._chargeDeleteDialog=null;};
   cancel.onclick=close;dialog.oncancel=e=>{e.preventDefault();close();};
   confirm.onclick=async()=>{
     if(pending)return;pending=true;cancel.disabled=confirm.disabled=true;confirm.textContent=en?'Deleting...':'삭제 중...';error.textContent='';
