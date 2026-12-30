@@ -1,0 +1,4 @@
+{
+  "source": "openpilot web_prebuilt/aarch64/package/static",
+  "build": "90322a210d9598284230542ec218a5092833d124-aarch64-candidate"
+}

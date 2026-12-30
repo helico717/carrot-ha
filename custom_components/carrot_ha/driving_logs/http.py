@@ -10,10 +10,14 @@ import time
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 
-from .store import CHUNK
+from . import modern
+from .store import CHUNK, segment_name
 from .upload import UploadManager, request_segments
 from .runtime import store_for
 from .transfer_policy import policy_for, set_enabled, require_permission, public_status
+
+
+MODERN = '/api/carrot_ha/v1/carrot_web'
 
 
 def upload_token(terminal_token):
@@ -55,6 +59,10 @@ class SessionView(HomeAssistantView):
             'enabled': bool(runtime['entry'].options.get('terminal_enabled')),
             'expires_in': 3600})
         response.set_cookie('carrot_logs', key, path=base, httponly=True,
+                            secure=request.secure or request.headers.get('X-Forwarded-Proto') == 'https',
+                            samesite='Strict', max_age=3600)
+        # Its own name: a response holds one cookie per name, and the first one serves the other log page.
+        response.set_cookie('carrot_web_logs', key, path=MODERN, httponly=True,
                             secure=request.secure or request.headers.get('X-Forwarded-Proto') == 'https',
                             samesite='Strict', max_age=3600)
         response.headers['Cache-Control'] = 'no-store'
@@ -429,6 +437,77 @@ class BrowserView(HomeAssistantView):
         return web.json_response(value, headers={'Cache-Control': 'no-store'})
 
 
+class ModernView(HomeAssistantView):
+    """The log page of Modern Carrot Web asks fixed addresses, so the session cookie names the vehicle."""
+    url = MODERN + '/logs/{tail:.+}'
+    name = 'api:carrot_ha:carrot_web_logs'
+    requires_auth = False
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    def runtime(self, request):
+        key = request.cookies.get('carrot_web_logs', '')
+        for runtime in self.hass.data.get('carrot_ha', {}).values():
+            if (isinstance(runtime, dict) and 'entry' in runtime
+                    and runtime.get('driving_log_sessions', {}).get(key, 0) > time.monotonic()):
+                return runtime
+        raise web.HTTPUnauthorized()
+
+    async def get(self, request, tail):
+        runtime = self.runtime(request)
+        parts, job = tail.split('/'), self.hass.async_add_executor_job
+        private = {'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer'}
+        try:
+            offset = max(0, min(100000, int(request.query.get('offset', 0))))
+            limit = max(1, min(2000, int(request.query.get('limit', 40))))
+            order = request.query.get('order')
+            source = None
+            async with runtime.setdefault('driving_log_lock', asyncio.Lock()):
+                store = await store_for(self.hass, runtime)
+                if parts == ['routes']:
+                    value = await job(modern.routes, store, offset, limit, order or 'desc')
+                elif len(parts) == 3 and parts[0] == 'routes' and parts[2] == 'segments':
+                    value = await job(modern.segments, store, parts[1], offset, limit, order or 'asc')
+                elif len(parts) == 3 and parts[0] == 'segments' and parts[2] == 'sources':
+                    value = await job(modern.sources, store, parts[1])
+                elif parts == ['recent']:
+                    value = {'segment': runtime.get('driving_log_read_state', {}).get('recentSegment', '')}
+                elif len(parts) == 4 and parts[0] == 'segments' and parts[2] == 'sources':
+                    source = await job(store.file, parts[1], 'qcamera' if parts[3] == 'video' else parts[3])
+                elif (len(parts) == 3 and parts[0] == 'segments' and parts[2] == 'video') or (len(parts) == 2 and parts[0] == 'thumbnail'):
+                    source = await job(store.file, parts[1], 'qcamera')
+                else:
+                    raise web.HTTPNotFound()
+            if source is None:
+                return web.json_response(value, headers={'Cache-Control': 'no-store'})
+            if parts[-2:-1] == ['sources']:
+                return web.FileResponse(source, headers={**private, 'Content-Disposition': f'attachment; filename="{source.name}"'})
+            cache = runtime.setdefault('driving_log_media', modern.MediaCache())
+            if parts[0] == 'thumbnail':
+                return web.FileResponse(await cache.thumbnail(source), headers={**private, 'Content-Type': 'image/jpeg'})
+            return web.FileResponse(await cache.video(source), headers={**private, 'Content-Type': 'video/mp4'})
+        except (KeyError, FileNotFoundError):
+            raise web.HTTPNotFound()
+        except ValueError:
+            raise web.HTTPBadRequest()
+        except OSError:
+            raise web.HTTPServiceUnavailable()
+
+    async def patch(self, request, tail):
+        runtime = self.runtime(request)
+        if tail != 'recent':
+            raise web.HTTPNotFound()
+        if request.content_type != 'application/json' or (request.content_length or 0) > 1024:
+            raise web.HTTPBadRequest()
+        try:
+            segment = segment_name((await request.json()).get('segment'))
+        except (ValueError, AttributeError):
+            raise web.HTTPBadRequest()
+        runtime['driving_log_read_state'] = {'recentSegment': segment}
+        return web.json_response({'segment': segment}, headers={'Cache-Control': 'no-store'})
+
+
 class ToolsView(HomeAssistantView):
     url = '/api/carrot_ha/v1/driving_logs_tools/{entry_id}/{token}/{tail:.*}'
     name = 'api:carrot_ha:driving_logs_tools'
@@ -484,5 +563,5 @@ class ToolsView(HomeAssistantView):
 
 
 def register(hass):
-    for cls in (SessionView, DeviceView, BrowserView, ToolsView):
+    for cls in (SessionView, DeviceView, BrowserView, ModernView, ToolsView):
         hass.http.register_view(cls(hass))
