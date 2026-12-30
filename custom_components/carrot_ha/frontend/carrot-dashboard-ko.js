@@ -10,7 +10,7 @@ const [
   {bindChargePayments, chargeCostLabel},
   {preserveView, updateView, formatApiError, retryTransient, settleWithRetry},
   {assistPanelHtml, ensureAssist, bindAssist, animateAssist},
-  {tripDisplayEnergyWh, tripDisplayEfficiency, tripDisplayEstimated, tripEnergyWh, tripEfficiency, tripEnergyLabel, tripSoc, DEFAULT_SOC_CAPACITY_KWH, tripDays, tripDateKey, loadRecentTrips, mergeConsecutiveCharges, mergeConsecutiveTrips, tripTimeline},
+  {tripDisplayEnergyWh, tripDisplayEfficiency, tripDisplayEstimated, tripEnergyWh, tripEfficiency, tripEnergyLabel, tripSoc, DEFAULT_SOC_CAPACITY_KWH, tripDays, tripDateKey, loadRecentTrips, loadOlderTrips, joinTrips, mergeConsecutiveCharges, mergeConsecutiveTrips, tripTimeline},
   {BATTERY_LINE_CHART_CSS, renderBatteryHoursSection, bindBatteryHoursScrubber},
 ] = await Promise.all([
   import(dependencyURL('./carrot-charge-payment.js')),
@@ -186,10 +186,10 @@ function leaflet() {
 }
 
 class CarrotDashboard extends HTMLElement {
-  constructor(){super();this.attachShadow({mode:'open'});this.tab='overview';this.trips=[];this.charges=[];this.v={};this.offset=0;this.busy=false;this.isFromCache=false;this.selected=null;this.tripDay=null;this.chargeDay=null;this.batteryDay=null;this.batteryPage=0;this._mergeTripsEnabled=true;this._tripPage=1;this._maxTripPages=1;this._rawTrips=[];this._mergedTrips=[];this.cameraModal=null;this._disposed=false;this._retryWaiters=new Set();}
+  constructor(){super();this.attachShadow({mode:'open'});this.tab='overview';this.trips=[];this.charges=[];this.v={};this.offset=0;this.busy=false;this.isFromCache=false;this.selected=null;this.tripDay=null;this.chargeDay=null;this.batteryDay=null;this.batteryPage=0;this.tripWeek=0;this._mergeTripsEnabled=true;this._tripPage=1;this._maxTripPages=1;this._rawTrips=[];this._mergedTrips=[];this.cameraModal=null;this._disposed=false;this._retryWaiters=new Set();}
   get viewKey(){return 'carrot-view-'+(globalThis.location?.pathname||'')+'-'+JSON.stringify([this.config?.device_id||'default',this.config?.entity||'',this.config?.title||'']);}
   saveViewState(){
-    try{sessionStorage.setItem(this.viewKey,JSON.stringify({tab:this.tab,chargeDay:this.chargeDay,tripDay:this.tripDay,batteryPage:this.batteryPage}));}catch{}
+    try{sessionStorage.setItem(this.viewKey,JSON.stringify({tab:this.tab,chargeDay:this.chargeDay,tripDay:this.tripDay,batteryPage:this.batteryPage,tripWeek:this.tripWeek}));}catch{}
   }
   restoreViewState(){
     if(this._viewKey===this.viewKey)return;
@@ -200,6 +200,7 @@ class CarrotDashboard extends HTMLElement {
       this.tab=saved.tab;
       for(const field of ['chargeDay','tripDay'])if(/^\d{4}-\d{2}-\d{2}$/.test(saved[field]))this[field]=saved[field];
       if(Number.isInteger(saved.batteryPage)&&saved.batteryPage>=0&&saved.batteryPage<=1)this.batteryPage=saved.batteryPage;
+      if(saved.tripWeek===1)this.tripWeek=1;
     }catch{}
   }
   get cacheKey(){return 'carrot-cache-'+(this.config?.device_id||'default');}
@@ -348,18 +349,10 @@ class CarrotDashboard extends HTMLElement {
           publish();
         }),
         ()=>loadRecentTrips(this._hass.callApi.bind(this._hass),id).then(tripsRes=>{
-          const selectedStart=this.selected!==null?this.trips[this.selected]?.data?.started_at:null;
-          this._rawTrips=tripsRes.events||[];this._tripsLoaded=true;
-          this._mergedTrips=mergeConsecutiveTrips(this._rawTrips,this._hass?.config?.time_zone,1800);
-          this.trips=this._mergeTripsEnabled!==false?this._mergedTrips:this._rawTrips;
-          if(selectedStart!=null){
-            const idx=this.trips.findIndex(e=>e.data?.started_at===selectedStart);
-            this.selected=idx!==-1?idx:null;
-            if(this.selected!==null)this._pageSelection=this.selected;
-          }else{
-            this.selected=null;
-          }
+          this._recentTrips=tripsRes.events||[];this._tripsLoaded=true;
+          this.applyTrips();
           publish();
+          if(this.tripWeek)this.loadOlder();
         }),
         ()=>this._hass.callApi('GET',`carrot_ha/v1/history/${id}?kind=charge&limit=100&offset=0`).then(chargesRes=>{
           if(costEpoch===(this._chargeCostEpoch||0)){
@@ -370,6 +363,35 @@ class CarrotDashboard extends HTMLElement {
       ],{delays,wait});
     }catch(e){this.error=formatApiError(e,'ko');}
     finally{this._initialDataSettled=true;this.busy=false;if(this.removeAttribute)this.removeAttribute('data-loading');this.render();}
+  }
+  // The trip list is the regular seven-day load plus the older week once that has been opened.
+  applyTrips(){
+    const selectedStart=this.selected!==null?this.trips[this.selected]?.data?.started_at:null;
+    this._rawTrips=joinTrips(this._recentTrips||this._rawTrips,this._older?.events);
+    this._mergedTrips=mergeConsecutiveTrips(this._rawTrips,this._hass?.config?.time_zone,1800);
+    this.trips=this._mergeTripsEnabled!==false?this._mergedTrips:this._rawTrips;
+    const idx=selectedStart!=null?this.trips.findIndex(e=>e.data?.started_at===selectedStart):-1;
+    this.selected=idx!==-1?idx:null;
+    if(this.selected!==null)this._pageSelection=this.selected;
+  }
+  // Trips of 8-14 days ago no longer change, so they are read once a day and only when that week is opened.
+  async loadOlder(){
+    const day=tripDateKey(new Date(),this._hass?.config?.time_zone);
+    if(!this.device||this._olderBusy||this._older?.day===day)return;
+    this._olderBusy=true;this._olderError=false;
+    try{
+      const events=await loadOlderTrips(this._hass.callApi.bind(this._hass),encodeURIComponent(this.device.entry_id));
+      this._older={day,events};this.applyTrips();
+    }catch(e){this._olderError=true;console.warn('Carrot HA: older trips failed to load',e);}
+    finally{this._olderBusy=false;if(!this._disposed)this.render();}
+  }
+  tripWeekDays(events=this.trips){return tripDays(events,this._hass?.config?.time_zone,new Date(),this.tripWeek);}
+  moveTripWeek(delta){
+    const week=Math.min(1,Math.max(0,this.tripWeek+delta));
+    if(week===this.tripWeek)return;
+    this.tripWeek=week;this.tripDay=this.tripWeekDays().at(-1).key;this.selected=null;this._tripPage=1;this._tripsOpen=false;
+    this.render();this.saveViewState();
+    if(week)this.loadOlder();
   }
   clearMiniMaps(dispose=true){
     if(this._mapResizeObserver){try{this._mapResizeObserver.disconnect();}catch(e){}}
@@ -414,7 +436,7 @@ class CarrotDashboard extends HTMLElement {
     this.clearMiniMaps(this.tab!=='overview');
     // Keep the interactive map alive until drawMap decides whether its data changed.
     if(this.tab==='trips'){
-      const days=tripDays(this.trips,this._hass?.config?.time_zone);
+      const days=this.tripWeekDays();
       if(!this.tripDay||!days.some(d=>d.key===this.tripDay)){
         const today=days.find(d=>d.today)||days[days.length-1];
         this.tripDay=today?today.key:null;
@@ -447,7 +469,7 @@ class CarrotDashboard extends HTMLElement {
     const route=trip.route||[];
     const state=this.vehicleStatus(v),badge=state.label;
     updateView(this.shadowRoot,`<link rel="stylesheet" href="${assetBase}leaflet.css"><style>${BATTERY_LINE_CHART_CSS}${OV3_CSS}${OV_VARIANTS_CSS}</style><div class="carrot-floating-bubble" aria-hidden="true"><span class="bubble-dot"></span><span class="bubble-dot"></span><span class="bubble-dot"></span></div><ha-card class="ov3"><header class="o-top"><div class="o-id"><h1>${esc(this.config?.vehicle_name||this.v?.vehicle_model||'Volkswagen MEB')}</h1><span class="o-state ${state.key}"><i></i>${badge}</span></div><div class="o-tools"><span class="o-conn ${(v.live_status||v.cloud_status)==='ok'?'ok':''}" title="차량 정보 수신 ${esc(time(v.measured_at))}"><i></i><span>수신기${(v.live_status||v.cloud_status)==='ok'?'':` ${esc(v.live_status||v.cloud_status||'확인 중')}`}</span></span><details class="o-settings"><summary aria-label="표시 설정">${cogSvg}</summary><div class="o-settings-pop"><b>표시 설정</b></div></details></div></header><nav class="nav o-tabs" aria-label="대시보드 탭"><span class="o-tab-ink" aria-hidden="true"></span>${OV_TABS.map(([key,label,ic])=>`<button data-tab="${key}" class="${this.tab===key?'active':''}" aria-current="${this.tab===key?'page':'false'}"><ha-icon icon="mdi:${ic}" aria-hidden="true"></ha-icon><span>${label}</span></button>`).join('')}</nav><main class="main o-main">${this.error||this.liveError?`<div class="error">${esc(this.error||this.liveError)}</div>`:''}${this.body(v,trip,isTrip)}</main></ha-card>`);
-    this.shadowRoot.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='trips'&&this.tab!=='trips'){this.selected=null;this.tripDay=null;}if(b.dataset.tab==='charge'&&this.tab!=='charge'){this.chargeDay=null;this.batteryDay=null;}this.tab=b.dataset.tab;this.render();this.saveViewState();});
+    this.shadowRoot.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='trips'&&this.tab!=='trips'){this.selected=null;this.tripDay=null;this.tripWeek=0;}if(b.dataset.tab==='charge'&&this.tab!=='charge'){this.chargeDay=null;this.batteryDay=null;}this.tab=b.dataset.tab;this.render();this.saveViewState();});
     this.setupTabsObserver();
     this.updateFill();
     this.fitMarkLabels();
@@ -470,6 +492,7 @@ class CarrotDashboard extends HTMLElement {
         this.openCamera360(camBtn);
       };
     }
+    this.shadowRoot.querySelectorAll('[data-trip-week]').forEach(b=>b.onclick=()=>this.moveTripWeek(Number(b.dataset.tripWeek)));
     this.shadowRoot.querySelectorAll('[data-battery-page]').forEach(b=>b.onclick=()=>this.moveBatteryPage(Number(b.dataset.batteryPage)));
     this.shadowRoot.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
       const idx=Number(b.dataset.day);
@@ -567,7 +590,7 @@ class CarrotDashboard extends HTMLElement {
     }
     if(!this.shadowRoot.querySelector('.map')&&this.map){this.map.remove();this.map=null;}
     if(this.shadowRoot.querySelector('.map')){
-      const dayObj=isTrip?tripDays(this.trips,this._hass?.config?.time_zone).find(d=>d.key===this.tripDay):null;
+      const dayObj=isTrip?this.tripWeekDays().find(d=>d.key===this.tripDay):null;
       const dayTrips=(dayObj?.indices||[]).map(i=>this.trips[i]?.data).filter(Boolean);
       this.drawMap(isSpecificTrip?route:[],v,(!isSpecificTrip&&isTrip)?dayTrips:[],isSpecificTrip?trip:null);
     }
@@ -633,7 +656,7 @@ class CarrotDashboard extends HTMLElement {
     // change which measured trips contribute to the daily totals.
     const summaryTrips=this._rawTrips?.length?this._rawTrips:this.trips.flatMap(e=>
       e.data?.merge_parts?.length?e.data.merge_parts.map(data=>({...e,data})):[e]);
-    const days=isTrip?tripDays(summaryTrips,this._hass?.config?.time_zone):[];
+    const days=isTrip?this.tripWeekDays(summaryTrips):[];
     const curDayObj=isTrip?days.find(d=>d.key===this.tripDay):null;
     const dayIndices=curDayObj?.indices||[];
     const dayTrips=dayIndices.map(i=>summaryTrips[i]?.data).filter(Boolean);
@@ -764,7 +787,8 @@ class CarrotDashboard extends HTMLElement {
   tripHistory(isTrip){
     const v = this.v || {};
     const currentTz = this._hass?.config?.time_zone;
-    const days = tripDays(this.trips, currentTz);
+    const days = this.tripWeekDays(), mmdd = d => d.key.slice(5).replace('-', '/');
+    const waiting = this.tripWeek > 0 && !this._older;
     if (this.tripDay && !days.some(d => d.key === this.tripDay)) {
       this.tripDay = null;
     }
@@ -778,7 +802,7 @@ class CarrotDashboard extends HTMLElement {
     const capacity = v.soc_capacity_kwh || DEFAULT_SOC_CAPACITY_KWH;
 
     const wd = d => ['일','월','화','수','목','금','토'][d.date.getUTCDay()];
-    const daysHtml = days.map(d => `<button type="button" class="o-day trip-day ${d.key === this.tripDay ? 'active' : ''}" data-trip-day="${d.key}" aria-pressed="${d.key === this.tripDay}" aria-label="${d.key}, ${d.indices.length}회 주행"><small>${d.today ? '오늘' : wd(d)}</small><b>${d.date.getUTCDate()}</b><span>${d.indices.length}회</span>${d.today ? '<em>오늘</em>' : ''}</button>`).join('');
+    const daysHtml = days.map(d => `<button type="button" class="o-day trip-day ${d.key === this.tripDay ? 'active' : ''}" data-trip-day="${d.key}" aria-pressed="${d.key === this.tripDay}" aria-label="${d.key}${waiting ? '' : `, ${d.indices.length}회 주행`}"><small>${d.today ? '오늘' : wd(d)}</small><b>${d.date.getUTCDate()}</b><span>${waiting ? '—' : `${d.indices.length}회`}</span>${d.today ? '<em>오늘</em>' : ''}</button>`).join('');
     const timelineSegmentsHtml = dayIndices.map(i => {
       const e = this.trips[i];
       const ed = e?.data || {};
@@ -814,7 +838,7 @@ class CarrotDashboard extends HTMLElement {
 
     let cardsHtml = '';
     if (visibleIndices.length === 0) {
-      cardsHtml = `<div class="empty">기록된 주행이 없습니다.</div>`;
+      cardsHtml = `<div class="empty">${waiting ? (this._olderError ? '이전 7일을 불러오지 못했습니다. 1분 안에 다시 시도합니다.' : '이전 7일을 불러오는 중입니다.') : '기록된 주행이 없습니다.'}</div>`;
     } else {
       cardsHtml = visibleIndices.map(i => {
         const e = this.trips[i];
@@ -841,7 +865,7 @@ class CarrotDashboard extends HTMLElement {
     const isMergeActive = this._mergeTripsEnabled !== false;
     const hasMergedTrips = dayIndices.some(i => this.trips[i]?.data?.merged);
     const mergeSubText = isMergeActive ? (hasMergedTrips ? '30분 이하 인접 주행 병합됨' : '') : '개별 분할 표시';
-    return `<section class="o-panel o-trips"><div class="o-panel-head"><h2>최근 주행</h2><span>최근 7일</span></div><div class="o-days">${daysHtml}</div>${selected ? `<div class="o-tl"><div class="o-tl-head"><div>${mergeSubText ? `<small>${mergeSubText}</small>` : ''}</div><button class="o-toggle ${isMergeActive ? '' : 'off'}" id="btnToggleTripMerge" title="30분 이하 인접 주행 병합 켜기/끄기">${isMergeActive ? '30분 이하 병합' : '개별 분할'}</button></div><div class="o-tl-rail">${timelineSegmentsHtml}</div><div class="o-tl-scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div><div class="o-list ${this._tripsOpen ? 'is-open' : ''}">${cardsHtml}</div>${paginationHtml}` : `<div class="empty">날짜를 선택하면 해당 날짜의 주행 기록이 표시됩니다.</div>`}</section>`;
+    return `<section class="o-panel o-trips"><div class="o-panel-head"><h2>최근 주행</h2><div class="o-week-nav"><span>${mmdd(days[0])} ~ ${mmdd(days[6])}</span><div class="battery-page-controls"><button type="button" data-trip-week="1" aria-label="이전 7일" title="이전 7일" ${this.tripWeek>=1?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" data-trip-week="-1" aria-label="다음 7일" title="다음 7일" ${this.tripWeek===0?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div></div></div><div class="o-days">${daysHtml}</div>${selected ? `<div class="o-tl"><div class="o-tl-head"><div>${mergeSubText ? `<small>${mergeSubText}</small>` : ''}</div><button class="o-toggle ${isMergeActive ? '' : 'off'}" id="btnToggleTripMerge" title="30분 이하 인접 주행 병합 켜기/끄기">${isMergeActive ? '30분 이하 병합' : '개별 분할'}</button></div><div class="o-tl-rail">${timelineSegmentsHtml}</div><div class="o-tl-scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div><div class="o-list ${this._tripsOpen ? 'is-open' : ''}">${cardsHtml}</div>${paginationHtml}` : `<div class="empty">날짜를 선택하면 해당 날짜의 주행 기록이 표시됩니다.</div>`}</section>`;
   }
   overview(v){
     const tz = this._hass?.config?.time_zone;
@@ -1488,7 +1512,7 @@ class CarrotDashboard extends HTMLElement {
     this._mapSignature=signature;
     if(this.tab==='trips' && ![route,...dayTrips.map(t=>t.route||[])].some(points=>points.some(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180))){
       if(this.map){try{this.map.remove();}catch{}this.map=null;this._routeLayer=null;}
-      node.innerHTML='<div class="empty">'+(dayTrips.length||this.selected!==null?'이 주행의 위치 기록이 없습니다.':'선택한 날짜에 주행 기록이 없습니다.')+'</div>';return;
+      node.innerHTML='<div class="empty">'+(dayTrips.length||this.selected!==null?'이 주행의 위치 기록이 없습니다.':this.tripWeek&&!this._older?'이전 7일을 불러오는 중입니다.':'선택한 날짜에 주행 기록이 없습니다.')+'</div>';return;
     }
     try{
       const L=await leaflet();if(!node.isConnected||this._mapSignature!==signature||(reuse?!this.map:this.map))return;
@@ -1500,6 +1524,7 @@ class CarrotDashboard extends HTMLElement {
       const hasDayRoutes=!points.length&&dayTrips.length>0&&dayTrips.some(t=>(t.route||[]).some(p=>Number.isFinite(p.latitude)));
       if(!points.length&&!hasDayRoutes&&!targetPos){node.innerHTML='<div class="empty">유효한 위치 좌표를 기다리고 있습니다.</div>';return;}
       if(reuse){const box=this.map.getContainer();if(node!==box)node.replaceWith(box);}else{
+      node.querySelector(':scope>.empty')?.remove();
       this.map=L.map(node,{scrollWheelZoom:false,zoomControl:true});
       // Touch screens: one finger scrolls the page, two fingers move and zoom the map.
       if(window.matchMedia?.('(pointer:coarse)').matches){

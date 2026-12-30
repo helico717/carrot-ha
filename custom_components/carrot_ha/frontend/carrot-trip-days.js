@@ -6,16 +6,17 @@ export function tripDateKey(value, timeZone) {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone, year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(date);
   return ['year','month','day'].map(type => parts.find(p => p.type === type).value).join('-');
 }
-export function tripDays(events, timeZone, now = new Date()) {
+// weeksAgo 0 is the seven days ending today, 1 the seven days before those.
+export function tripDays(events, timeZone, now = new Date(), weeksAgo = 0) {
   const today = tripDateKey(now, timeZone);
   const anchor = new Date(today + 'T12:00:00Z');
   return Array.from({length:7}, (_, i) => {
-    const date = new Date(+anchor - (6-i)*86400000);
+    const date = new Date(+anchor - (weeksAgo*7+6-i)*86400000);
     const key = date.toISOString().slice(0,10);
     return {
       key,
       date,
-      today: i === 6,
+      today: weeksAgo === 0 && i === 6,
       indices: (events || []).flatMap((e, index) => {
         const timeVal = e?.data?.started_at || e?.started_at || e?.observed_at || e?.data?.observed_at;
         return tripDateKey(timeVal, timeZone) === key ? [index] : [];
@@ -37,6 +38,22 @@ export async function loadRecentTrips(api, id, now = new Date()) {
     events.push(...latest.events);
   }
   return {events};
+}
+
+// The seven days before those above. Read once when that week is opened, then joined to each regular refresh.
+export async function loadOlderTrips(api, id, now = new Date()) {
+  const since = encodeURIComponent(new Date(+now-15*86400000).toISOString()), recent = +now-7*86400000;
+  const events = [];
+  for (let offset=0;;offset+=100) {
+    const page = await api('GET',`carrot_ha/v1/history/${id}?kind=trip&limit=100&offset=${offset}&since=${since}`);
+    events.push(...page.events);
+    if (page.events.length < 100) break;
+  }
+  return events.filter(e => +new Date(e.data?.started_at || e.observed_at) < recent);
+}
+export function joinTrips(recent, older) {
+  const key = e => e.data?.started_at || e.observed_at, seen = new Set((recent || []).map(key));
+  return [...(recent || []), ...(older || []).filter(e => !seen.has(key(e)))];
 }
 
 export function mergeConsecutiveCharges(events, maxGapSeconds = 900) {

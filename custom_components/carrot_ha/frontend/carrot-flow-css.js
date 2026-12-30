@@ -65,6 +65,8 @@ const FLOW = String.raw`
 @V .o-map-head h2,@V .o-panel-head h2,@V .battery-history-heading h2,@V .battery-history>h2{font-size:18px;font-weight:650;letter-spacing:-.02em}
 @V .map{border-radius:22px}
 @V .o-days{margin:0 0 22px}
+@V .o-trips .o-panel-head{align-items:center}
+@V .o-week-nav{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--o-muted);font-variant-numeric:tabular-nums}
 @V .o-day{border-radius:14px}
 @V .o-row{border-radius:0;padding:18px 0}
 @V .o-row.selected{background:none;box-shadow:inset 3px 0 0 var(--o-accent);padding-left:14px}
