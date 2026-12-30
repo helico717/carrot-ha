@@ -115,6 +115,17 @@ test('manual actions refresh sends force_actions_sync and toggles button state',
   assert.equal(nodes['actions-pending'].textContent,'0개 · 최신 반영');
 });
 
+test('an older HA backend that rejects the forced check gets the normal one',async()=>{
+  const {card,nodes}=fixture();const calls=[];
+  card._config={device_id:'vehicle'};
+  card._hass={callWS:async payload=>{calls.push('force_actions_sync' in payload);
+    if(payload.force_actions_sync)throw {code:'invalid_format'};
+    return {actions_sync:{state:'healthy',comparison:{upstream_pending:0}}};}};
+  await card._refreshActionsSync();
+  assert.deepEqual(calls,[true,false]);
+  assert.equal(nodes['actions-state'].textContent,'예약 실행 정상');
+});
+
 test('the card uses drawn icons and offers one of connect and disconnect at a time',()=>{
   const source=fs.readFileSync('custom_components/carrot_ha/frontend/carrot-terminal-card.js','utf8');
   assert.doesNotMatch(source,/\p{Extended_Pictographic}/u);

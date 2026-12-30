@@ -126,7 +126,12 @@ class CarrotTerminalCard extends HTMLElement {
     const payload = {type: 'carrot_ha/terminal/git_status', device_id: this._config.device_id};
     if (forceActionsSync) payload.force_actions_sync = true;
     try {
-      const result = await this._hass.callWS(payload);
+      const result = await this._hass.callWS(payload).catch(error => {
+        // An HA backend older than the forced check rejects the extra key: use the normal check.
+        if (!forceActionsSync || error?.code !== 'invalid_format') throw error;
+        delete payload.force_actions_sync;
+        return this._hass.callWS(payload);
+      });
       if (request !== this._gitRequest || !this.isConnected) return;
       this._gitStatus = result;
     } catch (_) {
