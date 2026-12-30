@@ -57,6 +57,7 @@ export function bindChargePayments(card, en=false) {
   bindChargeDeletion(card,en);
   bindChargeLocationMarquee(card);
   card.shadowRoot.querySelectorAll('[data-charge-payment]').forEach(button=>button.onclick=()=>{
+    button.closest('details')?.removeAttribute('open');
     const charge=card.charges[Number(button.dataset.chargePayment)];
     if(charge?.data?.payment_id)openChargePayment(card,charge,en);
   });
@@ -789,10 +790,12 @@ function bindChargeDeletion(card,en) {
       const dx=e.clientX-origin.x,dy=e.clientY-origin.y;origin=null;
       if(dx < -60 && -dx>Math.abs(dy)*1.5)reveal();
       else if(dx > 40){row.classList.remove('charge-swipe-open');button.hidden=true;}
+      // A plain tap on the row opens the charge editor, like tapping a trip row selects it.
+      else if(row.classList.contains('o-crow')&&Math.abs(dx)<8&&Math.abs(dy)<8&&!row.classList.contains('charge-swipe-open'))row.querySelector('[data-charge-payment]')?.click();
     };
     row.onpointercancel=()=>{origin=null;};
     row.oncontextmenu=e=>{e.preventDefault();reveal();button.focus({preventScroll:true});};
-    row.onkeydown=e=>{if(e.key==='Delete'){e.preventDefault();reveal();button.focus({preventScroll:true});}};
+    row.onkeydown=e=>{if(e.key==='Enter'&&e.target===row&&row.classList.contains('o-crow')){e.preventDefault();row.querySelector('[data-charge-payment]')?.click();return;}if(e.key==='Delete'){e.preventDefault();reveal();button.focus({preventScroll:true});}};
     const menuButton=row.querySelector('[data-charge-menu-delete]');
     if(menuButton)menuButton.onclick=()=>{row.querySelector('.charge-menu').open=false;confirmChargeDeletion(card,card.charges[Number(menuButton.dataset.chargeMenuDelete)],en);};
     button.onclick=()=>confirmChargeDeletion(card,card.charges[Number(button.dataset.chargeDelete)],en);

@@ -557,6 +557,50 @@ const FLOW = String.raw`
   @V .o-charge-grid+.o-strip.o-mini{margin-top:28px}
   @V .o-foot{margin-top:28px}
 }
+/* Charge rows: same anatomy as trip rows — icon, title with icon stats, value column, menu. Tap opens the editor. */
+@V .o-charge-row.o-crow{grid-template-columns:36px minmax(0,1fr) auto 28px;gap:0 12px;padding:12px 6px;border-radius:12px;cursor:pointer;transition:background .15s}
+@V .o-charge-row.o-crow:hover{background:color-mix(in srgb,var(--o-ink) 3.5%,transparent)}
+@V .o-crow .o-cmain b{font-size:14px;font-weight:600}
+@V .o-crow-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:5px}
+@V .o-crow-meta .o-speed{font-size:11.5px;font-weight:600}
+@V .o-crow .o-rc-stat b{font-size:12.5px;font-weight:550;color:var(--o-muted)}
+@V .o-crow svg:not(.charge-bolt):not([width]){flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+@V .o-crow svg .f{fill:currentColor;stroke:none}
+@V .o-crow svg .f.low{fill:#e5484d}
+@V .o-crow-val{display:grid;gap:2px;justify-items:end;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+@V :is(.o-crow-cost,.o-crow-kwh){font-size:16px;font-weight:600;letter-spacing:-.025em;line-height:1.2;color:var(--o-ink)}
+@V :is(.o-crow-cost,.o-crow-kwh) small{margin-left:1px;font-size:11px;font-weight:500;color:var(--o-muted)}
+@V .o-crow-val>span{font-size:11.5px;color:var(--o-muted)}
+@V .o-crow .charge-menu{align-self:center}
+@V .o-crow .charge-menu .o-cmenu{position:absolute;right:0;top:32px;z-index:30;display:grid;min-width:112px;padding:5px;border-radius:12px;border:1px solid var(--o-line-2);background:var(--o-surface);box-shadow:0 12px 32px rgba(0,0,0,.18);transform-origin:top right;animation:oPopIn .16s cubic-bezier(.2,.9,.3,1.2)}
+@V .o-crow .charge-menu .o-cmenu button{position:static;display:block;width:100%;height:34px;padding:0 12px;border:0;border-radius:8px;background:none;box-shadow:none;color:var(--o-ink);font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer}
+@V .o-crow .charge-menu .o-cmenu button:hover{background:var(--o-surface-2)}
+@V .o-crow .charge-menu .o-cmenu [data-charge-menu-delete]{color:var(--o-red)}
+@V .o-crow .charge-menu.is-closing .o-cmenu{animation:oPopOut .16s ease forwards}
+/* Rows recorded automatically and never edited (.is-auto): an amber dot on the icon and a small "auto" tag. */
+@V .o-crow .o-cicon{position:relative}
+@V .o-crow.is-auto .o-cicon::after{content:"";position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:var(--o-amber);box-shadow:0 0 0 2px var(--o-bg)}
+@V .o-crow-auto{display:none}
+@V .o-crow.is-auto .o-crow-auto{display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:999px;background:var(--o-surface-2);color:var(--o-muted);font-size:10.5px;font-weight:600}
+/* Press feedback: the row is the button that opens the charge editor. */
+@V .o-charge-row.o-crow{transition:background .18s,transform .18s cubic-bezier(.2,.9,.3,1.2)}
+@V .o-charge-row.o-crow:active:not(:has(button:active,summary:active)){background:color-mix(in srgb,var(--o-accent) 10%,transparent);transform:scale(.98)}
+@container (max-width:640px){
+  @V .o-charge-row.o-crow{grid-template-columns:30px minmax(0,1fr) auto 18px;gap:0 9px;padding:10px 0}
+  @V .o-crow .o-cicon{width:30px;height:30px;border-radius:9px}
+  @V .o-crow .o-cicon svg{width:16px;height:16px}
+  @V .o-crow .o-cmain b{font-size:13.5px}
+  @V .o-crow-meta{flex-wrap:nowrap;gap:0 8px;margin-top:4px;overflow:hidden}
+  @V .o-crow-meta .o-speed{font-size:11px}
+  @V .o-crow .o-rc-stat{gap:3px}
+  @V .o-crow .o-rc-stat b{font-size:11.5px}
+  @V .o-crow svg:not(.charge-bolt):not([width]){width:12px;height:12px}
+  @V :is(.o-crow-cost,.o-crow-kwh){font-size:14px;line-height:1.2}
+  @V :is(.o-crow-cost,.o-crow-kwh) small{font-size:10px}
+  @V .o-crow-val>span{font-size:10.5px}
+  @V .o-crow .charge-menu summary{width:18px;height:28px}
+}
+}
 `;
 
 /* ============ D. SPLIT — a solid colour block for the car, data on the other half ============ */

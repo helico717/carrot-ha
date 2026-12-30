@@ -28,11 +28,11 @@ for(const lang of ['ko','en']){
     const html=card.chargeHistory();
     assert(html.includes('data-charge-payment="0"'));
     assert(html.includes(lang==='ko'?'수정':'Edit'));
-    // The Korean flow design writes the unit and the actual marker in one small label: 0<small>원 실제</small>.
+    // Charge rows show the amount without an "actual" or "billed" tag; an edited record has no auto marker.
     const text=html.replace(/<[^>]+>/g,'');
-    assert(lang==='ko'?/0원 ?\(?실제\)?/.test(text):html.includes('₩0'));
-    if(lang!=='ko')assert(html.includes('(actual)'));
-    assert(html.indexOf('data-charge-payment')<html.indexOf('<strong>'));
+    assert(lang==='ko'?text.includes('0원'):html.includes('₩0'));
+    assert(!/실제|청구|\(actual\)|\(billed\)/.test(text));
+    assert(!html.includes('is-auto'));
   });
 }
 
@@ -45,9 +45,10 @@ for(const lang of ['ko','en']) {
       card.charges=[{data:{started_at:start,ended_at:start,duration_s:3600,energy_kwh:energy,payment_id:'pay',actual_cost_krw:amount,effective_cost_krw:amount??3200,unit_price_krw:320,cost_krw:3200}}];
       card.chargeDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       const html=card.chargeHistory();
-      const label=lang==='ko'?(amount==null?'추정 단가':'단가'):(amount==null?'Est. rate':'Rate');
-      assert(html.includes(lang==='ko'?`${label} ${expected}원/kWh`:`${label} ₩${expected}/kWh`));
-      if(amount!=null)assert(!html.includes(lang==='ko'?'추정 단가':'Est. rate'));
+      assert(html.includes(lang==='ko'?`${expected}원/kWh`:`₩${expected}/kWh`));
+      // A record never edited by hand carries the auto marker (amber dot and "auto" tag) instead of an "estimated" label.
+      assert.equal(html.includes('o-crow is-auto'),amount==null);
+      assert(html.includes(lang==='ko'?'>자동</span>':'>Auto</span>'));
     }
   });
 }
