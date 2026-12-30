@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const F=new URL('../custom_components/carrot_ha/frontend/',import.meta.url),read=n=>readFileSync(new URL(n,F),'utf8');
 globalThis.HTMLElement=class{};globalThis.customElements={get(){},define(){}};
-const {EN,CarrotReplay,alerts,demand,sideCars}=await import(new URL('carrot-replay.js',F));
+const {EN,CarrotReplay,alerts,demand,brakeTint,brakeAhead,sideCars}=await import(new URL('carrot-replay.js',F));
 
 test('each drive has a play button that opens its own replay page, with no menu entry',()=>{
   for(const lang of ['ko','en']){
@@ -61,4 +61,14 @@ test('vehicles beside us: steady tracks only, standing and far ones left out',()
 test('openpilot demand: the recorded number, only while it controls the speed',()=>{
   const at=(active,accel)=>{const r=Array(18).fill(null);r[7]=active;r[8]=accel;r[17]={enabled:true,accel:[1,1]};return demand(r)};
   assert.deepEqual([at(1,.6),at(1,-.3),at(1,-3),at(1,9),at(1,null),at(0,.6),demand(null)],[.5,-.25,-1,1,0,0,0]);
+});
+
+test('path colour: blue unless openpilot plans to brake, at the place where it does',()=>{
+  assert.deepEqual([.5,0,-.17,-.2,-1,-3].map(brakeTint),[[47,123,255],[47,123,255],[47,123,255],[255,173,31],[255,77,79],[255,77,79]]);
+  // a stand-in camera: every metre ahead is 10 px higher, the bottom of the picture is 5 m ahead
+  const pr={H:1.3,at:x=>x<.5?null:[0,650-10*x]},line=Array.from({length:17},(_,i)=>[i*500,0,0]).flat();
+  const at=(active,accel)=>{const r=Array(18).fill(null);r[7]=active;r[13]=line;r[17]={accel};return brakeAhead(r,pr,600,0)};
+  const plan=[0,0,0,0,-.2,-.6,-1,-1,-1];
+  assert.equal(at(0,plan),null);assert.equal(at(1,[0,0,.4]),null);assert.equal(at(1,[]),null);
+  const a=at(1,plan);assert.equal(a.length,33);assert.equal(a[0],0);assert.ok(Math.abs(a[8]+.2)<1e-9,a[8]);assert.ok(Math.abs(a[12]+.8)<1e-9,a[12]);assert.equal(a[32],-1);
 });

@@ -86,10 +86,18 @@ const mini=(l,i)=>`<div class="ma"><svg viewBox="0 0 176 176"><path class="rail"
 export const alerts=H=>{const A=[];let a=null;for(const [t,...x] of H){const m=x[16],text=m?.alertText1||'',more=m?.alertText2||'',key=text+'|'+more;if(a?.key===key)a.to=t+.05;else{a=text?{from:t,to:t+.05,text,more,key}:null;if(a)A.push(a)}}
   const B=A.filter(a=>a.to-a.from>=.2);B.forEach((a,i)=>{a.to=Math.min(Math.max(a.to,a.from+2),B[i+1]?.from??1e9)});return B};
 
-// Vehicles ahead in the lanes beside us, one entry per radar track. meta.side rows are [side, id, distance, left, relative m/s].
-// Standing objects are left out, short gaps are bridged and brief detections dropped, so the numbers do not flicker; .spot is where its label was last drawn.
 // Acceleration openpilot asks for, -1 to 1. 90% of it is within 0.25 m/s2, so full scale is 1.2.
 export const demand=r=>r?.[7]&&typeof r[8]==='number'?Math.max(-1,Math.min(1,r[8]/1.2)):0;
+// Path colour for a planned acceleration: blue, amber from -0.2 m/s2, red at -1. The first step is short: blue and amber mix to the grey of an inactive openpilot.
+export const brakeTint=a=>{const S=[[-.17,47,123,255],[-.2,255,173,31],[-1,255,77,79]];if(!(a<S[0][0]))return S[0].slice(1);const i=a>S[1][0]?0:1,[p,q]=[S[i],S[i+1]],k=Math.min(1,(p[0]-a)/(p[0]-q[0]));return [1,2,3].map(n=>Math.round(p[n]+(q[n]-p[n])*k))};
+// Planned accelerations belong to the first points of the path, one each; the last one holds beyond. Returns its value at 33 heights, bottom first.
+export function brakeAhead(r,pr,h,top){
+  const A=r[7]&&r[17]?.accel,l=r[13],P=[];if(!A?.length||!(Math.min(...A)<-.17))return null;
+  for(let i=0;i*3+2<l.length;i++){const q=pr.at(l[i*3]/100,l[i*3+1]/100,l[i*3+2]/100+pr.H),k=q&&(h-q[1])/(h-top);if(q&&k>(P.at(-1)?.[0]??-1e9))P.push([k,A[Math.min(i,A.length-1)]])}
+  return P.length?Array.from({length:33},(_,n)=>{const k=n/32;let j=P.findIndex(p=>p[0]>=k);if(j<0)return P.at(-1)[1];if(!j)return P[0][1];const [a,b]=[P[j-1],P[j]];return a[1]+(b[1]-a[1])*(k-a[0])/(b[0]-a[0])}):null;
+}
+// Vehicles ahead in the lanes beside us, one entry per radar track. meta.side rows are [side, id, distance, left, relative m/s].
+// Standing objects are left out, short gaps are bridged and brief detections dropped, so the numbers do not flicker; .spot is where its label was last drawn.
 export const sideCars=H=>{const T=new Map(),out=[];
   for(const r of H)for(const [,id,d,y,v] of r[17]?.side||[]){const k=r[1]+v*3.6;if(!(k>=5)||d<3||d>60)continue;let a=T.get(id);if(!a||r[0]-a.at(-1)[0]>.8){a=[];T.set(id,a);out.push(a)}a.push([r[0],d,y,k])}
   return out.filter(a=>a.at(-1)[0]-a[0][0]>=.5).map(a=>a.map((p,i)=>{const n=a.slice(Math.max(0,i-5),i+6),m=k=>n.reduce((x,q)=>x+q[k],0)/n.length;return [p[0],p[1],m(2),m(3)]}))};
@@ -324,7 +332,7 @@ export class CarrotReplay extends HTMLElement{
     const w=W,h=H,m=r[17],pr=projector(r[12],w,h);x.save();x.beginPath();x.rect(0,0,w,h);x.clip();
     [m.outer[0],r[14],r[15],m.outer[1]].forEach((l,i)=>{const a=m.laneLineProbs[i];if(a>.25)band(x,pr,l,.05,0,80,`rgba(255,255,255,${Math.min(.85,a*.85)})`)});
     m.edges.forEach((l,i)=>{const a=1-m.edgeStd[i];if(a>.2)band(x,pr,l,.05,0,60,`rgba(255,77,79,${Math.min(.7,a*.7)})`)});
-    const far=Math.max(10,Math.min(70,r[10]!=null?r[10]-2:70)),g=x.createLinearGradient(0,h,0,h*.42),col=m.enabled||m.mads?'47,123,255':'220,224,230';g.addColorStop(0,`rgba(${col},.62)`);g.addColorStop(1,`rgba(${col},.06)`);band(x,pr,r[13],.85,pr.H,far,g);
+    const far=Math.max(10,Math.min(70,r[10]!=null?r[10]-2:70)),g=x.createLinearGradient(0,h,0,h*.42),col=m.enabled||m.mads?'47,123,255':'220,224,230';const ahead=brakeAhead(r,pr,h,h*.42);if(ahead)ahead.forEach((a,n)=>g.addColorStop(n/32,`rgba(${brakeTint(a)},${(.62-.56*n/32).toFixed(3)})`));else{g.addColorStop(0,`rgba(${col},.62)`);g.addColorStop(1,`rgba(${col},.06)`)}band(x,pr,r[13],.85,pr.H,far,g);
     // Radar distance counts from the front bumper, about 1.5 m ahead of the camera; the road height follows the planned path.
     const road=d=>{const l=r[13];let i=3;while(i<l.length-3&&l[i]/100<d)i+=3;const a=l[i-3]/100,b=l[i]/100,k=Math.min(1,Math.max(0,(d-a)/(b-a||1)));return pr.H+(l[i-1]+(l[i+2]-l[i-1])*k)/100};
     // A bar on the road right behind a vehicle, as wide as the vehicle. Very close ones would leave the picture, so room for the text is kept.
