@@ -5,7 +5,7 @@
 - 화면(`carrot-parking-nvr.js`): 폴더 탐색기를 켬. 같은 네트워크의 NAS 찾기·연결은 HA 기능이 아직 없어 숨기고(`NAS_DISCOVERY`, 프리뷰에서만 켬), 연결된 NAS가 없으면 HA 설정 › 시스템 › 저장소에서 추가하라고 안내. `storage/discover`는 지원하지 않음을 알림.
 - 충전 탭(`carrot-dashboard-ko.js`·`-en.js`): 충전 그래프 아래 '날짜를 눌러 상세 보기 · 100% 초과는 노랑'을 빼고 기간만 남김.
 - 테스트: `tests/test_parking_storage.py` 5건(마운트 목록 해석, 폴더 이름, 삭제·마운트 코드 없음; 경로 제한·새 폴더 2건은 POSIX에서만 실행돼 Windows에서는 건너뜀). HA 서버(SSH 앱 컨테이너)에서 읽기 전용으로 실행해 HA 로컬 2곳, NAS 2곳(`/media/Synology`, `/share/CarrotJournalBackup`), 폴더 목록과 HA 로컬에서 NAS 폴더 차단을 확인. HA Core 안에서의 동작은 반영 후 확인 필요. 대시보드 테스트 188건 중 177건 통과(실패 11건은 기존 목록). 프리뷰에서 충전 그래프 문구와 NAS 선택 목록 확인.
-- 배포: HA 반영 대기(사용자 지시 필요, Python 변경으로 재시작 필요).
+- 배포: `main` 커밋 `e97d95d` 푸시. HA 서버 파일이 직전 커밋과 같음을 확인(`parking_recorder_http.py`는 줄 끝 문자만 CRLF로 다르고 내용 동일)하고 `/config/carrot_ha/deployment-backups/e97d95d/before/`에 백업한 뒤 반영. `parking_storage.py`는 새 파일. SHA256 일치(parking_recorder_http.py c416860f, parking_storage.py ef59f7b4, carrot-parking-nvr.js 87457a8a, carrot-dashboard-ko.js c9a2d223, carrot-dashboard-en.js c12aec74). 프런트엔드 버전 0.9.2-59858a28421e. HA 재시작 필요(사용자 실행 대기).
 
 ## 2026-12-30 — 새 대시보드 설정에서 기존 디자인으로 돌아가는 메뉴 삭제
 
