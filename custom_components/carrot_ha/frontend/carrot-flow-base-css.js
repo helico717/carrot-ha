@@ -471,7 +471,7 @@ ha-card.ov3{position:relative;isolation:isolate;display:block;background:var(--o
 .est-line{stroke:#cbd5e1}.est-case{stroke:#0c0e10}
 :host([data-theme="light"]) .est-line{stroke:#475569}:host([data-theme="light"]) .est-case{stroke:#fff}
 .pin-dot.start.est{background:#fff;border-color:#10b981}
-.est-note{display:flex;gap:8px;align-items:center;margin-top:6px}
-.est-key{flex:none;width:26px;height:8px}.est-key path{fill:none;stroke:#cbd5e1;stroke-width:3;stroke-linecap:round;stroke-dasharray:.1 6}
+.est-note{display:inline-flex;gap:5px;align-items:center;white-space:nowrap;vertical-align:middle}
+.est-key{flex:none;width:18px;height:8px}.est-key path{fill:none;stroke:#cbd5e1;stroke-width:3;stroke-linecap:round;stroke-dasharray:.1 6}
 :host([data-theme="light"]) .est-key path{stroke:#475569}
 `;

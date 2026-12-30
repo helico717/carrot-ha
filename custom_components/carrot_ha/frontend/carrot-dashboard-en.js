@@ -662,20 +662,18 @@ class CarrotDashboard extends HTMLElement {
       :time(v.parking_at);
 
     const estimates=isTrip?(isSpecificTrip?[curTrip]:dayTrips).flatMap(t=>this.estimatedStarts(t)):[];
-    const meters=m=>m>=1000?`${n(m/1000,1)}km`:`${n(m,0)}m`;
     const estKey='<svg class="est-key" viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24"/></svg>';
     const estHow=estimates.every(e=>e.known)?'along a road driven before':estimates.some(e=>e.known)?'along a road driven before or a straight line':'as a straight line';
-    const estNote=estimates.length?`<div class="sub est-note" title="Drawn from the previous arrival point ${estHow}. Not added to the distance.">${estKey}<span>${isSpecificTrip
-      ?`Estimated section ${estimates.map(e=>`about ${meters(e.gap_m)}${e.fix_delay_s>=5?` · GPS fix after ${e.fix_delay_s>=60?Math.floor(e.fix_delay_s/60)+'m ':''}${e.fix_delay_s%60}s`:''}`).join(', ')}`
-      :`${estimates.length} estimated sections`} · not counted in distance</span></div>`:'';
+    // One more legend entry on the same line; the explanation stays in the tooltip.
+    const estNote=estimates.length?` · <span class="est-note" title="Drawn from the previous arrival point ${estHow}. Not added to the distance.">${estKey}Estimated</span>`:'';
     const routeCaption=isTrip
       ?(isSpecificTrip
-          ?`<div class="sub"><span class="legend-dot start"></span>Start · <span class="legend-dot end"></span>Arrival · <span class="legend-dot both"></span>Same location</div>`
-          :`<div class="sub">${dayTrips.length?'<span class="legend-dot start"></span>Start · <span class="legend-dot end"></span>Arrival · <span class="legend-dot both"></span>Same location':'No trips recorded for this date'}</div>`
+          ?`<div class="sub"><span class="legend-dot start"></span>Start · <span class="legend-dot end"></span>Arrival · <span class="legend-dot both"></span>Same location${estNote}</div>`
+          :`<div class="sub">${dayTrips.length?'<span class="legend-dot start"></span>Start · <span class="legend-dot end"></span>Arrival · <span class="legend-dot both"></span>Same location'+estNote:'No trips recorded for this date'}</div>`
         )
       :`<b>${v.parking_latitude!=null?`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`:'Waiting for location'}</b><div class="sub">Last parking location or trip destination</div>`;
 
-    return `<div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}${estNote}</div>${tiles?`<section class="o-strip o-mini">${tiles}</section>`:''}</section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'en'):''}`;
+    return `<div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}</div>${tiles?`<section class="o-strip o-mini">${tiles}</section>`:''}</section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'en'):''}`;
   }
   // Parking recording tab: the NVR module renders into this host (see mountParkingNvr).
   vehicleStatusView(){

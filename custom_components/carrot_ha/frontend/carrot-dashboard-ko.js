@@ -670,20 +670,18 @@ class CarrotDashboard extends HTMLElement {
       :time(v.parking_at);
 
     const estimates=isTrip?(isSpecificTrip?[curTrip]:dayTrips).flatMap(t=>this.estimatedStarts(t)):[];
-    const meters=m=>m>=1000?`${n(m/1000,1)}km`:`${n(m,0)}m`;
     const estKey='<svg class="est-key" viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24"/></svg>';
     const estHow=estimates.every(e=>e.known)?'과거에 달린 길로':estimates.some(e=>e.known)?'과거에 달린 길 또는 직선으로':'직선으로';
-    const estNote=estimates.length?`<div class="sub est-note" title="직전 도착 위치에서 ${estHow} 이었습니다. 주행거리에는 더하지 않습니다.">${estKey}<span>${isSpecificTrip
-      ?`추정 구간 ${estimates.map(e=>`약 ${meters(e.gap_m)}${e.fix_delay_s>=5?` · GPS 수신까지 ${e.fix_delay_s>=60?Math.floor(e.fix_delay_s/60)+'분 ':''}${e.fix_delay_s%60}초`:''}`).join(', ')}`
-      :`추정 구간 ${estimates.length}곳`} · 주행거리 제외</span></div>`:'';
+    // One more legend entry on the same line; the explanation stays in the tooltip.
+    const estNote=estimates.length?` · <span class="est-note" title="직전 도착 위치에서 ${estHow} 이었습니다. 주행거리에는 더하지 않습니다.">${estKey}추정 구간</span>`:'';
     const routeCaption=isTrip
       ?(isSpecificTrip
-          ?`<div class="sub"><span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치</div>`
-          :`<div class="sub">${dayTrips.length?'<span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치':'해당 날짜에 기록된 주행이 없습니다'}</div>`
+          ?`<div class="sub"><span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치${estNote}</div>`
+          :`<div class="sub">${dayTrips.length?'<span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치'+estNote:'해당 날짜에 기록된 주행이 없습니다'}</div>`
         )
       :`<b>${v.parking_latitude!=null?`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`:'위치 정보 대기 중'}</b><div class="sub">최근 주차 또는 마지막 주행 도착 위치</div>`;
 
-    return `<div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}${estNote}</div>${tiles?`<section class="o-strip o-mini">${tiles}</section>`:''}</section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'ko'):''}`;
+    return `<div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}</div>${tiles?`<section class="o-strip o-mini">${tiles}</section>`:''}</section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'ko'):''}`;
   }
   // Parking recording tab: the NVR module renders into this host (see mountParkingNvr).
   vehicleStatusView(){
