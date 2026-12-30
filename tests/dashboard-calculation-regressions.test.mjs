@@ -88,32 +88,6 @@ test('main dashboards list the whole day behind an expand button instead of page
   }
 });
 
-test('the debug dashboard keeps explicit pagination with a selected trip', () => {
-  const debug = Object.create(Debug.prototype);
-  debug.state = {lang:'ko', theme:'dark', mode:'parked'};
-  const debugCard = {v:{}, tab:'trips', selected:null, render(){}, vehicleStatus(){return {key:'parked',label:'parked'};}};
-  debug.patchDashCard(debugCard);
-  for (const card of [debugCard]) {
-    card._hass = {config:{time_zone:'Asia/Seoul'}};
-    card.trips = Array.from({length:9}, () => trip('08:00','08:10'));
-    card.tripDay = day;
-    card.selected = 0;
-    card.tripHistory(true);
-    card._tripPage = 2;
-    const html = card.tripHistory(true);
-    assert.equal(card._tripPage, 2);
-    assert.equal(card.selected, 0);
-    assert.match(html, /2 \/ 2/);
-    card.selected = 1;
-    card.tripHistory(true);
-    assert.equal(card._tripPage, 1);
-    card.selected = 8;
-    card.tripHistory(true);
-    assert.equal(card._tripPage, 2);
-  }
-});
-
-
 test('daily summary uses repaired source trips regardless of display merging', () => {
   const raw = [trip('08:00','08:30', {duration_s:1800, distance_m:18000,
     distance_raw_m:12000, distance_estimated:true, energy_wh:3000}),
@@ -219,7 +193,7 @@ test('merged trips with 3 trips preserve end SoC across intermediate and final s
 
 
 test('battery card range reads the range_km entity value before the SOC approximation', () => {
-  for (const name of ['ko', 'en', 'debug']) {
+  for (const name of ['ko', 'en']) {
     const src = fs.readFileSync(new URL(`../custom_components/carrot_ha/frontend/carrot-dashboard-${name}.js`, import.meta.url), 'utf8');
     assert.match(src, /\[v\.range_km, v\.estimated_range_km\]\.find/, name);
   }

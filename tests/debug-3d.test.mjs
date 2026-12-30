@@ -62,7 +62,13 @@ test('debug panel: removed test panels, feature picker and desktop side-by-side 
  for(const id of ['3d','doors','battery','charger','display'])assert.match(debug,new RegExp(`data-section="${id}"`));
  assert.match(simulatorMarkup(),/id="sim3d" data-section="3d"/);
  assert.ok(debug.includes('@container carrot-debug (min-width: 1300px)'));
- assert.ok(/\.debug-container > \.preview-pane \{\s+position: sticky;/.test(debug));
+ assert.ok(/\.preview-pane \{ position: sticky;/.test(debug));
+ // The page shows the production card as it is: no layout, style or design candidate of its own.
+ assert.doesNotMatch(debug,/card\.(tripHistory|chargeHistory|overview) = /);
+ assert.doesNotMatch(debug,/injectCustomStyles|andidate/);
+ assert.doesNotMatch(debug,/\p{Extended_Pictographic}/u);
+ // Without these the card never starts its 3D car here.
+ assert.match(debug,/_vehicleDataReady = this\.dashCard\._initialDataSettled = true/);
 });
 
 test('speeds above 140 km/h keep the 140 km/h effect',()=>{

@@ -6,7 +6,7 @@ const dependencyURL = name => {
   if (version) url.searchParams.set('v', version);
   return url.href;
 };
-const {tripDisplayEnergyWh, tripDisplayEfficiency, tripDisplayEstimated, tripEnergyWh, tripEfficiency, tripEnergyLabel, tripSoc, DEFAULT_SOC_CAPACITY_KWH, mergeConsecutiveTrips, tripTimeline} = await import(dependencyURL('./carrot-trip-days.js'));
+const {DEFAULT_SOC_CAPACITY_KWH, mergeConsecutiveTrips} = await import(dependencyURL('./carrot-trip-days.js'));
 const { CarrotCamera360Modal } = await import(dependencyURL('./carrot-camera-360.js'));
 const {default: KoreanDashboard} = await import(dependencyURL('./carrot-dashboard-ko.js'));
 const {default: EnglishDashboard} = await import(dependencyURL('./carrot-dashboard-en.js'));
@@ -386,7 +386,7 @@ export function debugDisplay(raw, now = Date.now(), lastGood = null) {
 export const DEBUG_SECTIONS = [
   ['all', '전체 보기'],
   ['3d', '3D 차량 (문·주행·오픈파일럿·충전 장면)'],
-  ['doors', '잠금·도어·UI 후보'],
+  ['doors', '잠금·도어'],
   ['battery', '배터리 잔량 (SOC)'],
   ['charger', '충전기·충전 계산'],
   ['display', '테마·언어'],
@@ -413,8 +413,6 @@ export default class CarrotDebugDashboard extends HTMLElement {
       noiseEnabled: false, // BMS quantization jitter simulation
       lang: 'ko',
       theme: 'auto',
-      candidate: 1, // 1 | 2 | 3 | 4 | 5 (lock candidate)
-      rangeCandidate: 3, // 1 | 2 | 3 | 4 | 5 (estimated range candidate, default C3)
       doors_locked: true, // true (잠김) | false (열림/미잠김)
       doors: {
         driver: false,         // 운전석 도어
@@ -593,6 +591,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
       month_slow_kwh: 45.5,
       month_fast_kwh: 110.4,
       outside_temp_c: 24,
+      battery_temperature_c: isCharging ? 31.5 : 22.5,
       // Simulated 12V: DC-DC voltage while the car is active, a normal resting value otherwise.
       aux_voltage: (isCharging || isDriving) ? 13.8 : 12.5,
       aux_level: (isCharging || isDriving) ? null : 'ok',
@@ -725,9 +724,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
       debug_raw: v,
       doors_locked: displayed.doors_locked ?? isLocked,
       open_doors: displayed.open_doors ?? openDoorsList,
-      estimated_range_km: displayed.estimated_range_km ?? v.estimated_range_km,
-      candidate: this.state.candidate || 1,
-      range_candidate: this.state.rangeCandidate || 3
+      estimated_range_km: displayed.estimated_range_km ?? v.estimated_range_km
     };
     this.dashCard.busy = false;
     this.dashCard.render();
@@ -783,7 +780,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
     if (elEmergencyNotice) {
       if (isEmergency) {
         elEmergencyNotice.style.display = 'block';
-        elEmergencyNotice.textContent = '⚠️ 완속 충전기 미체결로 인한 1kW 비상충전 모드 진입으로 추정됩니다 (HA 엔터티 ON 조건).';
+        elEmergencyNotice.textContent = '완속 충전기 미체결로 인한 1kW 비상충전 모드 진입으로 추정됩니다 (HA 엔터티 ON 조건).';
       } else {
         elEmergencyNotice.style.display = 'none';
       }
@@ -794,7 +791,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
         if (v.stale === true) {
           elEmergency.innerHTML = '<span style="color:#94a3b8;">데이터 지연 (확인 불가)</span>';
         } else if (isEmergency) {
-          elEmergency.innerHTML = '<span style="color:#ef4444;font-weight:700;">🚨 비상충전 감지 (≤1.5kW)</span>';
+          elEmergency.innerHTML = '<span style="color:#ef4444;font-weight:700;">비상충전 감지 (≤1.5kW)</span>';
         } else {
           elEmergency.innerHTML = '<span style="color:#34d399;font-weight:600;">정상 충전</span>';
         }
@@ -805,7 +802,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
 
     if (elCharger) {
       if (v.charging === true) {
-        const noiseNote = isNoisy ? ` <small style="display:block;font-size:10.5px;color:#f59e0b;font-weight:normal;">(🌊 순간 노이즈 입력: ${v.simulated_input_kw?.toFixed(1)} kW)</small>` : '';
+        const noiseNote = isNoisy ? ` <small style="display:block;font-size:10.5px;color:#f59e0b;font-weight:normal;">(순간 노이즈 입력: ${v.simulated_input_kw?.toFixed(1)} kW)</small>` : '';
         elCharger.innerHTML = `<b>${chargerKw.toFixed(1)} kW</b>${noiseNote}`;
       } else {
         elCharger.innerHTML = '—';
@@ -875,10 +872,10 @@ export default class CarrotDebugDashboard extends HTMLElement {
       if (v.charging === true) {
         const isFast = v.charge_power_kw >= 11;
         elSpeed.innerHTML = isFast
-          ? '<span style="color:#60a5fa;font-weight:700">⚡ 고속 충전 (2.2초 주기)</span>'
-          : '<span style="color:#34d399;font-weight:700">🔌 완속 충전 (4.4초 주기)</span>';
+          ? '<span style="color:#60a5fa;font-weight:700">고속 충전 (2.2초 주기)</span>'
+          : '<span style="color:#34d399;font-weight:700">완속 충전 (4.4초 주기)</span>';
       } else if (v.onroad === true) {
-        elSpeed.innerHTML = '<span style="color:#38bdf8;font-weight:700">🚗 주행 방전 (역방향 2.5초)</span>';
+        elSpeed.innerHTML = '<span style="color:#38bdf8;font-weight:700">주행 방전 (역방향 2.5초)</span>';
       } else {
         elSpeed.textContent = v.display_state==='parked'?'주차 · 정적 표시':'최신 측정 없음 · 애니메이션 중단';
       }
@@ -889,11 +886,11 @@ export default class CarrotDebugDashboard extends HTMLElement {
     const elModel = this.shadowRoot.querySelector('#inspectModel');
     if (elModel) {
       if (this.state.calcModel === 'smooth') {
-        elModel.innerHTML = '<span style="color:#34d399;font-weight:700;">⚡ ID.4 커브 + 3단계 스무딩 (안정화)</span>';
+        elModel.innerHTML = '<span style="color:#34d399;font-weight:700;">ID.4 커브 + 3단계 스무딩 (안정화)</span>';
       } else if (this.state.calcModel === 'curve') {
-        elModel.innerHTML = '<span style="color:#f59e0b;font-weight:700;">⚡ ID.4 커브 (원시값 - 널뛰기 발생)</span>';
+        elModel.innerHTML = '<span style="color:#f59e0b;font-weight:700;">ID.4 커브 (원시값 - 널뛰기 발생)</span>';
       } else {
-        elModel.innerHTML = '<span style="color:#94a3b8;">📏 기존 단순 선형</span>';
+        elModel.innerHTML = '<span style="color:#94a3b8;">기존 단순 선형</span>';
       }
     }
   }
@@ -904,513 +901,113 @@ export default class CarrotDebugDashboard extends HTMLElement {
     this._cameraUiSignature = null;
     this.shadowRoot.innerHTML = `
       <style>
+        /* Same surfaces, ink and accent as the vehicle dashboard above it. */
         :host {
+          --p-bg: #111317; --p-surface: #181b20; --p-raised: #23272e; --p-ink: #f3f4f6; --p-muted: #8b919a;
+          --p-accent: #2f7bff; --p-warn: #ff4d4f;
           display: block;
           container-type: inline-size;
           container-name: carrot-debug;
           max-width: 1760px;
           margin: 0 auto;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-          color: #f1f5f9;
+          color: var(--p-ink);
+          font-family: Pretendard, 'Noto Sans KR', Inter, system-ui, sans-serif;
         }
+        :host([data-theme="light"]) {
+          --p-bg: #f1f1ef; --p-surface: #ffffff; --p-raised: #eff1f4; --p-ink: #0b0e12; --p-muted: #69707a;
+          --p-accent: #1260e8; --p-warn: #c9362b;
+        }
+        .debug-container { display: flex; flex-direction: column; gap: 16px; padding: 8px; }
+        .preview-pane { min-width: 0; }
+        .pane-badge { padding: 0 4px 10px; color: var(--p-muted); font-size: 13px; font-weight: 600; }
+        #dashSlot { border-radius: 28px; overflow: hidden; }
+        #dashSlot > * { display: block; width: 100%; }
+
+        .debug-panel { display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 28px; background: var(--p-bg); box-sizing: border-box; min-width: 0; }
+        .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .panel-header h3 { margin: 0; font-size: 20px; font-weight: 750; }
+        .section-picker { display: flex; align-items: center; gap: 12px; color: var(--p-muted); font-size: 13px; }
+        .controls-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+        .control-group, .inspector-box { min-width: 0; padding: 16px; border-radius: 22px; background: var(--p-surface); box-sizing: border-box; }
+        .control-group { display: flex; flex-direction: column; gap: 12px; }
+        .control-group[data-section="always"], #sim3d, .inspector-box { grid-column: 1 / -1; }
 
         /* Feature picker: only the chosen group (plus 'always') is shown. */
-        .section-picker {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          font-size: 12px;
-          font-weight: 700;
-          color: #9ca3af;
-        }
-        .section-picker select {
-          flex: 1;
-          min-width: 0;
-          padding: 7px 10px;
-          border-radius: 10px;
-          border: 1px solid #374151;
-          background: #1f2937;
-          color: #f3f4f6;
-          font-size: 13px;
-          font-weight: 700;
-        }
-        :host([data-theme="light"]) .section-picker select {
-          background: #ffffff;
-          color: #0f172a;
-          border-color: #cbd5e1;
-        }
         .debug-panel[data-show="3d"] [data-section]:not([data-section="always"]):not([data-section="3d"]),
         .debug-panel[data-show="doors"] [data-section]:not([data-section="always"]):not([data-section="doors"]),
         .debug-panel[data-show="battery"] [data-section]:not([data-section="always"]):not([data-section="battery"]),
         .debug-panel[data-show="charger"] [data-section]:not([data-section="always"]):not([data-section="charger"]),
-        .debug-panel[data-show="display"] [data-section]:not([data-section="always"]):not([data-section="display"]) {
-          display: none !important;
-        }
+        .debug-panel[data-show="display"] [data-section]:not([data-section="always"]):not([data-section="display"]) { display: none; }
 
-        /* Compact panel: denser cards and buttons. */
-        .debug-container .debug-panel {
-          padding: 14px;
-          gap: 10px;
-        }
-        .debug-panel .controls-grid {
-          gap: 10px;
-        }
-        .debug-panel .control-group {
-          padding: 10px 12px;
-          gap: 7px;
-          border-radius: 12px;
-        }
-        .debug-panel .btn-group {
-          gap: 4px;
-        }
-        .debug-panel .btn-group button {
-          padding: 5px 7px;
-          border-radius: 8px;
-          font-size: 11.5px;
-          min-width: 0;
-        }
-        .debug-panel .btn-group button small {
-          font-size: 9.5px;
-          margin-top: 1px;
-          white-space: normal;
-          word-break: keep-all;
-        }
-        /* Buttons with a caption (UI candidates, chargers) need room for it. */
-        .debug-panel .btn-group button:has(small) {
-          min-width: 96px;
-        }
-        .debug-panel .panel-header {
-          padding-bottom: 8px;
-        }
-        .debug-panel .panel-header h3 {
-          font-size: 14px;
-        }
-        /* 3D scenarios: a 3-column grid of short buttons instead of a long wrapped row. */
-        #sim3d .btn-group:has([data-scenario]) {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
-        }
-        /* Seven state buttons: a 4-column grid so labels do not wrap letter by letter. */
-        .debug-panel [data-section="always"] .btn-group:has([data-mode]) {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-        }
-        .debug-panel [data-mode] {
-          word-break: keep-all;
-        }
-        #sim3d button[data-sim] {
-          flex: 0 0 auto;
-          white-space: nowrap;
-        }
-        #sim3d [data-scenario] {
-          font-size: 11px;
-          line-height: 1.25;
-        }
-        #sim3d label {
-          display: inline-flex;
-          align-items: center;
-          gap: 3px;
-          font-size: 11.5px;
-        }
-        #sim3d #simResults {
-          max-height: 160px;
-          overflow-y: auto;
-          margin: 4px 0 0;
-          padding-left: 18px;
-          font-size: 11px;
-        }
-        #sim3d #simProgress {
-          margin: 2px 0;
-          font-size: 11px;
-        }
+        .group-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 700; }
+        .group-label .value { color: var(--p-accent); font-variant-numeric: tabular-nums; }
+        .charger-section-title, .preset-label, .note { color: var(--p-muted); font-size: 12.5px; line-height: 1.5; }
+        .preset-label { white-space: nowrap; }
+        .note .warn { color: var(--p-warn); font-weight: 600; }
+        .slider-label { display: flex; justify-content: space-between; color: var(--p-muted); font-size: 12.5px; }
+        .sub-note { padding: 10px 12px; border-radius: 14px; background: var(--p-raised); }
 
-        .debug-container {
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-          padding: 8px;
-        }
+        .debug-panel button { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--p-raised); color: var(--p-ink); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.25; word-break: keep-all; cursor: pointer; transition: background-color .2s, transform .16s; }
+        .debug-panel button:hover { background: color-mix(in srgb, var(--p-ink) 8%, var(--p-raised)); }
+        .debug-panel button:active { transform: scale(.97); }
+        .debug-panel button.active { background: var(--p-accent); color: #ffffff; }
+        .debug-panel #btnLockFalse.active { background: var(--p-warn); }
+        .debug-panel button small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; opacity: .75; }
+        .debug-panel button:focus-visible, .debug-panel select:focus-visible, .debug-panel input:focus-visible, .debug-panel summary:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
+        .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .btn-group > button { flex: 1 1 auto; }
+        .btn-group:has([data-mode]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+        .btn-group:has([data-scenario]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+        .door-toggle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
+        .door-btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--p-muted); opacity: .5; }
+        .door-btn.door-open .dot { background: var(--p-warn); opacity: 1; }
+
+        .debug-panel select { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--p-raised); color: var(--p-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .preset-dropdown-row { display: flex; align-items: center; gap: 12px; }
+        input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--p-accent); cursor: pointer; }
+
+        #sim3d { font-size: 13px; }
+        #sim3d .btn-group > button[data-sim] { flex: 0 0 auto; }
+        #sim3d label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding-right: 8px; white-space: nowrap; }
+        #sim3d label:has(#simSpeed) { display: flex; }
+        #sim3d input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--p-accent); }
+        #sim3d #simView, #sim3d #simProgress, #sim3d summary { color: var(--p-muted); font-size: 12.5px; }
+        #sim3d #simResults { max-height: 160px; margin: 4px 0 0; padding-left: 18px; overflow-y: auto; font-size: 12px; }
+
+        .inspector-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+        .inspect-item > span { display: block; margin-bottom: 4px; color: var(--p-muted); font-size: 12.5px; }
+        /* The readout marks its values with fixed colours meant for the old dark box. */
+        .inspect-item strong, .inspect-item strong * { color: var(--p-ink) !important; font-size: 15px; }
+        .inspect-item strong small { color: var(--p-muted) !important; font-size: 12px !important; }
 
         /* Desktop: dashboard and controls side by side, the dashboard stays in view while the
            controls scroll. Only when the dashboard still gets its desktop width (820px+). */
         @container carrot-debug (min-width: 1300px) {
-          .debug-container {
-            display: grid;
-            grid-template-columns: minmax(840px, 1fr) minmax(400px, 500px);
-            align-items: start;
-          }
-          .debug-container > .preview-pane {
-            position: sticky;
-            top: calc(var(--header-height, 56px) + 12px);
-            max-height: calc(100vh - var(--header-height, 56px) - 24px);
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            padding-top: 30px;
-          }
-          /* The pane scrolls here, so the badge sits inside it instead of on the border. */
-          .debug-container > .preview-pane > .pane-badge {
-            top: 6px;
-          }
-          .debug-panel .controls-grid {
-            grid-template-columns: minmax(0, 1fr);
-          }
+          .debug-container { display: grid; grid-template-columns: minmax(840px, 1fr) minmax(400px, 500px); align-items: start; }
+          .preview-pane { position: sticky; top: calc(var(--header-height, 56px) + 12px); max-height: calc(100vh - var(--header-height, 56px) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--p-raised) transparent; }
+          .controls-grid { grid-template-columns: minmax(0, 1fr); }
         }
-
-        /* Top embedded dashboard card area */
-        .preview-pane {
-          position: relative;
-          border-radius: 24px;
-          background: #0f141c;
-          border: 2px dashed #3b82f6;
-          padding: 8px;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-          width: 100%;
-          box-sizing: border-box;
+        @container carrot-debug (max-width: 760px) {
+          .debug-panel { padding: 14px; border-radius: 22px; }
+          .controls-grid { grid-template-columns: minmax(0, 1fr); }
+          .section-picker { flex-direction: column; align-items: stretch; gap: 8px; }
+          .btn-group:has([data-mode]), .btn-group:has([data-scenario]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
-
-        #dashSlot {
-          width: 100%;
-          display: block;
-        }
-
-        #dashSlot > * {
-          width: 100% !important;
-          display: block;
-        }
-
-        .pane-badge {
-          position: absolute;
-          top: -12px;
-          left: 24px;
-          background: #2563eb;
-          color: #ffffff;
-          font-size: 11px;
-          font-weight: 700;
-          padding: 3px 12px;
-          border-radius: 9999px;
-          letter-spacing: 0.5px;
-          box-shadow: 0 2px 8px rgba(37, 99, 235, 0.5);
-          z-index: 10;
-        }
-
-        /* Bottom Developer Control Panel */
-        .debug-panel {
-          background: #111827;
-          border: 1px solid #1f2937;
-          border-radius: 20px;
-          padding: 20px;
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
-        }
-
-        .panel-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          border-bottom: 1px solid #1f2937;
-          padding-bottom: 12px;
-        }
-
-        .panel-header h3 {
-          margin: 0;
-          font-size: 16px;
-          font-weight: 800;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          color: #f3f4f6;
-        }
-
-        .panel-header .tag {
-          font-size: 10px;
-          background: #065f46;
-          color: #6ee7b7;
-          padding: 2px 8px;
-          border-radius: 9999px;
-          font-weight: 600;
-        }
-
-        .controls-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-          gap: 16px;
-        }
-
-        .control-group {
-          background: #1f2937;
-          border: 1px solid #374151;
-          border-radius: 14px;
-          padding: 14px;
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-        }
-
-        .group-label {
-          font-size: 12px;
-          font-weight: 700;
-          color: #9ca3af;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        }
-
-        .group-label span.value {
-          color: #34d399;
-          font-size: 14px;
-          font-weight: 800;
-        }
-
-        /* Button Groups */
-        .btn-group {
-          display: flex;
-          gap: 6px;
-          flex-wrap: wrap;
-        }
-
-        .btn-group button {
-          flex: 1;
-          min-width: 60px;
-          padding: 8px 10px;
-          border-radius: 10px;
-          font-size: 12px;
-          font-weight: 600;
-          border: 1px solid #374151;
-          background: #111827;
-          color: #d1d5db;
-          cursor: pointer;
-          transition: all 0.2s ease;
-          text-align: center;
-        }
-
-        .btn-group button:hover {
-          background: #374151;
-          color: #ffffff;
-        }
-
-        .btn-group button.active {
-          background: #2563eb;
-          color: #ffffff;
-          border-color: #3b82f6;
-          box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
-        }
-
-        .btn-group button.active.charge {
-          background: #059669;
-          border-color: #10b981;
-          box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4);
-        }
-
-        .btn-group button small {
-          display: block;
-          font-size: 10px;
-          font-weight: 400;
-          color: #9ca3af;
-          margin-top: 2px;
-          white-space: nowrap;
-        }
-
-        .btn-group button.active small {
-          color: #d1fae5;
-        }
-
-        .charger-section-title {
-          font-size: 11px;
-          font-weight: 700;
-          color: #94a3b8;
-          margin: 6px 0 2px;
-          display: flex;
-          align-items: center;
-          gap: 4px;
-        }
-
-        /* Range Sliders */
-        input[type="range"] {
-          width: 100%;
-          accent-color: #10b981;
-          cursor: pointer;
-        }
-
-        /* Preset Dropdown */
-        .preset-dropdown-row {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          margin-top: 2px;
-        }
-
-        .preset-label {
-          font-size: 11.5px;
-          color: #9ca3af;
-          white-space: nowrap;
-          font-weight: 600;
-        }
-
-        .preset-select {
-          flex: 1;
-          font: inherit;
-          font-size: 12px;
-          font-weight: 600;
-          color: #f3f4f6;
-          background: #111827;
-          border: 1px solid #374151;
-          border-radius: 8px;
-          padding: 6px 10px;
-          cursor: pointer;
-          outline: none;
-          transition: all 0.2s ease;
-        }
-
-        .preset-select:hover {
-          border-color: #4b5563;
-        }
-
-        .preset-select:focus {
-          border-color: #3b82f6;
-          box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
-        }
-
-        /* Live Inspector Card */
-        .inspector-box {
-          grid-column: 1 / -1;
-          background: #0d131f;
-          border: 1px solid #1e3a8a;
-          border-radius: 14px;
-          padding: 14px 18px;
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-          gap: 12px;
-          font-size: 12px;
-        }
-
-        .inspect-item span {
-          display: block;
-          color: #60a5fa;
-          font-size: 11px;
-          margin-bottom: 2px;
-          font-weight: 600;
-        }
-
-        .inspect-item strong {
-          color: #f3f4f6;
-          font-size: 14px;
-        }
-
-        .reset-btn {
-          font-size: 11px;
-          padding: 4px 10px;
-          border-radius: 8px;
-          border: 1px solid #374151;
-          background: #1f2937;
-          color: #9ca3af;
-          cursor: pointer;
-        }
-        .reset-btn:hover {
-          color: #fff;
-          background: #374151;
-        }
-
-        /* Light Theme Adaptation */
-        :host([data-theme="light"]) {
-          color: #1e293b;
-        }
-        :host([data-theme="light"]) .preview-pane {
-          background: #f8fafc;
-          border-color: #3b82f6;
-          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
-        }
-        :host([data-theme="light"]) .debug-panel {
-          background: #ffffff;
-          border-color: #e2e8f0;
-          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
-        }
-        :host([data-theme="light"]) .panel-header {
-          border-bottom-color: #e2e8f0;
-        }
-        :host([data-theme="light"]) .panel-header h3 {
-          color: #0f172a;
-        }
-        :host([data-theme="light"]) .panel-header .tag {
-          background: #d1fae5;
-          color: #065f46;
-        }
-        :host([data-theme="light"]) .control-group {
-          background: #f8fafc;
-          border-color: #e2e8f0;
-        }
-        :host([data-theme="light"]) .group-label {
-          color: #475569;
-        }
-        :host([data-theme="light"]) .group-label span.value {
-          color: #059669;
-        }
-        :host([data-theme="light"]) .btn-group button,
-        :host([data-theme="light"]) .reset-btn {
-          background: #ffffff;
-          border-color: #cbd5e1;
-          color: #334155;
-        }
-        :host([data-theme="light"]) .btn-group button:hover,
-        :host([data-theme="light"]) .reset-btn:hover {
-          background: #f1f5f9;
-          color: #0f172a;
-          border-color: #94a3b8;
-        }
-        :host([data-theme="light"]) .preset-label {
-          color: #64748b;
-        }
-        :host([data-theme="light"]) .preset-select {
-          color: #0f172a;
-          background: #ffffff;
-          border-color: #cbd5e1;
-        }
-        :host([data-theme="light"]) .preset-select:hover {
-          border-color: #94a3b8;
-        }
-        :host([data-theme="light"]) .btn-group button.active {
-          background: #2563eb;
-          color: #ffffff;
-          border-color: #1d4ed8;
-          box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
-        }
-        :host([data-theme="light"]) .btn-group button.active.charge {
-          background: #059669;
-          border-color: #047857;
-          box-shadow: 0 2px 8px rgba(5, 150, 105, 0.3);
-        }
-        :host([data-theme="light"]) .inspector-box {
-          background: #f0fdf4;
-          border-color: #bbf7d0;
-        }
-        :host([data-theme="light"]) .inspect-item span {
-          color: #059669;
-        }
-        :host([data-theme="light"]) .inspect-item strong {
-          color: #0f172a;
-        }
-        :host([data-theme="light"]) .sub-note {
-          color: #64748b !important;
-        }
-
-.trip-soc.trip-missing,.trip-eff.trip-missing,:host([data-theme="dark"]) .trip-soc.trip-missing,:host([data-theme="dark"]) .trip-eff.trip-missing{background:rgba(239,68,68,.12)!important;border-color:rgba(239,68,68,.4)!important;color:#fca5a5!important}:host([data-theme="light"]) .trip-soc.trip-missing,:host([data-theme="light"]) .trip-eff.trip-missing{background:#fee2e2!important;border-color:#fca5a5!important;color:#b91c1c!important}.trip-missing .soc-used-tag,:host([data-theme="light"]) .trip-missing .soc-used-tag{color:inherit!important}
-</style>
+        @media (prefers-reduced-motion: reduce) { .debug-panel button { transition: none; } }
+      </style>
 
       <div class="debug-container">
         <!-- Top: Live Cloned Carrot Dashboard -->
         <div class="preview-pane">
-          <div class="pane-badge">실시간 대시보드 뷰 (HA Dashboard Clone)</div>
+          <div class="pane-badge">실제 대시보드 화면 · 가상 데이터</div>
           <div id="dashSlot"></div>
         </div>
 
         <!-- Bottom: Interactive Developer Control Panel -->
         <div class="debug-panel" data-show="${this.state.debugSection}">
           <div class="panel-header">
-            <h3>
-              <span>🛠️</span> Carrot HA 실시간 디버거 (Live Debugger)
-              <span class="tag">REAL-TIME SIMULATOR</span>
-            </h3>
+            <h3>시뮬레이터</h3>
             <button id="btnReset" class="reset-btn">기본값 리셋</button>
           </div>
           <label class="section-picker">
@@ -1430,86 +1027,51 @@ export default class CarrotDebugDashboard extends HTMLElement {
               <div class="btn-group">
                 ${DEBUG_MODES.map(item=>`<button data-mode="${item.mode}" class="${this.state.mode===item.mode?(item.mode==='charging'?'active charge':'active'):''}">${item[this.state.lang==='en'?'en':'ko']}</button>`).join('')}
               </div>
-              <div class="text-[11px]" style="color:#9ca3af;font-size:11px;line-height:1.4">
-                • <b>충전중</b>: 배터리 바에 충전 전력(11.0 kW) 표시, 좌측 상단 잠금 카드, ETA/누적거리/이번달 충전량 배치<br>
-                • <b>주차중</b>: 좌측 상단 잠금 카드, <b>우측 상단 총 주행거리</b> (이번달 주행 제거), 충전량/충전요금 배치
-              </div>
+              <div class="note">대시보드 화면은 실제와 같은 코드이고, 값만 여기서 바꿉니다.</div>
             </div>
 
             ${simulatorMarkup()}
 
-            <!-- Group Lock & Candidate: 차량 잠금 상태 & UI 디자인 후보 5종 -->
+            <!-- 차량 잠금 상태 -->
             <div class="control-group" data-section="doors">
               <div class="group-label">
-                <span>차량 잠금 상태 & UI 디자인 후보 (5종)</span>
-                <span class="value" id="lockStatusVal">${this.state.doors_locked !== false ? '🔒 잠김 (정상)' : '🔓 열림 (경고)'}</span>
+                <span>차량 잠금 상태</span>
+                <span class="value" id="lockStatusVal">${this.state.doors_locked !== false ? '잠김 (정상)' : '열림 (경고)'}</span>
               </div>
-              <div class="btn-group" style="margin-bottom: 8px;">
-                <button id="btnLockTrue" class="${this.state.doors_locked !== false ? 'active' : ''}">🔒 도어 잠김 (정상)</button>
-                <button id="btnLockFalse" class="${this.state.doors_locked === false ? 'active charge' : ''}" style="${this.state.doors_locked === false ? 'background:#dc2626;border-color:#ef4444;' : ''}">🔓 도어 열림/미잠김 (경고)</button>
+              <div class="btn-group">
+                <button id="btnLockTrue" class="${this.state.doors_locked !== false ? 'active' : ''}">도어 잠김 (정상)</button>
+                <button id="btnLockFalse" class="${this.state.doors_locked === false ? 'active charge' : ''}">도어 열림/미잠김 (경고)</button>
               </div>
 
               <!-- 가상 개별 도어 개폐 제어 (실제 5개 도어 엔터티 반영) -->
-              <div class="charger-section-title" style="margin-top:8px;">🚪 가상 개별 도어 개폐 제어 (5개 도어)</div>
-              <div class="door-toggle-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(80px, 1fr));gap:6px;margin-bottom:6px;">
+              <div class="charger-section-title">가상 개별 도어 개폐 제어 (5개 도어)</div>
+              <div class="door-toggle-grid">
                 <button class="door-btn ${this.state.doors?.driver ? 'door-open' : ''}" data-door="driver">
-                  <span class="door-state-icon">${this.state.doors?.driver ? '🔴' : '⚪'}</span>
+                  <i class="dot" aria-hidden="true"></i>
                   <span>운전석</span>
                 </button>
                 <button class="door-btn ${this.state.doors?.passenger ? 'door-open' : ''}" data-door="passenger">
-                  <span class="door-state-icon">${this.state.doors?.passenger ? '🔴' : '⚪'}</span>
+                  <i class="dot" aria-hidden="true"></i>
                   <span>조수석</span>
                 </button>
                 <button class="door-btn ${this.state.doors?.rear_driver ? 'door-open' : ''}" data-door="rear_driver">
-                  <span class="door-state-icon">${this.state.doors?.rear_driver ? '🔴' : '⚪'}</span>
+                  <i class="dot" aria-hidden="true"></i>
                   <span>운전석 뒤</span>
                 </button>
                 <button class="door-btn ${this.state.doors?.rear_passenger ? 'door-open' : ''}" data-door="rear_passenger">
-                  <span class="door-state-icon">${this.state.doors?.rear_passenger ? '🔴' : '⚪'}</span>
+                  <i class="dot" aria-hidden="true"></i>
                   <span>조수석 뒤</span>
                 </button>
                 <button class="door-btn ${this.state.doors?.trunk ? 'door-open' : ''}" data-door="trunk">
-                  <span class="door-state-icon">${this.state.doors?.trunk ? '🔴' : '⚪'}</span>
+                  <i class="dot" aria-hidden="true"></i>
                   <span>트렁크</span>
                 </button>
               </div>
-              <div class="btn-group" style="margin-bottom: 8px;">
-                <button id="btnAllDoorsClose" class="preset-btn" style="flex:1;">✓ 모든 도어 닫기</button>
-                <button id="btnAllDoorsOpen" class="preset-btn" style="flex:1;">⚠️ 모든 도어 열기</button>
-              </div>
-
-              <!-- 주행가능거리 표시 방법 후보 선택 -->
-              <div class="charger-section-title" style="margin-top:12px;">⚡ 배터리 카드 주행가능거리 표기 후보 선택 (sensor.id_4_estimated_range_km)</div>
-              <div class="btn-group" id="rangeCandidateBtns">
-                <button data-range-candidate="1" class="${(this.state.rangeCandidate || 1) === 1 ? 'active' : ''}">후보 1<small>인라인 슬래시</small></button>
-                <button data-range-candidate="2" class="${this.state.rangeCandidate === 2 ? 'active' : ''}">후보 2<small>우측 독립 캡슐</small></button>
-                <button data-range-candidate="3" class="${this.state.rangeCandidate === 3 ? 'active' : ''}">후보 3<small>하단 서브텍스트</small></button>
-                <button data-range-candidate="4" class="${this.state.rangeCandidate === 4 ? 'active' : ''}">후보 4<small>상단 헤더 칩</small></button>
-                <button data-range-candidate="5" class="${this.state.rangeCandidate === 5 ? 'active' : ''}">후보 5<small>계기판 듀얼 캡슐</small></button>
-              </div>
-              <div class="text-[11px]" style="color:#9ca3af;font-size:11px;line-height:1.4;margin-top:6px;margin-bottom:10px;">
-                • <b>후보 1 (인라인 슬래시)</b>: SOC 옆에 <code>| 340 km</code> 구분선과 함께 배치 (가장 단정하고 컴팩트)<br>
-                • <b>후보 2 (우측 독립 캡슐)</b>: 카드 우측 끝에 <code>주행 가능 340 km</code> 글래스 배지 독립 배치 (좌우 시각 밸런스)<br>
-                • <b>후보 3 (하단 서브텍스트)</b>: SOC 숫자 바로 아래에 <code>약 340 km 주행 가능</code> 서브텍스트 (계층적 가독성)<br>
-                • <b>후보 4 (상단 헤더 칩)</b>: 상단 상태 라벨 옆에 <code>[🔋 340 km]</code> 인라인 칩 배치 (메인 영역 100% 여유)<br>
-                • <b>후보 5 (계기판 듀얼 캡슐)</b>: 최신 EV 계기판 스타일의 <code>[ ⚡ 340 km ]</code> 전용 캡슐 결합 (모빌리티 완성도)
-              </div>
-
-              <div class="charger-section-title" style="margin-top:6px;">🎨 프론트엔드 UI 수정 후보 선택 (잠금 카드)</div>
               <div class="btn-group">
-                <button data-candidate="1" class="${(this.state.candidate || 1) === 1 ? 'active' : ''}">후보 1<small>클래식 서클</small></button>
-                <button data-candidate="2" class="${this.state.candidate === 2 ? 'active' : ''}">후보 2<small>볼드 실드</small></button>
-                <button data-candidate="3" class="${this.state.candidate === 3 ? 'active' : ''}">후보 3<small>스마트 도어</small></button>
-                <button data-candidate="4" class="${this.state.candidate === 4 ? 'active' : ''}">후보 4<small>글래스 칩</small></button>
-                <button data-candidate="5" class="${this.state.candidate === 5 ? 'active' : ''}">후보 5<small>하이 콘트라스트</small></button>
+                <button id="btnAllDoorsClose">모든 도어 닫기</button>
+                <button id="btnAllDoorsOpen">모든 도어 열기</button>
               </div>
-              <div class="text-[11px]" style="color:#9ca3af;font-size:11px;line-height:1.4;margin-top:6px;">
-                • <b>후보 1</b>: 클래식 서클 아이콘 + 소프트 알약 배지 (가장 단정하고 일체감 우수)<br>
-                • <b>후보 2</b>: 대형 보안 실드(방패) + 볼드 타이포그래피 (시인성 최상)<br>
-                • <b>후보 3</b>: 스마트 커넥티드 도어 + 좌측 액센트 컬러 라인<br>
-                • <b>후보 4</b>: 글래스모피즘 반투명 카드 + 듀얼 상태 칩 (LOCKED/UNLOCKED)<br>
-                • <b>후보 5</b>: 미잠김 시 카드 전체 붉은색 경고 발광 (하이 콘트라스트 알림)
-              </div>
+
             </div>
 
             <!-- Group 2: 배터리 SOC 잔량 슬라이더 -->
@@ -1541,7 +1103,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
               </div>
 
               <!-- 완속 (AC) / 비상 충전 버튼군: 1, 3, 7, 11 kW -->
-              <div class="charger-section-title">🔌 완속 충전기 (AC) & 비상 충전</div>
+              <div class="charger-section-title">완속 충전기 (AC) & 비상 충전</div>
               <div class="btn-group">
                 <button data-charger="1" class="${Math.abs(this.state.powerKw - 1) < 0.1 ? 'active charge' : ''}">1 kW<small>비상충전중</small></button>
                 <button data-charger="3" class="${Math.abs(this.state.powerKw - 3) < 0.1 ? 'active charge' : ''}">3 kW<small>비상 220V</small></button>
@@ -1550,7 +1112,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
               </div>
 
               <!-- 급속 / 초급속 (DC) 버튼군: 50, 100, 350, 500 kW -->
-              <div class="charger-section-title">⚡ 급속 / 초급속 충전기 (DC)</div>
+              <div class="charger-section-title">급속 / 초급속 충전기 (DC)</div>
               <div class="btn-group">
                 <button data-charger="50" class="${Math.abs(this.state.powerKw - 50) < 0.1 ? 'active charge' : ''}">50 kW<small>일반 급속</small></button>
                 <button data-charger="100" class="${Math.abs(this.state.powerKw - 100) < 0.1 ? 'active charge' : ''}">100 kW<small>고속 급속</small></button>
@@ -1559,8 +1121,8 @@ export default class CarrotDebugDashboard extends HTMLElement {
               </div>
 
               <!-- 충전기 출력 슬라이더 (1kW ~ 500kW) -->
-              <div style="margin-top: 8px;">
-                <div style="display:flex; justify-content:space-between; font-size:11px; color:#94a3b8; margin-bottom:3px;">
+              <div>
+                <div class="slider-label">
                   <span>충전기 정격 출력 미세조절</span>
                   <span id="sliderValLabel">${this.state.powerKw.toFixed(1)} kW</span>
                 </div>
@@ -1568,10 +1130,10 @@ export default class CarrotDebugDashboard extends HTMLElement {
               </div>
 
               <!-- 실시간 인입 전력 피드백 -->
-              <div class="sub-note" style="color:#9ca3af;font-size:11px;line-height:1.4;margin-top:6px;background:rgba(255,255,255,0.03);padding:6px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.08);">
-                🔋 <b>현재 배터리(<span id="effectiveSocLabel">${this.state.soc}%</span>) 실제 인입 전력</b>: <span id="effectiveIntakeVal" style="font-weight:700;color:#34d399;">—</span>
-                <div id="emergencyNotice" style="display:none;font-size:10.5px;color:#f87171;margin-top:3px;font-weight:600;"></div>
-                <div style="font-size:10px;color:#64748b;margin-top:2px;">
+              <div class="note sub-note">
+                <b>현재 배터리(<span id="effectiveSocLabel">${this.state.soc}%</span>) 실제 인입 전력</b>: <span id="effectiveIntakeVal">—</span>
+                <div id="emergencyNotice" class="warn" style="display:none"></div>
+                <div>
                   * 차량 수전 한계(ID.4 커브)와 충전기 출력(P_charger)의 병목 min(P_charger, P_curve)으로 자동 산출됩니다.
                 </div>
               </div>
@@ -1583,10 +1145,10 @@ export default class CarrotDebugDashboard extends HTMLElement {
                 <span>디스플레이 환경</span>
               </div>
               <div class="btn-group">
-                <button id="btnThemeToggle">${this.state.theme === 'dark' ? '🌙 테마: 다크' : '☀️ 테마: 라이트'}</button>
-                <button id="btnLangToggle">${this.state.lang === 'ko' ? '🌐 언어: 한국어 (KO)' : '🌐 Language: English (EN)'}</button>
+                <button id="btnThemeToggle">${this.state.theme === 'dark' ? '테마: 다크' : '테마: 라이트'}</button>
+                <button id="btnLangToggle">${this.state.lang === 'ko' ? '언어: 한국어 (KO)' : 'Language: English (EN)'}</button>
               </div>
-              <div class="sub-note" style="color:#9ca3af;font-size:11px;line-height:1.4">
+              <div class="note">
                 라이트/다크 테마 및 언어 변경 시 마커와 카드 대비를 즉시 확인합니다.
               </div>
             </div>
@@ -1627,7 +1189,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
               </div>
               <div class="inspect-item">
                 <span>계산 방식</span>
-                <strong id="inspectModel" style="color:#34d399;font-size:12px;">ID.4 커브 (옵션 1: 병목)</strong>
+                <strong id="inspectModel">ID.4 커브 (옵션 1: 병목)</strong>
               </div>
             </div>
 
@@ -1652,7 +1214,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
 
     const btnTheme = this.shadowRoot?.querySelector('#btnThemeToggle');
     if (btnTheme) {
-      btnTheme.textContent = currentTheme === 'dark' ? '🌙 테마: 다크' : '☀️ 테마: 라이트';
+      btnTheme.textContent = currentTheme === 'dark' ? '테마: 다크' : '테마: 라이트';
     }
 
     if (syncDashCard && this.dashCard) {
@@ -1974,7 +1536,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
       const statusText = hasBoth
         ? (isEn ? 'Wide & Cabin Connected' : '광각·실내 연결됨')
         : (isEn ? 'Partial Cameras' : '일부 카메라만 연결됨');
-      return `<option value="${dev.id}" ${selected}>🚗 ${dev.name} (${dev.id}) · ${statusText}</option>`;
+      return `<option value="${dev.id}" ${selected}>${dev.name} (${dev.id}) · ${statusText}</option>`;
     }).join('');
   }
 
@@ -1987,7 +1549,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
             <span style="color:#94a3b8;">${label}</span>
-            <span style="color:#f87171;font-weight:600;">⚠️ ${isEn ? 'Not found' : '미설정'}</span>
+            <span style="color:#f87171;font-weight:600;">${isEn ? 'Not found' : '미설정'}</span>
           </div>`;
       }
       const isDirectStream = typeof entityId === 'string' && (entityId.startsWith('/api/') || entityId.startsWith('ws:'));
@@ -2011,7 +1573,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
       <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;">
         <span>${isEn ? 'Detected Comma Camera Streams' : '감지된 Comma 카메라 스트림'}</span>
         <span style="font-size:10.5px;font-weight:600;color:${camEntities.wide && camEntities.driver ? '#34d399' : '#f87171'};">
-          ${camEntities.wide && camEntities.driver ? (isEn ? '✓ Ready for 360°' : '✓ 360° 합성 준비 완료') : (isEn ? '⚠️ Need Wide & Cabin' : '⚠️ 광각·실내 필요')}
+          ${camEntities.wide && camEntities.driver ? (isEn ? 'Ready for 360°' : '360° 합성 준비 완료') : (isEn ? 'Need Wide & Cabin' : '광각·실내 필요')}
         </span>
       </div>
       ${formatEntityChip(isEn ? 'Front Wide' : '전방 광각', camEntities.wide, wideState)}
@@ -2053,8 +1615,8 @@ export default class CarrotDebugDashboard extends HTMLElement {
     const cameraModeVal = root.querySelector('#cameraModeVal');
     if (cameraModeVal) {
       cameraModeVal.textContent = effectiveMode === 'real'
-        ? (isEn ? '🚗 Live Vehicle Mode' : '🚗 실기기 연결 모드')
-        : (isEn ? '🧪 Simulation Mode' : '🧪 모의 시뮬레이션 모드');
+        ? (isEn ? 'Live Vehicle Mode' : '실기기 연결 모드')
+        : (isEn ? 'Simulation Mode' : '모의 시뮬레이션 모드');
     }
 
     if (this.dashCard && typeof this.dashCard.render === 'function') {
@@ -2098,7 +1660,11 @@ export default class CarrotDebugDashboard extends HTMLElement {
     // Patch embedded card with updated layouts, animations, icons, fonts, and mock data
     this.patchDashCard(this.dashCard);
 
+    // The card starts its 3D car only after its first data load, which is simulated here.
+    this.dashCard._vehicleDataReady = this.dashCard._initialDataSettled = true;
     slot.appendChild(this.dashCard);
+    // The tab marker is measured before the card's styles settle on the first paint.
+    for (const ms of [400, 1800]) setTimeout(() => this.dashCard?.moveTabInk?.(), ms);
   }
 
   patchDashCard(card) {
@@ -2115,13 +1681,6 @@ export default class CarrotDebugDashboard extends HTMLElement {
       const elapsed=Number.isFinite(v.measurement_age_s)?Math.floor(v.measurement_age_s/60):null;
       const label=key==='stale'&&elapsed!==null?`${labels.stale} · ${elapsed}${isEn?' min ago':'분 전'}`:labels[key]||labels.unknown;
       return {key,label};
-    };
-
-    const getTripDateKey = (val, timeZone) => {
-      const d = new Date(val);
-      if (!val || Number.isNaN(d.getTime())) return '';
-      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz || undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d);
-      return ['year', 'month', 'day'].map(t => parts.find(p => p.type === t)?.value).join('-');
     };
 
     const generateMockRoute = (startLat, startLng, distM, maxKph, seed) => {
@@ -2144,29 +1703,6 @@ export default class CarrotDebugDashboard extends HTMLElement {
         });
       }
       return pts;
-    };
-
-    const batteryIconName = soc => {
-      if (typeof soc !== 'number' || !Number.isFinite(soc)) return 'battery';
-      const level = Math.max(0, Math.min(100, Math.round(soc)));
-      if (level >= 95) return 'battery';
-      if (level <= 5) return 'battery-outline';
-      return `battery-${Math.round(level / 10) * 10}`;
-    };
-
-    const tripDurationKo = (s, isEnglish) => {
-      if (typeof s !== 'number' || !Number.isFinite(s) || s < 0) return '';
-      const totalSec = Math.round(s);
-      if (totalSec < 60) return isEnglish ? '< 1m' : '1분 미만';
-      const h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60);
-      if (isEnglish) {
-        if (h > 0 && m > 0) return `${h}h ${m}m`;
-        if (h > 0) return `${h}h`;
-        return `${m}m`;
-      }
-      if (h > 0 && m > 0) return `${h}시간 ${m}분`;
-      if (h > 0) return `${h}시간`;
-      return `${m}분`;
     };
 
     const generateMockTrips = (baseMs) => {
@@ -2378,866 +1914,6 @@ export default class CarrotDebugDashboard extends HTMLElement {
       card.v.battery_history = generateMockBatteryHistory(this.state.soc, this.state.mode === 'charging', this.state.mode === 'driving');
     }
 
-    // tz already declared above
-    const esc = val => String(val ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const n = (val, digits = 1) => typeof val === 'number' && Number.isFinite(val) ? val.toLocaleString(isEn ? 'en-GB' : 'ko-KR', { maximumFractionDigits: digits }) : '—';
-    const time = val => val && !Number.isNaN(new Date(val).getTime()) ? new Date(val).toLocaleString(isEn ? 'en-GB' : 'ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: tz || undefined }) : (isEn ? 'No records' : '기록 없음');
-    const timeOnly = (val, timeZone = tz) => val && !Number.isNaN(new Date(val).getTime()) ? new Date(val).toLocaleString(isEn ? 'en-GB' : 'ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: timeZone || undefined }) : (isEn ? 'No records' : '기록 없음');
-    const formatEtaCompletion = val => {
-      if (!val) return isEn ? 'Calculating' : '계산 중';
-      const targetDate = new Date(val);
-      if (Number.isNaN(targetDate.getTime())) return '—';
-      const now = new Date();
-      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      const targetMidnight = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate()).getTime();
-      const dayDiff = Math.round((targetMidnight - todayMidnight) / 86400000);
-      const timeStr = targetDate.toLocaleTimeString(isEn ? 'en-GB' : 'ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: tz || undefined });
-      if (isEn) {
-        let dayPrefix = '';
-        if (dayDiff === 1) dayPrefix = 'Tomorrow ';
-        else if (dayDiff === 2) dayPrefix = 'In 2 days ';
-        else if (dayDiff > 2) dayPrefix = `${targetDate.toLocaleDateString('en-GB', { month: 'short', day: 'numeric', timeZone: tz || undefined })} `;
-        return `${dayPrefix}Done at ${timeStr}`;
-      }
-      let dayPrefix = '';
-      if (dayDiff === 1) dayPrefix = '내일 ';
-      else if (dayDiff === 2) dayPrefix = '모레 ';
-      else if (dayDiff > 2) dayPrefix = `${targetDate.getMonth() + 1}월 ${targetDate.getDate()}일 `;
-      return `${dayPrefix}${timeStr} 완료`;
-    };
-    const chargeDuration = s => {
-      if (typeof s !== 'number' || !Number.isFinite(s)) return '—';
-      if (s <= 0) return isEn ? 'Done' : '완료';
-      if (s < 60) return isEn ? '< 1 min' : '1분 미만';
-      const totalMins = Math.round(s / 60);
-      const h = Math.floor(totalMins / 60);
-      const m = totalMins % 60;
-      if (isEn) {
-        if (h === 0) return `${m}m`;
-        return m === 0 ? `${h}h` : `${h}h ${m}m`;
-      }
-      if (h === 0) return `${m}분`;
-      return m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
-    };
-    const shortDuration = val => {
-      if (typeof val !== 'number') return '—';
-      const h = Math.floor(val / 3600);
-      const m = Math.floor(val / 60) % 60;
-      if (isEn) return (h ? h + ' h ' : '') + m + ' min';
-      return (h ? h + '시간 ' : '') + m + '분';
-    };
-    const icon = name => `<ha-icon icon="mdi:${name}"></ha-icon>`;
-    const metric = (label, val, unit, ico, sub = '', cls = '') =>
-      `<div class="metric ${cls}">${icon(ico)}<span class="label">${label}</span><strong>${esc(val)}<small>${esc(unit)}</small></strong>${sub ? `<span class="hint">${esc(sub)}</span>` : ''}</div>`;
-
-    const tripDays = (events, timeZone, now = new Date()) => {
-      const today = getTripDateKey(now, timeZone);
-      const anchor = new Date(today + 'T12:00:00Z');
-      return Array.from({ length: 7 }, (_, i) => {
-        const date = new Date(+anchor - (6 - i) * 86400000);
-        const key = date.toISOString().slice(0, 10);
-        return {
-          key,
-          date,
-          today: i === 6,
-          indices: (events || []).flatMap((e, index) => {
-            const timeVal = e?.data?.started_at || e?.started_at || e?.observed_at || e?.data?.observed_at;
-            return getTripDateKey(timeVal, timeZone) === key ? [index] : [];
-          })
-        };
-      });
-    };
-
-    card.tripHistory = function(isTrip) {
-      const v = this.v || {};
-      const currentTz = this._hass?.config?.time_zone;
-      const capacity = v.soc_capacity_kwh || BMS_CAPACITY;
-      const isEnglish = isEn || card.lang === 'en';
-      const days = tripDays(this.trips, currentTz);
-      if (this.tripDay && !days.some(d => d.key === this.tripDay)) {
-        this.tripDay = null;
-      }
-      if (!this.tripDay) {
-        const todayObj = days.find(d => d.today) || days[days.length - 1];
-        this.tripDay = todayObj ? todayObj.key : null;
-      }
-      const selected = days.find(d => d.key === this.tripDay);
-      const dayIndices = selected ? selected.indices : [];
-      const labels = d => d.date.getUTCDate() + (isEnglish ? ` (${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.date.getUTCDay()]})` : `일(${['일','월','화','수','목','금','토'][d.date.getUTCDay()]})`);
-
-      const daysHtml = days.map(d => `
-        <button type="button" class="trip-day ${d.key === this.tripDay ? 'active' : ''}"
-                data-trip-day="${d.key}"
-                aria-pressed="${d.key === this.tripDay}"
-                aria-label="${d.key}, ${d.indices.length} ${isEnglish ? 'trips' : '회 주행'}">
-          <span class="trip-today">${d.today ? (isEnglish ? 'Today' : '오늘') : '&nbsp;'}</span>
-          <b>${labels(d)}</b>
-          <span class="trip-count"><ha-icon icon="mdi:road"></ha-icon> ${d.indices.length}</span>
-        </button>
-      `).join('');
-
-      // Timeline Segments (placed inside 24H rail)
-      const timelineSegmentsHtml = dayIndices.map(i => {
-        const e = this.trips[i];
-        const ed = e?.data || {};
-        const {leftPct, widthPct} = tripTimeline(e, currentTz);
-        const isSel = isTrip && i === this.selected;
-        const startSoc = ed.start_soc_percent != null
-          ? Math.round(ed.start_soc_percent)
-          : (ed.start_battery_wh != null ? Math.round(Math.min(100, Math.max(0, ed.start_battery_wh / (capacity * 1000) * 100))) : null);
-        const endSoc = ed.end_soc_percent != null
-          ? Math.round(ed.end_soc_percent)
-          : (ed.end_battery_wh != null ? Math.round(Math.min(100, Math.max(0, ed.end_battery_wh / (capacity * 1000) * 100))) : null);
-        const drain = (startSoc != null && endSoc != null) ? (startSoc - endSoc) : null;
-        const usedStr = drain > 0 ? `${drain}% ${isEnglish ? 'used' : '사용'}` : (drain < 0 ? `+${Math.abs(drain)}% ${isEnglish ? 'regen' : '회생'}` : `0% ${isEnglish ? 'used' : '사용'}`);
-        const segTitle = `${timeOnly(ed.started_at || e.observed_at, currentTz)} ~ ${timeOnly(ed.ended_at || e.observed_at, currentTz)} · ${n((ed.distance_m || 0) / 1000, 2)}km · 🔋${startSoc ?? '—'}%→${endSoc ?? '—'}% (${usedStr}) · ${n(ed.efficiency_km_kwh, 1)} km/kWh${ed.merged ? ` (${ed.merge_count}${isEnglish ? ' merged' : '건 병합'})` : ''}`;
-
-        return `<div class="timeline-trip-segment ${isSel ? 'selected' : ''}"
-                     style="left:${leftPct.toFixed(2)}%; width:${widthPct.toFixed(2)}%;"
-                     data-trip="${i}"
-                     title="${esc(segTitle)}"></div>`;
-      }).join('');
-
-      // 2x4 Grid & Pagination (2 columns x max 4 rows = max 8 per page)
-      const ITEMS_PER_PAGE = 8;
-      const totalItems = dayIndices.length;
-      const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
-
-      if (this.selected !== null && this.selected !== this._pageSelection) {
-        const selPos = dayIndices.indexOf(this.selected);
-        if (selPos !== -1) {
-          this._tripPage = Math.floor(selPos / ITEMS_PER_PAGE) + 1;
-        }
-      }
-
-      this._pageSelection = this.selected;
-      if (!this._tripPage || this._tripPage < 1) this._tripPage = 1;
-      if (this._tripPage > totalPages) this._tripPage = totalPages;
-      this._maxTripPages = totalPages;
-
-      const startIdx = (this._tripPage - 1) * ITEMS_PER_PAGE;
-      const visibleIndices = dayIndices.slice(startIdx, startIdx + ITEMS_PER_PAGE);
-
-      let cardsHtml = '';
-      if (visibleIndices.length === 0) {
-        cardsHtml = `<div class="empty" style="grid-column: 1 / -1; padding: 40px 10px;">${isEnglish ? 'No trips recorded for this date.' : '기록된 주행이 없습니다.'}</div>`;
-      } else {
-        cardsHtml = visibleIndices.map(i => {
-          const e = this.trips[i];
-          const ed = e?.data || {};
-          const durText = tripDurationKo(ed.duration_s, isEnglish);
-          const startValue = tripSoc(ed, 'start', capacity), endValue = tripSoc(ed, 'end', capacity);
-          const startSoc = startValue == null ? null : Math.round(startValue);
-          const endSoc = endValue == null ? null : Math.round(endValue);
-          const drain = startSoc == null || endSoc == null ? null : startSoc - endSoc;
-          const usedStr = drain > 0 ? `${drain}% ${isEnglish ? 'used' : '사용'}` : (drain < 0 ? `+${Math.abs(drain)}% ${isEnglish ? 'regen' : '회생'}` : `0% ${isEnglish ? 'used' : '사용'}`);
-          const isSel = isTrip && i === this.selected;
-
-          const eff = tripDisplayEfficiency(ed, capacity);
-
-          const socHtml = `<span class="trip-soc${drain == null ? ' trip-missing' : ''}"><ha-icon icon="mdi:${batteryIconName(startSoc)}"></ha-icon> <span>${startSoc == null ? '—' : startSoc}% → ${endSoc == null ? '—' : endSoc}%</span><small class="soc-used-tag">(${drain == null ? (isEnglish ? 'Missing record' : '기록 누락') : usedStr})</small></span>`;
-          const effHtml = eff == null ? '' : `<span class="trip-eff">${n(eff, 1)} km/kWh</span>`;
-          const mergeHtml = (ed.merged && ed.merge_count > 1)
-            ? `<span class="trip-merge-badge">${ed.merge_count}${isEnglish ? ' merged' : '건 병합'}</span>`
-            : '';
-          const distStr = n((ed.distance_m || 0) / 1000, 2);
-
-          return `
-            <div class="sleek-trip-card ${isSel ? 'selected' : ''}" data-trip="${i}">
-              <div class="card-top-row">
-                <div>
-                  <span class="card-time">${timeOnly(ed.started_at || e.observed_at, currentTz)}</span>
-                  ${durText ? `<span class="card-dur">${durText}</span>` : ''}
-                </div>
-                <div class="card-dist">${distStr} <small>km</small></div>
-              </div>
-              <div class="card-badges-row">
-                ${socHtml}
-                ${effHtml}
-                ${mergeHtml}
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      const paginationHtml = `
-        <div class="panel-pagination">
-          <button class="page-nav-btn" data-nav-page="prev" ${this._tripPage <= 1 ? 'disabled' : ''}>
-            ◀ ${isEnglish ? 'Prev Page' : '이전 페이지'}
-          </button>
-          <span class="page-indicator-text">
-            ${this._tripPage} / ${totalPages} ${isEnglish ? 'Page' : '페이지'} (${isEnglish ? 'Total ' : '총 '}${totalItems}${isEnglish ? '' : '개'})
-          </span>
-          <button class="page-nav-btn" data-nav-page="next" ${this._tripPage >= totalPages ? 'disabled' : ''}>
-            ${isEnglish ? 'Next Page' : '다음 페이지'} ▶
-          </button>
-        </div>
-      `;
-
-      const isMergeActive = this._mergeTripsEnabled !== false;
-      const hasMergedTrips = dayIndices.some(i => this.trips[i]?.data?.merged);
-      const mergeSubText = isMergeActive
-        ? (hasMergedTrips ? (isEnglish ? '(≤30m gaps merged)' : '(30분 이하 인접 주행 병합됨)') : '')
-        : (isEnglish ? '(individual trips)' : '(개별 분할 표시)');
-
-      return `
-        <section class="panel trip-history">
-          <div class="paneltitle">
-            <h2>${isEnglish ? 'Recent Trips' : '최근 주행'}</h2>
-            <span class="sub">${isEnglish ? 'Recent 7 days' : '최근 7일'}</span>
-          </div>
-          <div class="trip-days">
-            ${daysHtml}
-          </div>
-          ${selected ? `
-            <div class="day-timeline-wrap">
-              <div class="day-timeline-topline">
-                <span class="day-timeline-title">
-                  <strong>${selected.key} · ${dayIndices.length}${isEnglish ? ' trips' : '회 주행'}</strong>
-                  <small class="day-timeline-merge-sub">${mergeSubText}</small>
-                </span>
-                <button class="merge-toggle-badge ${isMergeActive ? '' : 'off'}" id="btnToggleTripMerge" title="${isEnglish ? 'Click to toggle 30-min adjacent trip merge' : '클릭하여 30분 이하 인접 주행 병합 토글'}">
-                  ${isMergeActive ? (isEnglish ? 'Merged (≤30m)' : '30분 이하 병합됨') : (isEnglish ? 'Individual Trips' : '개별 분할 표시')}
-                </button>
-              </div>
-              <div class="day-timeline-scale">
-                <span>00:00</span>
-                <span>06:00</span>
-                <span>12:00</span>
-                <span>18:00</span>
-                <span>24:00</span>
-              </div>
-              <div class="day-timeline-rail">
-                ${timelineSegmentsHtml}
-              </div>
-            </div>
-            <div class="trip-grid-container">
-              <div class="trip-grid-2x4">
-                ${cardsHtml}
-              </div>
-              ${paginationHtml}
-            </div>
-          ` : `
-            <div class="empty">${isEnglish ? 'Select a date to view trip history.' : '날짜를 선택하면 해당 날짜의 주행 기록이 표시됩니다.'}</div>
-          `}
-        </section>
-      `;
-    };
-
-    const formatChargeDuration = (s, isEnglish) => {
-      if (typeof s !== 'number' || !Number.isFinite(s) || s < 0) return '—';
-      const totalSec = Math.round(s);
-      if (totalSec < 60) return isEnglish ? '< 1m' : '1분 미만';
-      const h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60);
-      if (isEnglish) {
-        if (h > 0 && m > 0) return `${h}h ${m}m`;
-        if (h > 0) return `${h}h`;
-        return `${m}m`;
-      }
-      if (h > 0 && m > 0) return `${h}시간 ${m}분`;
-      if (h > 0) return `${h}시간`;
-      return `${m}분`;
-    };
-
-    card.chargeHistory = function() {
-      const currentTz = this._hass?.config?.time_zone;
-      const isEnglish = isEn || card.lang === 'en' || card.state?.lang === 'en' || this.state?.lang === 'en';
-      const days = tripDays(this.charges, currentTz);
-      if (!this.chargeDay || !days.some(d => d.key === this.chargeDay)) {
-        const today = days.find(d => d.today) || days[days.length - 1];
-        this.chargeDay = today ? today.key : null;
-      }
-      const selected = days.find(d => d.key === this.chargeDay);
-      const labels = d => d.date.getUTCDate() + (isEnglish ? ` (${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.date.getUTCDay()]})` : `일(${['일','월','화','수','목','금','토'][d.date.getUTCDay()]})`);
-
-      const daysHtml = days.map(d => `
-        <button class="trip-day charge-day"
-                data-charge-day="${d.key}"
-                aria-pressed="${d.key === this.chargeDay}"
-                aria-label="${d.key}, ${d.indices.length} ${isEnglish ? 'charges' : '회 충전'}">
-          <span class="trip-today charge-today">${d.today ? (isEnglish ? 'Today' : '오늘') : '&nbsp;'}</span>
-          <b>${labels(d)}</b>
-          <span class="trip-count charge-count">${icon('power-plug')} ${d.indices.length}</span>
-        </button>
-      `).join('');
-
-      const batterySocIcon = soc => `<ha-icon class="charge-soc-icon" icon="mdi:${batteryIconName(soc)}" aria-hidden="true"></ha-icon>`;const batterySvg = `<svg class="charge-soc-icon" viewBox="0 0 24 24"><path d="M16 4h-2V2h-4v2H8C6.9 4 6 4.9 6 6v14c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H8V6h8v14z"/></svg>`;
-
-      return `
-        <section class="panel charge-history">
-          <div class="paneltitle">
-            <h2>${isEnglish ? 'Charging Records' : '충전 내역'}</h2>
-            <span class="sub">${isEnglish ? 'Last 7 days' : '최근 7일'}</span>
-          </div>
-          <div class="trip-days charge-days">
-            ${daysHtml}
-          </div>
-          ${selected ? `
-            <div class="trip-day-heading">${selected.key} · ${selected.indices.length}${isEnglish ? ' charges' : '회 충전'}</div>
-            <div class="scroll">
-              ${selected.indices.length ? selected.indices.map(i => {
-                const e = this.charges[i];
-                const ed = e?.data || e || {};
-                const fast = Boolean(ed.energy_kwh && ed.duration_s && (ed.energy_kwh / (ed.duration_s / 3600) > 11));
-                const boltSvg = fast ?
-                  `<svg viewBox="0 0 24 24" class="charge-bolt" fill="currentColor" aria-hidden="true"><path d="M3.2,4V12.8H5.6V20L11.2,10.4H8L11.2,4Z"/><path d="M12.8,4V12.8H15.2V20L20.8,10.4H17.6L20.8,4Z"/></svg>` :
-                  `<svg viewBox="0 0 24 24" class="charge-bolt" fill="currentColor" aria-hidden="true"><path d="M7,2V13H10V22L17,10H13L17,2H7Z"/></svg>`;
-
-                const startSoc = ed.start_soc_percent != null ? Math.round(ed.start_soc_percent) : null;
-                const endSoc = ed.end_soc_percent != null ? Math.round(ed.end_soc_percent) : null;
-                const chargedSoc = ed.soc_charged_percent != null ? Math.round(ed.soc_charged_percent) : ((startSoc != null && endSoc != null) ? Math.max(0, endSoc - startSoc) : null);
-                const isRetro = Boolean(ed.soc_retroactive_estimated);
-
-                let socBadgeHtml = '';
-                if (startSoc != null && endSoc != null) {
-                  const gain = chargedSoc != null ? chargedSoc : Math.max(0, endSoc - startSoc);
-                  socBadgeHtml = `<span class="charge-soc">${batterySocIcon(startSoc)} ${startSoc}% → ${batterySocIcon(endSoc)} ${endSoc}% (+${gain}%)</span>`;
-                } else if (chargedSoc != null) {
-                  socBadgeHtml = `<span class="charge-soc ${isRetro ? 'retro-mode' : ''}">${batterySvg} +${chargedSoc}%${isRetro ? ` <small class="retro-tag">(${isEnglish ? 'est.' : '소급 추산'})</small>` : ''}</span>`;
-                }
-
-                const chargeEnd = ed.ended_at || (ed.started_at && ed.duration_s ? new Date(new Date(ed.started_at).getTime() + (ed.duration_s * 1000)).toISOString() : null);
-                const timeRangeStr = chargeEnd ? `${timeOnly(ed.started_at || e.observed_at)} ~ ${timeOnly(chargeEnd)}` : timeOnly(ed.started_at || e.observed_at);
-                const unitPrice = ed.actual_cost_krw != null
-                  ? (ed.energy_kwh > 0 ? Math.round(ed.actual_cost_krw / ed.energy_kwh) : null)
-                  : ed.unit_price_krw != null
-                  ? Math.round(ed.unit_price_krw)
-                  : (ed.cost_krw != null && ed.energy_kwh > 0
-                      ? Math.round(ed.cost_krw / ed.energy_kwh)
-                      : (fast ? 320 : 280));
-                const cost = ed.effective_cost_krw ?? (ed.cost_krw != null ? Math.round(ed.cost_krw) : Math.round((ed.energy_kwh || 0) * unitPrice));
-
-                return `
-                  <div class="row charge-row">
-                    <div class="charge-meta">
-                      <span class="charge-icon-wrap ${fast ? 'fast' : ''}">${boltSvg}</span>
-                      <div>
-                        <b class="charge-date">${timeRangeStr}</b>
-                        <div class="charge-info-sub">
-                          <span class="speed-badge ${fast ? 'fast' : 'slow'}">${fast ? (isEnglish ? 'Fast' : '급속') : (isEnglish ? 'Slow' : '완속')}</span>
-                          <span class="charge-dur">${formatChargeDuration(ed.duration_s, isEnglish)}</span>
-                          ${socBadgeHtml}
-                          ${ed.merged ? `<span class="merge-badge">${ed.merge_count}${isEnglish ? ' merged' : '회 병합'}</span>` : ''}
-                        </div>
-                      </div>
-                    </div>
-                    <div class="charge-val">
-                      <strong>${isEnglish ? `₩${n(cost, 0)} <small>${ed.actual_cost_krw != null ? '(actual)' : '(est.)'}</small>` : `${n(cost, 0)}원 <small>${ed.actual_cost_krw != null ? '(실제)' : '(추정)'}</small>`}</strong>
-                      <strong title="${ed.merged ? (ed.merge_parts || []).map(p => `${n(p.energy_kwh, 1)} kWh`).join(' + ') : ''}">${n(ed.energy_kwh, 2)} <small>kWh</small></strong>
-                      <span class="charge-sub">${isEnglish ? `₩${n(unitPrice, 0)}/kWh` : `${n(unitPrice, 0)}원/kWh`}</span>
-                    </div>
-                  </div>`;
-              }).join('') : `<div class="empty">${isEnglish ? 'No charges recorded.' : '기록된 충전이 없습니다.'}</div>`}
-            </div>
-          ` : `
-            <div class="empty">${isEnglish ? 'Choose a date to see its charges.' : '날짜를 선택하면 해당 날짜의 충전 기록이 표시됩니다.'}</div>
-          `}
-        </section>
-      `;
-    };
-
-    card.overview = (v) => {
-      const displayState = card.vehicleStatus(v);
-      const charging = displayState.key === 'charging';
-      const isDriving = displayState.key === 'driving';
-      const isParked = !charging && !isDriving;
-      const latest = card.trips?.[0]?.data;
-      const soc = Number.isFinite(v.soc_percent) ? Math.max(0, Math.min(100, v.soc_percent)) : null;
-      const status = displayState.label;
-      const powerKw = v.charge_power_kw ?? (v.charge_power_w == null ? null : v.charge_power_w / 1000);
-      const isEmergency = Boolean(v.emergency_charging);
-      const isFast = typeof powerKw === 'number' && powerKw > 11;
-      const chargeLabel = isEmergency
-        ? (powerKw ? (isEn ? `Emergency Charging (${n(powerKw, 1)}kW)...` : `비상충전중 (${n(powerKw, 1)}kW)...`) : (isEn ? 'Emergency Charging...' : '비상충전중...'))
-        : (isFast ? (isEn ? 'Fast Charging...' : '고속충전중...') : (isEn ? 'Slow Charging...' : '완속충전중...'));
-      const sweepSpeedClass = isFast ? 'fast' : 'slow';
-
-      const rawDoors = v.open_doors || [];
-      const openDoors = rawDoors.map(d => {
-        if (!isEn) return d;
-        if (d.includes('운전석 뒤')) return 'Rear driver door';
-        if (d.includes('운전석')) return 'Driver door';
-        if (d.includes('조수석 뒤') || d.includes('동승석 뒤')) return 'Rear passenger door';
-        if (d.includes('조수석') || d.includes('동승석')) return 'Passenger door';
-        if (d.includes('트렁크')) return 'Trunk';
-        return d;
-      });
-      const isLocked = v.doors_locked !== false && openDoors.length === 0;
-      const candidate = this.state.candidate || 1;
-
-      // 1. Lock Status Card Renderer (Candidate 1 ~ 5)
-      const renderLockMetric = (locked, isChargingMode, doorsList = [], c = 1) => {
-        const modeClass = isChargingMode ? 'mode-charging' : 'mode-parked';
-        const lockClass = locked ? 'is-locked' : 'is-unlocked';
-        const statusText = locked ? (isEn ? 'Locked' : '잠김') : (isEn ? 'Unlocked' : '열림');
-        const lockLabel = isEn ? 'Vehicle Lock Status' : '차량 잠금 상태';
-
-        let hintText = '';
-        if (locked) {
-          hintText = isEn ? 'All doors closed & locked' : '모든 도어 닫힘 및 잠김';
-        } else if (!doorsList || doorsList.length === 0) {
-          hintText = isEn ? 'Door open' : '도어 열림';
-        } else if (doorsList.length === 1) {
-          hintText = isEn ? `${doorsList[0]} open` : `${doorsList[0]} 열림`;
-        } else {
-          hintText = isEn ? `${doorsList[0]} +${doorsList.length - 1} open` : `${doorsList[0]} 외 ${doorsList.length - 1}개 열림`;
-        }
-
-        if (c === 1) {
-          return `
-            <div class="metric lock-metric c1 ${modeClass} ${lockClass}">
-              <span class="label">${lockLabel}</span>
-              <div class="lock-val-row">
-                <div class="lock-icon-badge">
-                  <ha-icon icon="${locked ? 'mdi:lock' : 'mdi:lock-open-variant'}"></ha-icon>
-                </div>
-                <strong class="lock-val ${locked ? 'locked-text' : 'unlocked-text'}">${statusText}</strong>
-              </div>
-              <span class="hint">${hintText}</span>
-            </div>`;
-        }
-        if (c === 2) {
-          return `
-            <div class="metric lock-metric c2 ${modeClass} ${lockClass}">
-              <span class="label">${lockLabel}</span>
-              <div class="lock-val-row">
-                <div class="lock-icon-badge">
-                  <ha-icon icon="${locked ? 'mdi:shield-check' : 'mdi:shield-alert'}"></ha-icon>
-                </div>
-                <strong class="lock-val ${locked ? 'locked-text' : 'unlocked-text'}">${statusText}</strong>
-              </div>
-              <span class="hint">${hintText}</span>
-            </div>`;
-        }
-        if (c === 3) {
-          return `
-            <div class="metric lock-metric c3 ${modeClass} ${lockClass}">
-              <span class="label">${lockLabel}</span>
-              <div class="lock-val-row">
-                <div class="lock-icon-badge">
-                  <ha-icon icon="${locked ? 'mdi:car-door-lock' : 'mdi:car-door'}"></ha-icon>
-                </div>
-                <strong class="lock-val ${locked ? 'locked-text' : 'unlocked-text'}">${statusText}</strong>
-              </div>
-              <span class="hint">${hintText}</span>
-            </div>`;
-        }
-        if (c === 4) {
-          return `
-            <div class="metric lock-metric c4 ${modeClass} ${lockClass}">
-              <span class="label">${lockLabel}</span>
-              <div class="lock-val-row">
-                <div class="lock-icon-badge">
-                  <ha-icon icon="${locked ? 'mdi:lock-check' : 'mdi:lock-alert'}"></ha-icon>
-                </div>
-                <strong class="lock-val ${locked ? 'locked-text' : 'unlocked-text'}">${statusText}</strong>
-              </div>
-              <span class="hint">${hintText}</span>
-            </div>`;
-        }
-        return `
-          <div class="metric lock-metric c5 ${modeClass} ${lockClass}">
-            <span class="label">${lockLabel}</span>
-            <div class="lock-val-row">
-              <div class="lock-icon-badge">
-                <ha-icon icon="${locked ? 'mdi:lock' : 'mdi:alert'}"></ha-icon>
-              </div>
-              <strong class="lock-val ${locked ? 'locked-text' : 'unlocked-text'}">${statusText}</strong>
-            </div>
-            <span class="hint">${hintText}</span>
-          </div>`;
-      };
-
-      // 2. Battery Power Readout Renderer (Candidate 1 ~ 5)
-      const renderBatteryPower = (pKw, fast, emergency, c) => {
-        const pVal = typeof pKw === 'number' ? pKw.toFixed(1) : '—';
-        const typeLabel = emergency ? (isEn ? 'Emergency' : '비상') : (fast ? (isEn ? 'Fast' : '급속') : (isEn ? 'Slow' : '완속'));
-        if (c === 1) {
-          return `
-            <div class="charge-power-badge cp-c1">
-              <div class="cp-pill">
-                <span class="cp-bolt">⚡</span>
-                <span class="cp-num">${pVal}</span>
-                <span class="cp-unit">kW</span>
-                <span class="cp-tag ${fast ? 'fast' : 'slow'}">${typeLabel}</span>
-              </div>
-            </div>`;
-        }
-        if (c === 2) {
-          return `
-            <div class="charge-power-badge cp-c2">
-              <div class="cp-divider"></div>
-              <div class="cp-stack">
-                <div class="cp-num-row">
-                  <span class="cp-num">${pVal}</span>
-                  <small class="cp-unit">kW</small>
-                </div>
-                <span class="cp-sub-label">${emergency ? (isEn ? 'Emergency' : '비상 충전') : (fast ? (isEn ? 'Fast Charge' : '고속 급속') : (isEn ? 'Standard' : '표준 완속'))}</span>
-              </div>
-            </div>`;
-        }
-        if (c === 3) {
-          return `
-            <div class="charge-power-badge cp-c3">
-              <div class="cp-neon-chip">
-                <span class="cp-icon">⚡</span>
-                <span class="cp-text">${pVal} kW</span>
-                <span class="cp-badge">${typeLabel}</span>
-              </div>
-            </div>`;
-        }
-        if (c === 4) {
-          return `
-            <div class="charge-power-badge cp-c4">
-              <span class="cp-title">${isEn ? 'Intake Power' : '인입 충전 전력'}</span>
-              <div class="cp-main">
-                <span class="cp-val">${pVal}</span>
-                <small>kW</small>
-                <span class="cp-speed">${typeLabel}</span>
-              </div>
-            </div>`;
-        }
-        return `
-          <div class="charge-power-badge cp-c5">
-            <div class="cp-gauge">
-              <span class="cp-glow">⚡</span>
-              <strong class="cp-digital">${pVal}</strong>
-              <small class="cp-kw">kW</small>
-              <span class="cp-pill-type">${typeLabel}</span>
-            </div>
-          </div>`;
-      };
-
-      // 3. Quick Metrics: 4 Cards
-      const isUnder80 = soc == null || Math.round(soc) < 80;
-      const targetPercent = isUnder80 ? 80 : 100;
-      const etaCardTitle = isEn ? `Time to ${targetPercent}%` : `${targetPercent}%까지 걸리는 시간`;
-      const targetSec = isUnder80 ? v.time_to_80_s : v.time_to_100_s;
-      const targetEta = isUnder80 ? v.eta_80 : v.eta_100;
-
-      let etaCardMainVal = isEn ? 'Calculating' : '계산 중';
-      let etaCardSubText = isEn ? `${targetPercent}% target` : `${targetPercent}% 목표`;
-      if (typeof targetSec === 'number' && Number.isFinite(targetSec)) {
-        if (targetSec <= 0) {
-          etaCardMainVal = isEn ? 'Done' : '완료';
-          etaCardSubText = isEn ? 'Charging complete' : '충전 완료';
-        } else {
-          etaCardMainVal = chargeDuration(targetSec);
-          etaCardSubText = formatEtaCompletion(targetEta);
-        }
-      }
-
-      // Real-time Charging Session Cost (Card 3 in Charging Mode)
-      const sessionKwh = typeof v.session_charge_kwh === 'number'
-        ? v.session_charge_kwh
-        : (typeof v.charge_energy_kwh === 'number' ? v.charge_energy_kwh : 0.0);
-      const sessionUnitPrice = isFast ? 320 : 280;
-      const sessionCost = typeof v.session_charge_cost === 'number'
-        ? v.session_charge_cost
-        : Math.round(sessionKwh * sessionUnitPrice);
-      const sessionCostSub = `+${n(sessionKwh, 1)} kWh ${isEn ? '(est.)' : '(추정)'}`;
-      const costUnit = isEn ? 'KRW' : '원';
-
-      const quickMetrics = charging
-        ? `${renderLockMetric(isLocked, true, openDoors, candidate)}` +
-          `${metric(etaCardTitle, etaCardMainVal, '', 'clock-end', etaCardSubText, 'charge-eta')}` +
-          `${metric(isEn ? 'Real-time Charge Cost' : '실시간 충전금액', n(sessionCost, 0), costUnit, 'cash', sessionCostSub, 'charge-cost')}` +
-          `${metric(isEn ? 'Charged this month' : '이번 달 충전량', n(v.month_charge_kwh), 'kWh', 'battery-plus')}`
-        : `${renderLockMetric(isLocked, false, openDoors, candidate)}` +
-          `${metric(isEn ? 'Total Odometer' : '총 주행거리', n(v.odometer_km, 0), 'km', 'counter')}` +
-          `${metric(isEn ? 'Charged this month' : '이번 달 충전량', n(v.month_charge_kwh), 'kWh', 'battery-plus')}` +
-          `${metric(isEn ? 'Charge cost this month' : '이번 달 충전요금', n(v.month_charge_cost, 0), costUnit, 'cash', isEn ? '(est.)' : '(추정)')}`;
-
-
-      const markersHtml = charging
-        ? `${(soc == null || soc < 80) ? `<div class="charge-marker marker-80" data-top="80%" data-bottom="${chargeDuration(v.time_to_80_s)}"><span class="marker-cap cap-top"></span><span class="marker-cap cap-bottom"></span></div>` : ''}` +
-          `<div class="charge-marker marker-100" data-top="100%" data-bottom="${chargeDuration(v.time_to_100_s)}"><span class="marker-cap cap-top"></span><span class="marker-cap cap-bottom"></span></div>`
-        : '';
-
-      const sweepHtml = charging
-        ? `<div class="sweep-overlay"><div class="sweep-clipper"><div class="sweep-beam ${sweepSpeedClass}"></div></div></div>`
-        : (isDriving ? `<div class="sweep-overlay"><div class="sweep-clipper"><div class="sweep-beam driving"></div></div></div>` : '');
-
-      const rangeSource = [v.range_km, v.estimated_range_km].find(x => typeof x === 'number' && Number.isFinite(x));
-      const rangeKm = rangeSource != null
-        ? rangeSource
-        : Math.round((soc ?? 0) * 4.6);
-      const rc = this.state.rangeCandidate || 1;
-
-      const renderEnergyHead = (isChargingMode, isDrivingMode, socVal, cLabel, pKw, fast, rKm, rCand) => {
-        const rangeNum = typeof rKm === 'number' && Number.isFinite(rKm) ? rKm : '—';
-        const powerTag = pKw != null ? `<span class="charge-power-tag ${fast ? 'fast' : 'slow'}">${n(pKw, 1)} kW</span>` : '';
-        const batteryIconSvg = `<ha-icon class="battery-head-icon" icon="mdi:${batteryIconName(socVal)}"></ha-icon>`;
-        const driveModeIcon = isDrivingMode ? '🛣️' : '🔋';
-
-        if (isChargingMode) {
-          if (rCand === 1) {
-            return `
-              <div class="energy-head charging-left range-c1">
-                <div class="charge-head-main">
-                  <svg viewBox="0 0 24 24" class="charge-head-bolt"><path d="M7 2v11h3v9l7-12h-4l3-8z"/></svg>
-                  <div class="charge-info-stack">
-                    <div class="charge-status-line">
-                      <span class="charge-status-label">${cLabel}</span>
-                      ${powerTag}
-                    </div>
-                    <div class="soc-row-inline">
-                      <strong class="soc-value">${n(socVal, 0)}<small>%</small></strong>
-                      <span class="range-inline-c1">
-                        <span class="range-sep">|</span>
-                        <span class="range-val">${rangeNum}</span>
-                        <span class="range-unit">km</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>`;
-          }
-          if (rCand === 2) {
-            return `
-              <div class="energy-head charging-left range-c2">
-                <div class="charge-head-main">
-                  <svg viewBox="0 0 24 24" class="charge-head-bolt"><path d="M7 2v11h3v9l7-12h-4l3-8z"/></svg>
-                  <div class="charge-info-stack">
-                    <div class="charge-status-line">
-                      <span class="charge-status-label">${cLabel}</span>
-                      ${powerTag}
-                    </div>
-                    <strong class="soc-value">${n(socVal, 0)}<small>%</small></strong>
-                  </div>
-                </div>
-                <div class="range-capsule-c2">
-                  <span class="rc-label">${isEn ? 'Driving range' : '주행 가능'}</span>
-                  <div class="rc-val"><b>${rangeNum}</b><small>km</small></div>
-                </div>
-              </div>`;
-          }
-          if (rCand === 3) {
-            return `
-              <div class="energy-head charging-left range-c3">
-                <div class="charge-head-main">
-                  <svg viewBox="0 0 24 24" class="charge-head-bolt"><path d="M7 2v11h3v9l7-12h-4l3-8z"/></svg>
-                  <div class="charge-info-stack">
-                    <div class="charge-status-line">
-                      <span class="charge-status-label">${cLabel}</span>
-                      ${powerTag}
-                    </div>
-                    <strong class="soc-value">${n(socVal, 0)}<small>%</small></strong>
-                    <div class="range-sub-c3">
-                      <span>${isEn ? 'Est. driving range' : '예상 주행가능거리'} <b>${rangeNum} km</b></span>
-                    </div>
-                  </div>
-                </div>
-              </div>`;
-          }
-          if (rCand === 4) {
-            return `
-              <div class="energy-head charging-left range-c4">
-                <div class="charge-head-main">
-                  <svg viewBox="0 0 24 24" class="charge-head-bolt"><path d="M7 2v11h3v9l7-12h-4l3-8z"/></svg>
-                  <div class="charge-info-stack">
-                    <div class="charge-status-line">
-                      <span class="charge-status-label">${cLabel}</span>
-                      ${powerTag}
-                      <span class="range-chip-c4">
-                        <svg viewBox="0 0 24 24" class="rc-chip-icon"><path d="M12 2C6.48 2 2 6.48 2 12c0 3.54 1.84 6.66 4.64 8.44.33.21.76.19 1.05-.07.31-.28.37-.73.17-1.08A7.95 7.95 0 0 1 4 12c0-4.41 3.59-8 8-8s8 3.59 8 8c0 2.76-1.4 5.2-3.53 6.65-.33.23-.42.67-.23 1.03.19.36.63.5 1 .32C19.78 18.23 22 15.38 22 12c0-5.52-4.48-10-10-10zm-1 5.5v5.09c-.6.35-1 .99-1 1.74 0 1.1.9 2 2 2s2-.9 2-2c0-.75-.4-1.39-1-1.74V7.5c0-.28-.22-.5-.5-.5s-.5.22-.5.5z"/></svg>
-                        <b>${rangeNum}</b> km
-                      </span>
-                    </div>
-                    <strong class="soc-value">${n(socVal, 0)}<small>%</small></strong>
-                  </div>
-                </div>
-              </div>`;
-          }
-          // Candidate 5: Instrument Twin Gauge Pill
-          return `
-            <div class="energy-head charging-left range-c5">
-              <div class="charge-head-main">
-                <svg viewBox="0 0 24 24" class="charge-head-bolt"><path d="M7 2v11h3v9l7-12h-4l3-8z"/></svg>
-                <div class="charge-info-stack">
-                  <div class="charge-status-line">
-                    <span class="charge-status-label">${cLabel}</span>
-                    ${powerTag}
-                  </div>
-                  <div class="soc-twin-row-c5">
-                    <strong class="soc-value">${n(socVal, 0)}<small>%</small></strong>
-                    <div class="range-twin-c5">
-                      <span class="rt-icon">⚡</span>
-                      <div class="rt-stack">
-                        <span class="rt-top">${isEn ? 'Range' : '주행가능'}</span>
-                        <span class="rt-num"><b>${rangeNum}</b><small>km</small></span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>`;
-        }
-
-        // Non-charging Mode (Parked / Driving)
-        if (rCand === 1) {
-          return `
-            <div class="energy-head range-c1">
-              <div class="battery-label">
-                ${batteryIconSvg}
-                <span>${isEn ? 'Battery level' : '배터리 잔량'}</span>
-              </div>
-              <div class="soc-row-inline">
-                <strong class="soc-value">${n(socVal, 0)}<small>%</small></strong>
-                <span class="range-inline-c1">
-                  <span class="range-sep">|</span>
-                  <span class="range-val">${rangeNum}</span>
-                  <span class="range-unit">km</span>
-                </span>
-              </div>
-            </div>`;
-        }
-        if (rCand === 2) {
-          return `
-            <div class="energy-head range-c2">
-              <div class="battery-label">
-                ${batteryIconSvg}
-                <span>${isEn ? 'Battery level' : '배터리 잔량'}</span>
-              </div>
-              <div class="right-stack-c2">
-                <strong class="soc-value">${n(socVal, 0)}<small>%</small></strong>
-                <div class="range-capsule-c2">
-                  <span class="rc-label">${isEn ? 'Driving range' : '주행 가능'}</span>
-                  <div class="rc-val"><b>${rangeNum}</b><small>km</small></div>
-                </div>
-              </div>
-            </div>`;
-        }
-        if (rCand === 3) {
-          return `
-            <div class="energy-head range-c3">
-              <div class="battery-label">
-                ${batteryIconSvg}
-                <span>${isEn ? 'Battery level' : '배터리 잔량'}</span>
-              </div>
-              <div class="soc-stack-c3">
-                <strong class="soc-value">${n(socVal, 0)}<small>%</small></strong>
-                <div class="range-sub-c3">
-                  <span>${isEn ? 'Est. driving range' : '주행가능거리 약'} <b>${rangeNum} km</b></span>
-                </div>
-              </div>
-            </div>`;
-        }
-        if (rCand === 4) {
-          return `
-            <div class="energy-head range-c4">
-              <div class="battery-label">
-                ${batteryIconSvg}
-                <span>${isEn ? 'Battery level' : '배터리 잔량'}</span>
-                <span class="range-chip-c4">
-                  <svg viewBox="0 0 24 24" class="rc-chip-icon"><path d="M12 2C6.48 2 2 6.48 2 12c0 3.54 1.84 6.66 4.64 8.44.33.21.76.19 1.05-.07.31-.28.37-.73.17-1.08A7.95 7.95 0 0 1 4 12c0-4.41 3.59-8 8-8s8 3.59 8 8c0 2.76-1.4 5.2-3.53 6.65-.33.23-.42.67-.23 1.03.19.36.63.5 1 .32C19.78 18.23 22 15.38 22 12c0-5.52-4.48-10-10-10zm-1 5.5v5.09c-.6.35-1 .99-1 1.74 0 1.1.9 2 2 2s2-.9 2-2c0-.75-.4-1.39-1-1.74V7.5c0-.28-.22-.5-.5-.5s-.5.22-.5.5z"/></svg>
-                  <b>${rangeNum}</b> km
-                </span>
-              </div>
-              <strong class="soc-value">${n(socVal, 0)}<small>%</small></strong>
-            </div>`;
-        }
-        // Candidate 5: Instrument Twin Gauge Pill
-        return `
-          <div class="energy-head range-c5">
-            <div class="battery-label">
-              ${batteryIconSvg}
-              <span>${isEn ? 'Battery level' : '배터리 잔량'}</span>
-            </div>
-            <div class="soc-twin-row-c5">
-              <strong class="soc-value">${n(socVal, 0)}<small>%</small></strong>
-              <div class="range-twin-c5">
-                <span class="rt-icon">${driveModeIcon}</span>
-                <div class="rt-stack">
-                  <span class="rt-top">${isEn ? 'Range' : '주행가능'}</span>
-                  <span class="rt-num"><b>${rangeNum}</b><small>km</small></span>
-                </div>
-              </div>
-            </div>
-          </div>`;
-      };
-
-      const energyHeadHtml = renderEnergyHead(charging, isDriving, soc, chargeLabel, powerKw, isFast, rangeKm, rc);
-
-      const socState = !charging && soc !== null ? (soc < 15 ? 'is-critical soc-critical' : soc < 30 ? 'is-low soc-low' : '') : '';
-
-      let cameraConditionSlotHtml = '';
-      if (isDriving || v.onroad === true || displayState.key === 'driving') {
-        cameraConditionSlotHtml = `<span class="mini-condition-camera is-hidden" aria-hidden="true" style="visibility:hidden;min-width:44px;min-height:36px;"></span>`;
-      } else if (displayState.key === 'parked' || displayState.key === 'charging') {
-        const effectiveCamMode = this.getEffectiveCameraMode();
-        const isReal = effectiveCamMode === 'real';
-        const camEntities = isReal ? this.findCarrotCameraEntities(this.state.selectedCameraDevice) : { wide: true, driver: true };
-        if (isReal && (!camEntities.wide || !camEntities.driver)) {
-          cameraConditionSlotHtml = `
-            <span class="mini-condition-camera is-unconfigured" title="${isEn ? 'Camera not configured in Home Assistant' : '카메라 미설정: HA 설정이 필요합니다'}">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.6"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
-              <span>${isEn ? 'Camera Unconfigured' : '카메라 미설정'}</span>
-            </span>`;
-        } else {
-          cameraConditionSlotHtml = `
-            <button type="button" class="mini-condition-camera-btn" id="camera360Trigger" aria-label="${isEn ? 'View 360° Camera' : '360° 카메라 보기'}">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-                <circle cx="12" cy="13" r="4"></circle>
-              </svg>
-              <span>${isEn ? 'View Camera' : '카메라 보기'}</span>
-            </button>`;
-        }
-      } else if (displayState.key === 'stale') {
-        cameraConditionSlotHtml = `
-          <span class="mini-condition-camera-disabled" title="${isEn ? 'Data delayed. Camera disabled.' : '데이터 지연으로 카메라가 비활성화되었습니다.'}">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" opacity="0.6"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            <span>${isEn ? 'Data Delayed' : '데이터 지연'}</span>
-          </span>`;
-      } else if (displayState.key === 'offline') {
-        cameraConditionSlotHtml = `
-          <span class="mini-condition-camera-disabled" title="${isEn ? 'Device offline. Camera unavailable.' : '기기 오프라인으로 카메라를 사용할 수 없습니다.'}">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" opacity="0.6"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
-            <span>${isEn ? 'Camera Offline' : '카메라 연결 안 됨'}</span>
-          </span>`;
-      } else {
-        cameraConditionSlotHtml = `
-          <span class="mini-condition-camera-disabled" title="${isEn ? 'Checking vehicle status...' : '차량 상태 확인 중입니다.'}">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" opacity="0.6"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-            <span>${isEn ? 'Checking Status' : '상태 확인 중'}</span>
-          </span>`;
-      }
-
-      return `<div class="cockpit desktop-balanced-cockpit">
-        <div class="overview-col-visual">
-          <section class="hero">
-            <div class="hero-copy"><h2>${esc(status).replace('\n', '<br>')}</h2></div>
-            ${card.vehicleImage()}
-          </section>
-          <div class="mini-condition">
-            <span class="aux-sib">${isEn ? 'Outside' : '외기'} <b>${n(v.outside_temp_c)}°C</b></span>
-            ${card.auxBatterySpan(v)}
-            ${cameraConditionSlotHtml}
-          </div>
-        </div>
-        <div class="overview-col-telemetry">
-          <section class="energy ${charging ? 'is-charging' : ''} ${isDriving ? 'is-driving' : ''} ${socState}" style="--soc:${soc ?? 0}%">
-            ${sweepHtml}${markersHtml}${energyHeadHtml}
-          </section>
-          <div class="quick-metrics">${quickMetrics}</div>
-          <div class="overview-links">
-            <button class="shortcut" data-tab="parking">
-              <span><b>${isEn ? 'Parking location' : '주차 위치'}</b><small>${v.parking_latitude == null ? (isEn ? 'Waiting for location' : '위치 수신 대기') : time(v.parking_at, tz)}</small></span>
-              <em>${isEn ? 'Map →' : '지도 →'}</em>
-              <div class="mini-map parking-mini"></div>
-            </button>
-            <button class="shortcut" data-tab="trips">
-              <span><b>${isEn ? 'Recent trips' : '최근 주행'}</b><small>${latest ? n(latest.distance_m == null ? null : latest.distance_m / 1000, 2) + ' km' : (isEn ? 'No records' : '기록 없음')}</small><small>${latest ? shortDuration(latest.duration_s) : (isEn ? 'Waiting for a new trip' : '새 주행 기록을 기다립니다')}</small></span>
-              <em>${isEn ? 'View →' : '보기 →'}</em>
-              <div class="mini-map trip-mini"></div>
-            </button>
-          </div>
-        </div>
-      </div>`;
-    };
-
     const origRender = card.render.bind(card);
     card.render = () => {
       const chargeState = card.v.charging ? 'on' : 'off';
@@ -3261,61 +1937,6 @@ export default class CarrotDebugDashboard extends HTMLElement {
           this.applyDebugTelemetry();
         };
       }
-
-      // Pagination controls handling
-      card.shadowRoot?.querySelectorAll('[data-nav-page]').forEach(b => {
-        b.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const dir = b.dataset.navPage;
-          if (dir === 'prev') {
-            card._tripPage = Math.max(1, (card._tripPage || 1) - 1);
-          } else if (dir === 'next') {
-            card._tripPage = Math.min(card._maxTripPages || 1, (card._tripPage || 1) + 1);
-          }
-          card.render();
-        };
-      });
-
-      // 30-min adjacent trip merge toggle handling
-      const mergeBtn = card.shadowRoot?.querySelector('#btnToggleTripMerge');
-      if (mergeBtn) {
-        mergeBtn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          card._mergeTripsEnabled = !(card._mergeTripsEnabled !== false);
-          card.trips = card._mergeTripsEnabled ? card._mergedTrips : card._rawTrips;
-          card.selected = null;
-          card._tripPage = 1;
-          card.render();
-        };
-      }
-
-      // Reset trip pagination page and set tripDay when switching day
-      card.shadowRoot?.querySelectorAll('[data-trip-day]').forEach(b => {
-        b.onclick = (e) => {
-          if (e) { e.preventDefault(); e.stopPropagation(); }
-          card.tripDay = b.dataset.tripDay;
-          card.selected = null;
-          card._tripPage = 1;
-          card.render();
-        };
-      });
-
-      card.shadowRoot?.querySelectorAll('[data-charge-day]').forEach(b => {
-        b.onclick = (e) => {
-          if (e) { e.preventDefault(); e.stopPropagation(); }
-          card.chargeDay = b.dataset.chargeDay;
-          const bDays = card.v?.battery_history;
-          if (Array.isArray(bDays)) {
-            const bIdx = bDays.findIndex(x => x.date === card.chargeDay);
-            if (bIdx !== -1) card.batteryDay = bIdx;
-          }
-          card.render();
-        };
-      });
-
-      this.injectCustomStyles(card);
 
       if (typeof window !== 'undefined' && window.ResizeObserver) {
         if (!card._mapResizeObserver) {
@@ -3347,1840 +1968,6 @@ export default class CarrotDebugDashboard extends HTMLElement {
     };
   }
 
-  injectCustomStyles(card) {
-    if (!card || !card.shadowRoot) return;
-
-    let style = card.shadowRoot.querySelector('#debug-custom-enhancements');
-    if (!style) {
-      style = document.createElement('style');
-      style.id = 'debug-custom-enhancements';
-    }
-    card.shadowRoot.appendChild(style);
-
-    style.textContent = `
-      .badge.stale,.badge.unknown,.badge.offline,.badge.connection_unknown{background:#49391e;color:#ffdc91}
-      :host([data-theme="light"]) .badge.stale,:host([data-theme="light"]) .badge.unknown,:host([data-theme="light"]) .badge.offline,:host([data-theme="light"]) .badge.connection_unknown{background:#fff1bd;color:#745400}
-      .trip-days, .charge-days {
-        display: grid !important;
-        grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
-        gap: 4px !important;
-        padding: 0 10px 12px !important;
-      }
-      .charge-days {
-        max-width: 480px !important;
-        margin: 0 auto 12px !important;
-      }
-      .trip-day {
-        max-width: 54px !important;
-        margin: 0 auto !important;
-        width: 100% !important;
-        min-width: 0 !important;
-        border-radius: 12px !important;
-        padding: 6px 2px !important;
-        background: rgba(255,255,255,0.025) !important;
-        border: 1px solid transparent !important;
-        color: var(--ink) !important;
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 2px !important;
-        cursor: pointer !important;
-        transition: all .18s ease !important;
-      }
-      .trip-day:hover {
-        background: rgba(255,255,255,0.06) !important;
-      }
-      .trip-day[aria-pressed="true"], .trip-day.active {
-        background: linear-gradient(180deg, #1d4ed8 0%, #1e40af 100%) !important;
-        border-color: #60a5fa !important;
-        box-shadow: 0 3px 10px rgba(29,78,216,0.45) !important;
-        color: #fff !important;
-      }
-      :host([data-theme="light"]) .trip-day[aria-pressed="true"], :host([data-theme="light"]) .trip-day.active {
-        background: #dbeafe !important;
-        border-color: #3b82f6 !important;
-        color: #1e3a8a !important;
-      }
-
-      /* 24H Master Driving Timeline Bar */
-      .day-timeline-wrap {
-        padding: 10px 14px 12px !important;
-        background: rgba(0,0,0,0.18) !important;
-        border-top: 1px solid var(--line) !important;
-        border-bottom: 1px solid var(--line) !important;
-        display: flex !important;
-        flex-direction: column !important;
-        gap: 6px !important;
-      }
-      :host([data-theme="light"]) .day-timeline-wrap {
-        background: rgba(0,0,0,0.025) !important;
-      }
-      .day-timeline-topline {
-        display: flex !important;
-        justify-content: space-between !important;
-        align-items: center !important;
-        font-size: 12px !important;
-        flex-wrap: wrap !important;
-        gap: 6px !important;
-      }
-      .day-timeline-title strong {
-        color: var(--ink) !important;
-        font-weight: 750 !important;
-        font-size: 12px !important;
-      }
-      .day-timeline-merge-sub {
-        color: var(--muted) !important;
-        font-size: 11px !important;
-        margin-left: 4px !important;
-      }
-      .merge-toggle-badge {
-        background: rgba(168, 85, 247, 0.15) !important;
-        color: #c084fc !important;
-        border: 1px solid rgba(168, 85, 247, 0.35) !important;
-        font-size: 11px !important;
-        font-weight: 700 !important;
-        padding: 3px 9px !important;
-        border-radius: 8px !important;
-        cursor: pointer !important;
-        transition: all .15s ease !important;
-      }
-      :host([data-theme="light"]) .merge-toggle-badge {
-        background: #f3e8ff !important;
-        color: #7e22ce !important;
-        border-color: #d8b4fe !important;
-      }
-      .merge-toggle-badge:hover {
-        background: rgba(168, 85, 247, 0.3) !important;
-        transform: translateY(-1px) !important;
-      }
-      .merge-toggle-badge.off {
-        background: rgba(148, 163, 184, 0.15) !important;
-        color: #94a3b8 !important;
-        border-color: rgba(148, 163, 184, 0.3) !important;
-      }
-      .day-timeline-scale {
-        display: flex !important;
-        justify-content: space-between !important;
-        font-size: 9.5px !important;
-        color: var(--muted) !important;
-        font-weight: 700 !important;
-        padding: 0 1px !important;
-        user-select: none !important;
-      }
-      .day-timeline-rail {
-        position: relative !important;
-        width: 100% !important;
-        height: 20px !important;
-        background: rgba(255,255,255,0.05) !important;
-        border-radius: 6px !important;
-        overflow: hidden !important;
-        border: 1px solid var(--line) !important;
-      }
-      :host([data-theme="light"]) .day-timeline-rail {
-        background: rgba(0,0,0,0.04) !important;
-      }
-      .timeline-trip-segment {
-        position: absolute !important;
-        top: 2px !important;
-        bottom: 2px !important;
-        border-radius: 4px !important;
-        background: linear-gradient(135deg, #2563eb, #38bdf8) !important;
-        cursor: pointer !important;
-        transition: all .15s ease !important;
-        box-shadow: 0 1px 4px rgba(37,99,235,0.3) !important;
-      }
-      .timeline-trip-segment:hover, .timeline-trip-segment.selected {
-        background: #ff8a18 !important;
-        box-shadow: 0 0 10px rgba(255,138,24,0.9) !important;
-        z-index: 5 !important;
-      }
-
-      /* 2x4 Trip Grid Container & Pagination */
-      .trip-grid-container {
-        padding: 12px 14px 14px !important;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
-        min-height: 340px !important;
-      }
-      .trip-grid-2x4 {
-        display: grid !important;
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 8px !important;
-      }
-      @container (max-width: 500px) {
-        .trip-grid-2x4 {
-          grid-template-columns: 1fr !important;
-          gap: 6px !important;
-        }
-      }
-
-      /* Sleek Trip Card */
-      .sleek-trip-card {
-        background: var(--surface, rgba(255,255,255,0.03)) !important;
-        border: 1px solid var(--line) !important;
-        border-radius: 12px !important;
-        padding: 9px 12px !important;
-        display: flex !important;
-        flex-direction: column !important;
-        gap: 6px !important;
-        cursor: pointer !important;
-        transition: all .16s ease !important;
-        text-align: left !important;
-        position: relative !important;
-      }
-      :host([data-theme="light"]) .sleek-trip-card {
-        background: #ffffff !important;
-      }
-      .sleek-trip-card:hover {
-        border-color: rgba(56, 189, 248, 0.5) !important;
-        background: rgba(255,255,255,0.06) !important;
-        transform: translateY(-1px) !important;
-      }
-      :host([data-theme="light"]) .sleek-trip-card:hover {
-        background: #f8fafc !important;
-      }
-      .sleek-trip-card.selected {
-        border-color: #ff8a18 !important;
-        background: rgba(255, 138, 24, 0.1) !important;
-        box-shadow: 0 0 0 1px #ff8a18 !important;
-      }
-
-      /* Top Row: Time, Dur & Distance */
-      .card-top-row {
-        display: flex !important;
-        justify-content: space-between !important;
-        align-items: baseline !important;
-      }
-      .card-time {
-        font-size: 12px !important;
-        font-weight: 750 !important;
-        color: var(--ink) !important;
-      }
-      .card-dur {
-        font-size: 11px !important;
-        color: var(--muted) !important;
-        font-weight: 500 !important;
-        margin-left: 4px !important;
-      }
-      .card-dist {
-        font-size: 15px !important;
-        font-weight: 850 !important;
-        color: var(--ink) !important;
-        letter-spacing: -0.3px !important;
-        white-space: nowrap !important;
-      }
-      .card-dist small {
-        font-size: 10.5px !important;
-        font-weight: 500 !important;
-        color: var(--muted) !important;
-      }
-
-      /* Badges Row */
-      .card-badges-row {
-        display: flex !important;
-        align-items: center !important;
-        gap: 5px !important;
-        flex-wrap: wrap !important;
-      }
-
-      /* Authentic Carrot HA Badges */
-      .trip-soc {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 4px !important;
-        font-size: 11px !important;
-        font-weight: 600 !important;
-        color: #34d399 !important;
-        background: rgba(16, 185, 129, 0.12) !important;
-        border: 1px solid rgba(16, 185, 129, 0.28) !important;
-        padding: 2.5px 7px !important;
-        border-radius: 6px !important;
-        letter-spacing: -0.2px !important;
-        white-space: nowrap !important;
-        line-height: 1.2 !important;
-      }
-      :host([data-theme="light"]) .trip-soc {
-        background: #dcfce7 !important;
-        color: #15803d !important;
-        border-color: #86efac !important;
-      }
-      .trip-soc ha-icon {
-        --mdc-icon-size: 13px !important;
-        width: 13px !important;
-        height: 13px !important;
-      }
-      .trip-soc .soc-used-tag {
-        font-size: 10px !important;
-        color: #6ee7b7 !important;
-        font-weight: 600 !important;
-        opacity: 0.95 !important;
-        margin-left: 2px !important;
-      }
-      :host([data-theme="light"]) .trip-soc .soc-used-tag {
-        color: #166534 !important;
-      }
-
-.trip-soc.trip-missing,.trip-eff.trip-missing,:host([data-theme="dark"]) .trip-soc.trip-missing,:host([data-theme="dark"]) .trip-eff.trip-missing{background:rgba(239,68,68,.12)!important;border-color:rgba(239,68,68,.4)!important;color:#fca5a5!important}:host([data-theme="light"]) .trip-soc.trip-missing,:host([data-theme="light"]) .trip-eff.trip-missing{background:#fee2e2!important;border-color:#fca5a5!important;color:#b91c1c!important}.trip-missing .soc-used-tag,:host([data-theme="light"]) .trip-missing .soc-used-tag{color:inherit!important}
-      .trip-eff {
-        display: inline-flex !important;
-        align-items: center !important;
-        font-weight: 600 !important;
-        font-size: 11px !important;
-        color: #38bdf8 !important;
-        background: rgba(56, 189, 248, 0.12) !important;
-        padding: 2.5px 7px !important;
-        border-radius: 6px !important;
-        border: 1px solid rgba(56, 189, 248, 0.25) !important;
-        letter-spacing: -0.2px !important;
-        white-space: nowrap !important;
-        line-height: 1.2 !important;
-        margin-left: 0 !important;
-      }
-      :host([data-theme="light"]) .trip-eff {
-        background: #e0f2fe !important;
-        color: #0284c7 !important;
-        border-color: #bae6fd !important;
-      }
-
-      .trip-merge-badge {
-        display: inline-flex !important;
-        align-items: center !important;
-        font-size: 10px !important;
-        font-weight: 700 !important;
-        padding: 2px 6px !important;
-        border-radius: 6px !important;
-        background: rgba(168, 85, 247, 0.15) !important;
-        color: #c084fc !important;
-        border: 1px solid rgba(168, 85, 247, 0.3) !important;
-        white-space: nowrap !important;
-        line-height: 1.2 !important;
-      }
-      :host([data-theme="light"]) .trip-merge-badge {
-        background: #f3e8ff !important;
-        color: #7e22ce !important;
-        border-color: #d8b4fe !important;
-      }
-
-      /* Pagination Bar */
-      .panel-pagination {
-        display: flex !important;
-        justify-content: space-between !important;
-        align-items: center !important;
-        padding: 10px 4px 0 !important;
-        margin-top: 10px !important;
-        border-top: 1px solid var(--line) !important;
-      }
-      .page-nav-btn {
-        border: 1px solid var(--line) !important;
-        background: rgba(255,255,255,0.04) !important;
-        color: var(--ink) !important;
-        font-size: 11.5px !important;
-        font-weight: 700 !important;
-        padding: 5px 12px !important;
-        border-radius: 8px !important;
-        cursor: pointer !important;
-        transition: all .15s ease !important;
-      }
-      :host([data-theme="light"]) .page-nav-btn {
-        background: #f1f5f9 !important;
-      }
-      .page-nav-btn:hover:not(:disabled) {
-        background: #2563eb !important;
-        color: #fff !important;
-        border-color: #3b82f6 !important;
-      }
-      .page-nav-btn:disabled {
-        opacity: 0.3 !important;
-        cursor: not-allowed !important;
-      }
-      .page-indicator-text {
-        font-size: 11px !important;
-        font-weight: 700 !important;
-        color: var(--muted) !important;
-      }
-
-      /* Charge History Integrated SoC Pill Badge */
-      .charge-row .charge-soc {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 4px !important;
-        background: rgba(16, 185, 129, 0.12) !important;
-        border: 1px solid rgba(16, 185, 129, 0.35) !important;
-        color: #34d399 !important;
-        font-size: 11.5px !important;
-        font-weight: 750 !important;
-        padding: 2px 8px !important;
-        border-radius: 6px !important;
-        white-space: nowrap !important;
-        line-height: 15px !important;
-        flex-shrink: 0 !important;
-      }
-      :host([data-theme="light"]) .charge-row .charge-soc {
-        background: #d1fae5 !important;
-        border-color: #86efac !important;
-        color: #047857 !important;
-      }
-      .charge-row .charge-soc.retro-mode {
-        background: rgba(245, 158, 11, 0.12) !important;
-        border-color: rgba(245, 158, 11, 0.35) !important;
-        color: #fbbf24 !important;
-      }
-      :host([data-theme="light"]) .charge-row .charge-soc.retro-mode {
-        background: #fef3c7 !important;
-        border-color: #fde68a !important;
-        color: #b45309 !important;
-      }
-      .charge-row .charge-soc-icon {
-        --mdc-icon-size: 12px !important;
-        width: 12px !important;
-        height: 12px !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        line-height: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        color: inherit !important;
-        fill: currentColor !important;
-        flex-shrink: 0 !important;
-      }
-      .charge-row .charge-soc-icon svg,
-      .charge-row svg.charge-soc-icon {
-        display: block !important;
-        width: 12px !important;
-        height: 12px !important;
-        margin: auto !important;
-      }
-      .charge-val {
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: flex-end !important;
-        text-align: right !important;
-        gap: 2px !important;
-        flex-shrink: 0 !important;
-        max-width: 55% !important;
-      }
-      .charge-val strong {
-        font-size: 14px !important;
-        font-weight: 700 !important;
-        color: var(--ink) !important;
-        line-height: 1.25 !important;
-        display: flex !important;
-        align-items: baseline !important;
-        justify-content: flex-end !important;
-        gap: 3px !important;
-        white-space: nowrap !important;
-      }
-      .charge-val strong small {
-        font-size: 11px !important;
-        font-weight: 500 !important;
-        color: var(--muted) !important;
-        margin-left: 2px !important;
-      }
-      .charge-sub {
-        display: block !important;
-        font-size: 11px !important;
-        font-weight: normal !important;
-        color: var(--muted) !important;
-        margin-top: 1px !important;
-        word-break: keep-all !important;
-        line-height: 1.2 !important;
-        white-space: nowrap !important;
-      }
-
-      @media(min-width: 901px) {
-        .layout:has(.trip-history) {
-          grid-template-columns: minmax(0, 1.15fr) minmax(460px, 1fr) !important;
-        }
-      }
-      /* Typography & Alignment Unification across States */
-      .energy-head .soc-value,
-      .energy-head.charging-left .soc-value {
-        font-family: Inter, Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-        font-size: 48px !important;
-        font-weight: 900 !important;
-        line-height: 1 !important;
-        letter-spacing: -1px !important;
-        color: #ffffff !important;
-        display: flex !important;
-        align-items: baseline !important;
-        gap: 4px !important;
-      }
-
-      .energy-head .soc-value small,
-      .energy-head.charging-left .soc-value small {
-        font-family: Inter, Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-        font-size: 24px !important;
-        font-weight: 700 !important;
-        color: #ffffff !important;
-        letter-spacing: normal !important;
-      }
-
-      .energy-head .battery-label {
-        display: flex !important;
-        align-items: center !important;
-        gap: 10px !important;
-      }
-
-      .energy-head .battery-label span {
-        font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-        font-size: 22px !important;
-        font-weight: 700 !important;
-        color: #ffffff !important;
-        letter-spacing: -0.3px !important;
-      }
-
-      .energy-head.charging-left .charge-status-label {
-        font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-        font-size: 13px !important;
-        font-weight: 700 !important;
-        letter-spacing: 0.3px !important;
-        color: rgba(255, 255, 255, 0.95) !important;
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
-      }
-
-      /* Icons in Battery Bar */
-      .battery-head-icon {
-        --mdc-icon-size: 26px !important;
-        --iron-icon-width: 26px !important;
-        --iron-icon-height: 26px !important;
-        width: 26px !important;
-        height: 26px !important;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        color: #ffffff !important;
-        fill: #ffffff !important;
-        flex-shrink: 0;
-        opacity: 0.95;
-        filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.4));
-      }
-
-      :host([data-theme="light"]) .battery-head-icon {
-        color: #ffffff !important;
-        fill: #ffffff !important;
-      }
-
-      .charge-head-bolt {
-        width: 26px;
-        height: 34px;
-        fill: #4ade80 !important;
-        flex-shrink: 0;
-        margin-right: 8px;
-        filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.6));
-      }
-
-      :host([data-theme="light"]) .charge-head-bolt {
-        fill: #4ade80 !important;
-      }
-
-      .energy-head {
-        position: relative !important;
-        z-index: 5 !important;
-      }
-
-      /* Sweep animation frequencies */
-      .sweep-beam.fast {
-        animation: chargeSweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite !important;
-      }
-
-      .sweep-beam.slow {
-        animation: chargeSweep 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite !important;
-      }
-
-      /* Reverse sweep for Driving mode (Discharge effect) */
-      .sweep-beam.driving,
-      .energy.is-driving .sweep-beam {
-        width: 60% !important;
-        height: 100% !important;
-        background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.1) 20%, rgba(255, 255, 255, 0.75) 50%, rgba(255, 255, 255, 0.1) 80%, transparent 100%) !important;
-        filter: blur(1px) !important;
-        animation: driveSweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite !important;
-      }
-
-      @keyframes driveSweep {
-        0% {
-          left: 100%;
-          opacity: 0.1;
-        }
-        15% {
-          opacity: 1;
-        }
-        85% {
-          opacity: 1;
-        }
-        100% {
-          left: -60%;
-          opacity: 0.1;
-        }
-      }
-
-      /* SOC low / critical styling */
-      .energy.is-low,
-      :host([data-theme="light"]) .energy.is-low,
-      .energy.soc-low,
-      :host([data-theme="light"]) .energy.soc-low {
-        background: linear-gradient(90deg, #e5a50a 0 var(--soc), #5c3809 var(--soc) 100%) !important;
-      }
-      .energy.is-critical,
-      :host([data-theme="light"]) .energy.is-critical,
-      .energy.soc-critical,
-      :host([data-theme="light"]) .energy.soc-critical {
-        background: linear-gradient(90deg, #dc2626 0 var(--soc), #6b1414 var(--soc) 100%) !important;
-      }
-      .energy.is-low .battery-head-icon,
-      .energy.soc-low .battery-head-icon,
-      .energy.is-critical .battery-head-icon,
-      .energy.soc-critical .battery-head-icon {
-        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)) !important;
-      }
-
-      /* ========================================================= */
-      /* Overview Tab: Desktop 2-Column Balanced Dashboard Layout  */
-      /* ========================================================= */
-      @container (min-width: 820px) {
-        .cockpit.desktop-balanced-cockpit {
-          display: grid !important;
-          grid-template-columns: minmax(320px, 1.05fr) minmax(380px, 1.35fr) !important;
-          gap: 16px 20px !important;
-          align-items: stretch !important;
-          margin-bottom: 0 !important;
-        }
-
-        .overview-col-visual {
-          display: flex !important;
-          flex-direction: column !important;
-          gap: 14px !important;
-          min-width: 0 !important;
-          height: 100% !important;
-        }
-
-        .overview-col-visual .hero {
-          flex: 1 !important;
-          min-height: 340px !important;
-          display: flex !important;
-          flex-direction: column !important;
-          justify-content: space-between !important;
-          border-radius: 20px !important;
-          overflow: hidden !important;
-          border: 1px solid rgba(255, 255, 255, 0.08) !important;
-          background: #181d22 !important;
-          margin: 0 !important;
-        }
-
-        :host([data-theme="light"]) .overview-col-visual .hero {
-          background: #f0f3f5 !important;
-          border-color: var(--line) !important;
-        }
-
-        .overview-col-visual .hero-copy {
-          padding: 22px 24px 0 !important;
-        }
-
-        .overview-col-visual .hero-copy h2 {
-          font-size: 30px !important;
-          letter-spacing: -0.5px !important;
-          line-height: 1.2 !important;
-        }
-
-        .overview-col-visual .hero .car-image {
-          max-height: 250px !important;
-          width: 100% !important;
-          object-fit: contain !important;
-          object-position: center !important;
-          margin: auto 0 !important;
-          padding: 12px 18px !important;
-        }
-
-        /* Mini condition integrated under Hero */
-        .overview-col-visual .mini-condition {
-          display: flex !important;
-          justify-content: space-around !important;
-          align-items: center !important;
-          gap: 10px !important;
-          padding: 14px 18px !important;
-          margin-top: 0 !important;
-          border-top: none !important;
-          border-radius: 16px !important;
-          border: 1px solid var(--line) !important;
-          background: #14171a !important;
-          font-size: 12.5px !important;
-          color: #9ca3af !important;
-        }
-
-        :host([data-theme="light"]) .overview-col-visual .mini-condition {
-          background: #ffffff !important;
-          border-color: var(--line) !important;
-          color: #5b686e !important;
-        }
-
-        .overview-col-visual .mini-condition span b {
-          font-weight: 700 !important;
-          color: var(--ink) !important;
-          font-size: 13.5px !important;
-          margin-left: 2px !important;
-        }
-
-        .mini-condition-camera-btn {
-          display: inline-flex !important;
-          align-items: center !important;
-          gap: 6px !important;
-          background: linear-gradient(135deg, #1260e8 0%, #0c43ad 100%) !important;
-          color: #ffffff !important;
-          border: 1px solid rgba(255, 255, 255, 0.25) !important;
-          box-shadow: 0 2px 8px rgba(18, 96, 232, 0.35) !important;
-          padding: 6px 14px !important;
-          border-radius: 10px !important;
-          font-size: 12px !important;
-          font-weight: 700 !important;
-          cursor: pointer !important;
-          min-height: 38px !important;
-          min-width: 44px !important;
-          box-sizing: border-box !important;
-          transition: all 0.18s ease !important;
-        }
-        .mini-condition-camera-btn svg {
-          stroke: #ffffff !important;
-        }
-        .mini-condition-camera-btn:hover {
-          background: linear-gradient(135deg, #1b6ef3 0%, #124ec2 100%) !important;
-          border-color: rgba(255, 255, 255, 0.4) !important;
-          box-shadow: 0 4px 14px rgba(18, 96, 232, 0.5) !important;
-          color: #ffffff !important;
-          transform: translateY(-1px) !important;
-        }
-        .mini-condition-camera-btn:focus-visible {
-          outline: 2px solid #60a5fa !important;
-          outline-offset: 2px !important;
-        }
-        :host([data-theme="light"]) .mini-condition-camera-btn {
-          background: linear-gradient(135deg, #1260e8 0%, #0c43ad 100%) !important;
-          color: #ffffff !important;
-          border: 1px solid rgba(18, 96, 232, 0.35) !important;
-          box-shadow: 0 2px 8px rgba(18, 96, 232, 0.3) !important;
-        }
-        :host([data-theme="light"]) .mini-condition-camera-btn:hover {
-          background: linear-gradient(135deg, #1b6ef3 0%, #124ec2 100%) !important;
-          box-shadow: 0 4px 14px rgba(18, 96, 232, 0.45) !important;
-          color: #ffffff !important;
-        }
-        .mini-condition-camera-disabled, .mini-condition-camera.is-unconfigured {
-          display: inline-flex !important;
-          align-items: center !important;
-          gap: 5px !important;
-          color: #64748b !important;
-          font-size: 11.5px !important;
-          cursor: not-allowed !important;
-          padding: 6px 8px !important;
-          min-height: 44px !important;
-          box-sizing: border-box !important;
-        }
-        .mini-condition-camera.is-hidden {
-          display: inline-block !important;
-          visibility: hidden !important;
-          min-width: 44px !important;
-          min-height: 44px !important;
-        }
-
-        /* Right column: Telemetry & Quick Links */
-        .overview-col-telemetry {
-          display: flex !important;
-          flex-direction: column !important;
-          gap: 12px !important;
-          min-width: 0 !important;
-        }
-
-        .overview-col-telemetry .energy {
-          margin: 0 !important;
-        }
-
-        .overview-col-telemetry .energy.is-charging {
-          margin: 0 !important;
-        }
-
-        .overview-col-telemetry .quick-metrics {
-          display: grid !important;
-          grid-template-columns: 1fr 1fr !important;
-          gap: 10px !important;
-        }
-
-        .overview-col-telemetry .overview-links {
-          display: grid !important;
-          grid-template-columns: 1fr 1fr !important;
-          gap: 10px !important;
-          margin-top: 0 !important;
-        }
-
-        .overview-col-telemetry .shortcut {
-          display: grid !important;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-          grid-template-rows: 1fr auto !important;
-          gap: 12px !important;
-          padding: 10px 10px 10px 14px !important;
-          min-height: 124px !important;
-          align-items: stretch !important;
-        }
-
-        .overview-col-telemetry .shortcut > span {
-          grid-column: 1 !important;
-          grid-row: 1 !important;
-          display: flex !important;
-          flex-direction: column !important;
-          justify-content: flex-start !important;
-          min-width: 0 !important;
-          padding-top: 2px !important;
-        }
-
-        .overview-col-telemetry .shortcut b {
-          font-size: 15px !important;
-          line-height: 1.3 !important;
-          white-space: nowrap !important;
-          overflow: hidden !important;
-          text-overflow: ellipsis !important;
-        }
-
-        .overview-col-telemetry .shortcut small {
-          font-size: 11px !important;
-          line-height: 1.35 !important;
-          margin-top: 4px !important;
-          color: var(--muted) !important;
-        }
-
-        .overview-col-telemetry .shortcut > em {
-          grid-column: 1 !important;
-          grid-row: 2 !important;
-          align-self: end !important;
-          font-size: 11.5px !important;
-          font-weight: 600 !important;
-          padding-bottom: 2px !important;
-        }
-
-        .overview-col-telemetry .mini-map {
-          grid-column: 2 !important;
-          grid-row: 1 / 3 !important;
-          width: 100% !important;
-          height: 100% !important;
-          min-height: 104px !important;
-          max-width: none !important;
-          max-height: none !important;
-          aspect-ratio: auto !important;
-          border-radius: 12px !important;
-          overflow: hidden !important;
-          align-self: stretch !important;
-          justify-self: stretch !important;
-          box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
-        }
-      }
-
-      /* Tablet & Wide Mobile Optimization (520px - 819px): 2-column shortcut cards */
-      @container (min-width: 520px) and (max-width: 819px) {
-        .overview-links {
-          display: grid !important;
-          grid-template-columns: 1fr 1fr !important;
-          gap: 12px !important;
-        }
-      }
-
-      /* Mobile & Compact Screens (< 820px): Universal 50% rectangular map */
-      @container (max-width: 819px) {
-        .cockpit.desktop-balanced-cockpit {
-          display: flex !important;
-          flex-direction: column !important;
-          gap: 12px !important;
-        }
-
-        .overview-col-visual,
-        .overview-col-telemetry {
-          display: contents !important;
-        }
-
-        .hero {
-          order: 1 !important;
-        }
-
-        .energy {
-          order: 2 !important;
-        }
-
-        .quick-metrics {
-          order: 3 !important;
-        }
-
-        .overview-links {
-          order: 4 !important;
-          margin-top: 2px !important;
-        }
-
-        :host .shortcut,
-        ha-card .shortcut,
-        .shortcut {
-          display: grid !important;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-          grid-template-rows: 1fr auto !important;
-          gap: 10px !important;
-          padding: 10px 10px 10px 14px !important;
-          min-height: 118px !important;
-          align-items: stretch !important;
-        }
-
-        :host .shortcut > span,
-        ha-card .shortcut > span,
-        .shortcut > span {
-          grid-column: 1 !important;
-          grid-row: 1 !important;
-          display: flex !important;
-          flex-direction: column !important;
-          justify-content: flex-start !important;
-          min-width: 0 !important;
-        }
-
-        :host .shortcut > span b,
-        ha-card .shortcut > span b,
-        .shortcut > span b {
-          font-size: 15px !important;
-        }
-
-        :host .shortcut > em,
-        ha-card .shortcut > em,
-        .shortcut > em {
-          grid-column: 1 !important;
-          grid-row: 2 !important;
-          align-self: end !important;
-        }
-
-        :host .mini-map,
-        :host .shortcut .mini-map,
-        ha-card .mini-map,
-        .shortcut .mini-map,
-        .mini-map {
-          grid-column: 2 !important;
-          grid-row: 1 / 3 !important;
-          width: 100% !important;
-          height: 100% !important;
-          min-height: 98px !important;
-          max-width: none !important;
-          max-height: none !important;
-          aspect-ratio: auto !important;
-          border-radius: 12px !important;
-          overflow: hidden !important;
-          align-self: stretch !important;
-          justify-self: stretch !important;
-        }
-
-        .mini-condition {
-          order: 5 !important;
-          margin-top: 4px !important;
-        }
-      }
-
-      /* Mobile typography and layout overrides (< 700px) */
-      @container (max-width: 700px) {
-        :host .shortcut,
-        ha-card .shortcut,
-        .shortcut {
-          display: grid !important;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-          grid-template-rows: 1fr auto !important;
-          gap: 10px !important;
-          padding: 10px 10px 10px 12px !important;
-          min-height: 116px !important;
-          align-items: stretch !important;
-        }
-
-        :host .mini-map,
-        :host .shortcut .mini-map,
-        ha-card .mini-map,
-        .shortcut .mini-map,
-        .mini-map {
-          grid-column: 2 !important;
-          grid-row: 1 / 3 !important;
-          width: 100% !important;
-          height: 100% !important;
-          min-height: 96px !important;
-          max-width: none !important;
-          max-height: none !important;
-          aspect-ratio: auto !important;
-          border-radius: 12px !important;
-          overflow: hidden !important;
-          align-self: stretch !important;
-          justify-self: stretch !important;
-        }
-
-        .energy-head .soc-value,
-        .energy-head.charging-left .soc-value {
-          font-size: 38px !important;
-        }
-        .energy-head .soc-value small,
-        .energy-head.charging-left .soc-value small {
-          font-size: 20px !important;
-        }
-        .energy-head .battery-label span {
-          font-size: 18px !important;
-        }
-        .battery-head-icon {
-          --mdc-icon-size: 22px !important;
-          --iron-icon-width: 22px !important;
-          --iron-icon-height: 22px !important;
-          width: 22px !important;
-          height: 22px !important;
-        }
-        .charge-head-bolt {
-          width: 22px;
-          height: 30px;
-          margin-right: 6px;
-        }
-        .quick-metrics .metric:nth-child(n+3) {
-          display: block !important;
-        }
-      }
-
-      /* === Vehicle Lock Metric & Charging Power Badges === */
-      .energy-head.charging-left {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-        gap: 16px !important;
-      }
-      .charge-head-main {
-        display: flex !important;
-        align-items: center !important;
-        gap: 12px !important;
-      }
-      .charge-info-stack {
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: center !important;
-      }
-      .charge-status-line {
-        display: flex !important;
-        align-items: center !important;
-        gap: 8px !important;
-        flex-wrap: wrap !important;
-        margin-bottom: 2px !important;
-      }
-      .charge-power-tag {
-        display: inline-flex !important;
-        align-items: center !important;
-        font-family: Inter, Pretendard, sans-serif !important;
-        font-size: 12.5px !important;
-        font-weight: 750 !important;
-        letter-spacing: -0.2px !important;
-        padding: 2px 8px !important;
-        border-radius: 6px !important;
-        line-height: 1.2 !important;
-        background: rgba(0, 0, 0, 0.35) !important;
-        color: #ffffff !important;
-        border: 1px solid rgba(255, 255, 255, 0.22) !important;
-      }
-      .charge-power-tag.fast,
-      .charge-power-tag.slow {
-        background: rgba(0, 0, 0, 0.35) !important;
-        color: #ffffff !important;
-        border: 1px solid rgba(255, 255, 255, 0.22) !important;
-      }
-      :host([data-theme="light"]) .charge-power-tag,
-      :host([data-theme="light"]) .charge-power-tag.fast,
-      :host([data-theme="light"]) .charge-power-tag.slow {
-        background: rgba(0, 0, 0, 0.35) !important;
-        color: #ffffff !important;
-        border-color: rgba(255, 255, 255, 0.22) !important;
-      }
-
-      /* Charging ETA Metric Card */
-      .quick-metrics .metric.charge-eta {
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
-        min-width: 0 !important;
-      }
-      .quick-metrics .metric.charge-eta strong {
-        font-size: 21px !important;
-        font-weight: 750 !important;
-        letter-spacing: -0.4px !important;
-        line-height: 1.25 !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-      }
-      .quick-metrics .metric.charge-eta .hint {
-        font-size: 11px !important;
-        font-weight: 550 !important;
-        color: #94a3b8 !important;
-        margin-top: 6px !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        line-height: 1.3 !important;
-      }
-      :host([data-theme="light"]) .quick-metrics .metric.charge-eta .hint {
-        color: #64748b !important;
-      }
-      @container (max-width: 380px) {
-        .quick-metrics .metric.charge-eta strong {
-          font-size: 18px !important;
-        }
-        .quick-metrics .metric.charge-eta .hint {
-          font-size: 10px !important;
-        }
-      }
-
-      /* === Battery Card Range Candidates (Candidate 1 ~ 5) === */
-
-      /* Candidate 1: Inline Divider beside SOC */
-      .soc-row-inline {
-        display: flex !important;
-        align-items: baseline !important;
-        gap: 6px !important;
-        flex-wrap: wrap !important;
-      }
-      .range-inline-c1 {
-        display: inline-flex !important;
-        align-items: baseline !important;
-        font-family: Inter, Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-        color: rgba(255, 255, 255, 0.92) !important;
-      }
-      .range-inline-c1 .range-sep {
-        font-size: 22px !important;
-        font-weight: 300 !important;
-        color: rgba(255, 255, 255, 0.35) !important;
-        margin: 0 4px !important;
-      }
-      .range-inline-c1 .range-val {
-        font-size: 22px !important;
-        font-weight: 750 !important;
-        letter-spacing: -0.4px !important;
-        font-variant-numeric: tabular-nums !important;
-        color: #ffffff !important;
-      }
-      .range-inline-c1 .range-unit {
-        font-size: 13px !important;
-        font-weight: 600 !important;
-        color: rgba(255, 255, 255, 0.75) !important;
-        margin-left: 2px !important;
-      }
-
-      /* Candidate 2: Right-Aligned Capsule Badge */
-      .energy-head.range-c2 {
-        display: flex !important;
-        justify-content: space-between !important;
-        align-items: center !important;
-        width: 100% !important;
-      }
-      .right-stack-c2 {
-        display: flex !important;
-        align-items: center !important;
-        gap: 14px !important;
-      }
-      .range-capsule-c2 {
-        background: rgba(0, 0, 0, 0.35) !important;
-        border: 1px solid rgba(255, 255, 255, 0.22) !important;
-        border-radius: 12px !important;
-        padding: 5px 12px !important;
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: flex-end !important;
-        backdrop-filter: blur(8px) !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
-        flex-shrink: 0 !important;
-      }
-      .range-capsule-c2 .rc-label {
-        font-size: 10.5px !important;
-        font-weight: 600 !important;
-        color: rgba(255, 255, 255, 0.7) !important;
-        letter-spacing: -0.2px !important;
-        line-height: 1.1 !important;
-      }
-      .range-capsule-c2 .rc-val {
-        display: flex !important;
-        align-items: baseline !important;
-        gap: 2px !important;
-      }
-      .range-capsule-c2 .rc-val b {
-        font-size: 18px !important;
-        font-weight: 800 !important;
-        color: #ffffff !important;
-        letter-spacing: -0.3px !important;
-        font-variant-numeric: tabular-nums !important;
-      }
-      .range-capsule-c2 .rc-val small {
-        font-size: 11.5px !important;
-        font-weight: 600 !important;
-        color: rgba(255, 255, 255, 0.75) !important;
-      }
-
-      /* Candidate 3: Under-SOC Subtitle Line */
-      .soc-stack-c3 {
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: flex-end !important;
-      }
-      .range-sub-c3 {
-        display: flex !important;
-        align-items: center !important;
-        gap: 4px !important;
-        margin-top: 4px !important;
-        font-size: 12px !important;
-        color: #ffffff !important;
-        font-weight: 550 !important;
-        letter-spacing: -0.2px !important;
-      }
-      .range-sub-c3 span,
-      .range-sub-c3 b,
-      :host([data-theme="light"]) .energy-head .range-sub-c3,
-      :host([data-theme="light"]) .energy-head .range-sub-c3 span,
-      :host([data-theme="light"]) .energy-head .range-sub-c3 b {
-        color: #ffffff !important;
-      }
-      .range-sub-c3 b {
-        font-weight: 750 !important;
-      }
-
-      /* Candidate 4: Header Inline Status Chip */
-      .range-chip-c4 {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 4px !important;
-        padding: 2px 8px !important;
-        border-radius: 6px !important;
-        font-size: 12px !important;
-        font-weight: 600 !important;
-        background: rgba(0, 0, 0, 0.35) !important;
-        border: 1px solid rgba(255, 255, 255, 0.22) !important;
-        color: #ffffff !important;
-        margin-left: 6px !important;
-      }
-      .range-chip-c4 .rc-chip-icon {
-        width: 13px !important;
-        height: 13px !important;
-        fill: #ffffff !important;
-        opacity: 0.85 !important;
-      }
-      .range-chip-c4 b {
-        font-weight: 800 !important;
-        font-variant-numeric: tabular-nums !important;
-      }
-
-      /* Candidate 5: Instrument Twin Gauge Pill */
-      .soc-twin-row-c5 {
-        display: flex !important;
-        align-items: center !important;
-        gap: 12px !important;
-      }
-      .range-twin-c5 {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 7px !important;
-        background: rgba(0, 0, 0, 0.38) !important;
-        border: 1px solid rgba(255, 255, 255, 0.2) !important;
-        border-radius: 10px !important;
-        padding: 4px 10px !important;
-        backdrop-filter: blur(6px) !important;
-      }
-      .range-twin-c5 .rt-icon {
-        font-size: 15px !important;
-        line-height: 1 !important;
-      }
-      .range-twin-c5 .rt-stack {
-        display: flex !important;
-        flex-direction: column !important;
-      }
-      .range-twin-c5 .rt-top {
-        font-size: 9.5px !important;
-        color: rgba(255, 255, 255, 0.65) !important;
-        line-height: 1 !important;
-        letter-spacing: -0.2px !important;
-      }
-      .range-twin-c5 .rt-num {
-        display: flex !important;
-        align-items: baseline !important;
-        gap: 2px !important;
-        line-height: 1.15 !important;
-      }
-      .range-twin-c5 .rt-num b {
-        font-size: 16px !important;
-        font-weight: 800 !important;
-        color: #ffffff !important;
-        font-variant-numeric: tabular-nums !important;
-      }
-      .range-twin-c5 .rt-num small {
-        font-size: 11px !important;
-        font-weight: 600 !important;
-        color: rgba(255, 255, 255, 0.75) !important;
-      }
-
-      @container (max-width: 380px) {
-        .range-inline-c1 .range-val { font-size: 18px !important; }
-        .range-inline-c1 .range-sep { font-size: 18px !important; }
-        .range-capsule-c2 .rc-val b { font-size: 16px !important; }
-        .range-sub-c3 { font-size: 11px !important; }
-        .range-chip-c4 { font-size: 11px !important; padding: 1.5px 6px !important; }
-        .range-twin-c5 .rt-num b { font-size: 14.5px !important; }
-      }
-
-      /* Lock Metric Card General */
-      .quick-metrics .metric.lock-metric {
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
-        position: relative !important;
-        overflow: hidden !important;
-        transition: all 0.25s ease !important;
-        cursor: default !important;
-      }
-      .quick-metrics .metric.lock-metric ha-icon {
-        display: inline-flex !important;
-        width: 18px !important;
-        height: 18px !important;
-        --mdc-icon-size: 18px !important;
-      }
-      .quick-metrics .metric.lock-metric .label {
-        font-size: 12px !important;
-        color: var(--muted) !important;
-        margin-bottom: 6px !important;
-        display: block !important;
-      }
-      .quick-metrics .metric.lock-metric .lock-val-row {
-        display: flex !important;
-        align-items: center !important;
-        gap: 9px !important;
-        margin: 2px 0 6px !important;
-      }
-      .quick-metrics .metric.lock-metric .lock-icon-badge {
-        width: 32px !important;
-        height: 32px !important;
-        border-radius: 50% !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        flex-shrink: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        line-height: 0 !important;
-        box-sizing: border-box !important;
-        transition: all 0.2s ease !important;
-      }
-      .quick-metrics .metric.lock-metric .lock-icon-badge ha-icon {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        width: 18px !important;
-        height: 18px !important;
-        --mdc-icon-size: 18px !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        line-height: 0 !important;
-        transform: translateY(0.75px) !important;
-      }
-      .quick-metrics .metric.lock-metric .lock-icon-badge ha-icon svg,
-      .quick-metrics .metric.lock-metric .lock-icon-badge svg {
-        display: block !important;
-        width: 18px !important;
-        height: 18px !important;
-        margin: 0 auto !important;
-        padding: 0 !important;
-      }
-      .quick-metrics .metric.lock-metric .lock-val {
-        font-size: 22px !important;
-        font-weight: 800 !important;
-        letter-spacing: -0.4px !important;
-        line-height: 1.2 !important;
-        display: inline-block !important;
-        margin: 0 !important;
-      }
-      .quick-metrics .metric.lock-metric .hint {
-        font-size: 11px !important;
-        font-weight: 550 !important;
-        color: var(--muted) !important;
-        margin-top: 4px !important;
-        line-height: 1.3 !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-      }
-
-      /* Locked State (잠겨있을 경우): 다른 카드의 중요한 텍스트 색상과 동일 */
-      .metric.lock-metric.is-locked .lock-icon-badge {
-        background: rgba(255, 255, 255, 0.08) !important;
-        color: var(--ink, #ffffff) !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.is-locked .lock-icon-badge {
-        background: rgba(0, 0, 0, 0.06) !important;
-        color: #0f172a !important;
-        border: 1px solid rgba(0, 0, 0, 0.08) !important;
-      }
-      .metric.lock-metric.is-locked .lock-val,
-      .metric.lock-metric.is-locked .locked-text {
-        color: var(--ink, #ffffff) !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.is-locked .lock-val,
-      :host([data-theme="light"]) .metric.lock-metric.is-locked .locked-text {
-        color: #0f172a !important;
-      }
-      .metric.lock-metric.is-locked .hint {
-        color: var(--muted) !important;
-      }
-
-      /* Unlocked / Door Open (열려있음 일 경우): 충전중(초록)/주차중(파랑) 포인트 색상 */
-      .metric.lock-metric.mode-charging.is-unlocked .lock-icon-badge {
-        background: rgba(16, 185, 129, 0.16) !important;
-        color: #34d399 !important;
-        border: 1px solid rgba(52, 211, 153, 0.35) !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.mode-charging.is-unlocked .lock-icon-badge {
-        background: #dcfce7 !important;
-        color: #15803d !important;
-        border: 1px solid rgba(22, 163, 74, 0.35) !important;
-      }
-      .metric.lock-metric.mode-charging.is-unlocked .lock-val,
-      .metric.lock-metric.mode-charging.is-unlocked .unlocked-text {
-        color: #34d399 !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.mode-charging.is-unlocked .lock-val,
-      :host([data-theme="light"]) .metric.lock-metric.mode-charging.is-unlocked .unlocked-text {
-        color: #15803d !important;
-      }
-      .metric.lock-metric.mode-charging.is-unlocked .hint {
-        color: #34d399 !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.mode-charging.is-unlocked .hint {
-        color: #15803d !important;
-      }
-
-      .metric.lock-metric.mode-parked.is-unlocked .lock-icon-badge {
-        background: rgba(56, 189, 248, 0.16) !important;
-        color: #38bdf8 !important;
-        border: 1px solid rgba(56, 189, 248, 0.35) !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.mode-parked.is-unlocked .lock-icon-badge {
-        background: #e0f2fe !important;
-        color: #0284c7 !important;
-        border: 1px solid rgba(2, 132, 199, 0.35) !important;
-      }
-      .metric.lock-metric.mode-parked.is-unlocked .lock-val,
-      .metric.lock-metric.mode-parked.is-unlocked .unlocked-text {
-        color: #38bdf8 !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.mode-parked.is-unlocked .lock-val,
-      :host([data-theme="light"]) .metric.lock-metric.mode-parked.is-unlocked .unlocked-text {
-        color: #0284c7 !important;
-      }
-      .metric.lock-metric.mode-parked.is-unlocked .hint {
-        color: #38bdf8 !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.mode-parked.is-unlocked .hint {
-        color: #0284c7 !important;
-      }
-
-      /* Virtual Door Controls in Debug Panel */
-      .door-toggle-grid {
-        display: grid !important;
-        grid-template-columns: repeat(3, 1fr) !important;
-        gap: 6px !important;
-        margin-bottom: 6px !important;
-      }
-      .door-btn {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 6px !important;
-        padding: 7px 10px !important;
-        font-size: 12px !important;
-        font-weight: 650 !important;
-        background: #21262d !important;
-        color: #c9d1d9 !important;
-        border: 1px solid #30363d !important;
-        border-radius: 8px !important;
-        cursor: pointer !important;
-        transition: all 0.15s ease !important;
-      }
-      .door-btn:hover {
-        background: #30363d !important;
-        color: #fff !important;
-      }
-      .door-btn.door-open {
-        background: rgba(239, 68, 68, 0.22) !important;
-        color: #fca5a5 !important;
-        border-color: #ef4444 !important;
-        box-shadow: 0 0 8px rgba(239, 68, 68, 0.25) !important;
-      }
-      :host([data-theme="light"]) .door-btn {
-        background: #f1f5f9 !important;
-        color: #334155 !important;
-        border-color: #cbd5e1 !important;
-      }
-      :host([data-theme="light"]) .door-btn.door-open {
-        background: #fee2e2 !important;
-        color: #b91c1c !important;
-        border-color: #f87171 !important;
-      }
-
-      /* Candidate 2: Bold Security Shield & High Visibility */
-      .metric.lock-metric.c2 .lock-header-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 6px;
-      }
-      .metric.lock-metric.c2 ha-icon {
-        width: 26px !important;
-        height: 26px !important;
-        --mdc-icon-size: 26px !important;
-      }
-      .metric.lock-metric.c2.is-locked ha-icon {
-        color: var(--ink, #ffffff) !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c2.is-locked ha-icon {
-        color: #0f172a !important;
-      }
-      .metric.lock-metric.c2.mode-charging.is-unlocked ha-icon {
-        color: #34d399 !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c2.mode-charging.is-unlocked ha-icon {
-        color: #15803d !important;
-      }
-      .metric.lock-metric.c2.mode-parked.is-unlocked ha-icon {
-        color: #38bdf8 !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c2.mode-parked.is-unlocked ha-icon {
-        color: #0284c7 !important;
-      }
-      .metric.lock-metric.c2 .lock-val {
-        font-size: 23px !important;
-        letter-spacing: -0.6px !important;
-      }
-
-      /* Candidate 3: Smart Mobility Door & Left Accent Stripe */
-      .metric.lock-metric.c3 {
-        padding-left: 20px !important;
-      }
-      .metric.lock-metric.c3 .accent-stripe {
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        width: 5px;
-      }
-      .metric.lock-metric.c3 .accent-stripe.locked {
-        background: rgba(255, 255, 255, 0.25);
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c3 .accent-stripe.locked {
-        background: rgba(0, 0, 0, 0.2);
-      }
-      .metric.lock-metric.c3.mode-charging .accent-stripe.unlocked {
-        background: linear-gradient(180deg, #10b981 0%, #059669 100%);
-      }
-      .metric.lock-metric.c3.mode-parked .accent-stripe.unlocked {
-        background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
-      }
-      .metric.lock-metric.c3 .lock-top-meta {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 6px;
-      }
-      .metric.lock-metric.c3.is-locked .lock-top-meta ha-icon {
-        color: var(--ink, #ffffff);
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c3.is-locked .lock-top-meta ha-icon {
-        color: #0f172a;
-      }
-      .metric.lock-metric.c3.mode-charging.is-unlocked .lock-top-meta ha-icon {
-        color: #34d399;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c3.mode-charging.is-unlocked .lock-top-meta ha-icon {
-        color: #15803d;
-      }
-      .metric.lock-metric.c3.mode-parked.is-unlocked .lock-top-meta ha-icon {
-        color: #38bdf8;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c3.mode-parked.is-unlocked .lock-top-meta ha-icon {
-        color: #0284c7;
-      }
-
-      /* Candidate 4: Glassmorphism & Status Pill */
-      .metric.lock-metric.c4 {
-        background: linear-gradient(145deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)) !important;
-        border-color: rgba(255,255,255,0.12) !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c4 {
-        background: linear-gradient(145deg, #ffffff, #f1f5f9) !important;
-        border-color: #cbd5e1 !important;
-      }
-      .metric.lock-metric.c4 .glass-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 6px;
-      }
-      .metric.lock-metric.c4 .status-pill {
-        font-size: 10.5px;
-        font-weight: 700;
-        padding: 3px 8px;
-        border-radius: 999px;
-        display: flex;
-        align-items: center;
-        gap: 5px;
-        letter-spacing: 0.3px;
-      }
-      .metric.lock-metric.c4 .status-pill.locked {
-        background: rgba(255, 255, 255, 0.08);
-        color: var(--ink, #ffffff);
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c4 .status-pill.locked {
-        background: rgba(0, 0, 0, 0.06);
-        color: #0f172a;
-      }
-      .metric.lock-metric.c4.mode-charging .status-pill.unlocked {
-        background: rgba(16, 185, 129, 0.2);
-        color: #34d399;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c4.mode-charging .status-pill.unlocked {
-        background: #dcfce7;
-        color: #15803d;
-      }
-      .metric.lock-metric.c4.mode-parked .status-pill.unlocked {
-        background: rgba(56, 189, 248, 0.2);
-        color: #38bdf8;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c4.mode-parked .status-pill.unlocked {
-        background: #e0f2fe;
-        color: #0284c7;
-      }
-
-      /* Candidate 5: High-Contrast Alert Guard */
-      .metric.lock-metric.c5.is-unlocked {
-        background: linear-gradient(145deg, rgba(239, 68, 68, 0.22), rgba(239, 68, 68, 0.08)) !important;
-        border: 1.5px solid rgba(239, 68, 68, 0.55) !important;
-        box-shadow: 0 0 16px rgba(239, 68, 68, 0.18) !important;
-      }
-      :host([data-theme="light"]) .metric.lock-metric.c5.is-unlocked {
-        background: linear-gradient(145deg, #fff1f2, #ffe4e6) !important;
-        border-color: #f87171 !important;
-      }
-      .metric.lock-metric.c5 .safety-top {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 6px;
-      }
-      .metric.lock-metric.c5 .safety-icon-circle {
-        width: 26px;
-        height: 26px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .metric.lock-metric.c5 .safety-icon-circle.safe {
-        background: rgba(16, 185, 129, 0.2);
-        color: #34d399;
-      }
-      .metric.lock-metric.c5 .safety-icon-circle.danger {
-        background: rgba(239, 68, 68, 0.3);
-        color: #f87171;
-      }
-
-      /* Battery Card Charging Power Badges */
-      .charge-power-badge {
-        display: inline-flex;
-        align-items: center;
-      }
-
-      /* Battery Power Candidate 1: Classic Translucent Pill */
-      .charge-power-badge.cp-c1 .cp-pill {
-        background: rgba(0, 0, 0, 0.35);
-        border: 1px solid rgba(255, 255, 255, 0.25);
-        border-radius: 999px;
-        padding: 6px 14px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-      }
-      .charge-power-badge.cp-c1 .cp-bolt {
-        font-size: 15px;
-        color: #34d399;
-      }
-      .charge-power-badge.cp-c1 .cp-num {
-        font-family: Inter, Pretendard, sans-serif;
-        font-size: 22px;
-        font-weight: 800;
-        color: #ffffff;
-        line-height: 1;
-      }
-      .charge-power-badge.cp-c1 .cp-unit {
-        font-size: 13px;
-        font-weight: 600;
-        color: rgba(255, 255, 255, 0.85);
-      }
-      .charge-power-badge.cp-c1 .cp-tag {
-        font-size: 11px;
-        font-weight: 700;
-        padding: 2px 7px;
-        border-radius: 6px;
-        margin-left: 2px;
-      }
-      .charge-power-badge.cp-c1 .cp-tag.fast {
-        background: rgba(56, 189, 248, 0.25);
-        color: #7dd3fc;
-        border: 1px solid rgba(56, 189, 248, 0.4);
-      }
-      .charge-power-badge.cp-c1 .cp-tag.slow {
-        background: rgba(251, 191, 36, 0.25);
-        color: #fde68a;
-        border: 1px solid rgba(251, 191, 36, 0.4);
-      }
-
-      /* Battery Power Candidate 2: Divider Stack */
-      .charge-power-badge.cp-c2 {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-      }
-      .charge-power-badge.cp-c2 .cp-divider {
-        width: 1px;
-        height: 40px;
-        background: rgba(255, 255, 255, 0.22);
-      }
-      .charge-power-badge.cp-c2 .cp-stack {
-        display: flex;
-        flex-direction: column;
-      }
-      .charge-power-badge.cp-c2 .cp-num-row {
-        display: flex;
-        align-items: baseline;
-        gap: 3px;
-      }
-      .charge-power-badge.cp-c2 .cp-num {
-        font-family: Inter, Pretendard, sans-serif;
-        font-size: 26px;
-        font-weight: 850;
-        color: #ffffff;
-        line-height: 1;
-      }
-      .charge-power-badge.cp-c2 .cp-unit {
-        font-size: 14px;
-        font-weight: 600;
-        color: rgba(255, 255, 255, 0.85);
-      }
-      .charge-power-badge.cp-c2 .cp-sub-label {
-        font-size: 11px;
-        font-weight: 600;
-        color: rgba(255, 255, 255, 0.7);
-        margin-top: 3px;
-      }
-
-      /* Battery Power Candidate 3: Neon Chip */
-      .charge-power-badge.cp-c3 .cp-neon-chip {
-        background: rgba(16, 185, 129, 0.18);
-        border: 1px solid rgba(52, 211, 153, 0.5);
-        box-shadow: 0 0 10px rgba(52, 211, 153, 0.25);
-        border-radius: 12px;
-        padding: 6px 12px;
-        display: flex;
-        align-items: center;
-        gap: 7px;
-      }
-      .charge-power-badge.cp-c3 .cp-text {
-        font-family: Inter, Pretendard, sans-serif;
-        font-size: 21px;
-        font-weight: 800;
-        color: #6ee7b7;
-      }
-      .charge-power-badge.cp-c3 .cp-badge {
-        font-size: 10.5px;
-        font-weight: 700;
-        background: rgba(0, 0, 0, 0.35);
-        color: #fff;
-        padding: 2px 6px;
-        border-radius: 4px;
-      }
-
-      /* Battery Power Candidate 4: Telemetry Card Header */
-      .charge-power-badge.cp-c4 {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        background: rgba(255, 255, 255, 0.08);
-        padding: 6px 14px;
-        border-radius: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-      }
-      .charge-power-badge.cp-c4 .cp-title {
-        font-size: 11px;
-        color: rgba(255, 255, 255, 0.7);
-        margin-bottom: 2px;
-      }
-      .charge-power-badge.cp-c4 .cp-main {
-        display: flex;
-        align-items: baseline;
-        gap: 4px;
-      }
-      .charge-power-badge.cp-c4 .cp-val {
-        font-family: Inter, Pretendard, sans-serif;
-        font-size: 23px;
-        font-weight: 800;
-        color: #fff;
-      }
-      .charge-power-badge.cp-c4 .cp-speed {
-        font-size: 11px;
-        font-weight: 600;
-        color: #38bdf8;
-        margin-left: 4px;
-      }
-
-      /* Battery Power Candidate 5: Digital Instrument Gauge */
-      .charge-power-badge.cp-c5 .cp-gauge {
-        background: rgba(0, 0, 0, 0.45);
-        border: 1.5px solid rgba(52, 211, 153, 0.4);
-        border-radius: 14px;
-        padding: 7px 14px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .charge-power-badge.cp-c5 .cp-glow {
-        color: #34d399;
-        font-size: 17px;
-      }
-      .charge-power-badge.cp-c5 .cp-digital {
-        font-family: Inter, Pretendard, sans-serif;
-        font-size: 24px;
-        font-weight: 900;
-        color: #ffffff;
-        letter-spacing: -0.5px;
-      }
-      .charge-power-badge.cp-c5 .cp-kw {
-        font-size: 13px;
-        color: rgba(255, 255, 255, 0.85);
-      }
-      .charge-power-badge.cp-c5 .cp-pill-type {
-        font-size: 11px;
-        font-weight: 700;
-        background: #059669;
-        color: #fff;
-        padding: 2px 7px;
-        border-radius: 6px;
-        margin-left: 5px;
-      }
-
-      /* Mobile adjustment for battery bar power badges */
-      @container (max-width: 700px) {
-        .energy-head.charging-left {
-          flex-direction: column !important;
-          align-items: flex-start !important;
-          gap: 10px !important;
-        }
-        .charge-power-badge {
-          align-self: flex-start !important;
-        }
-      }
-    `;
-  }
-
   bindEvents() {
     const root = this.shadowRoot;
 
@@ -5207,24 +1994,6 @@ export default class CarrotDebugDashboard extends HTMLElement {
       }
     }));
 
-    // Candidate buttons binding
-    const updateCandidateBtns = () => {
-      root.querySelectorAll('[data-candidate]').forEach(btn => {
-        const c = Number(btn.dataset.candidate);
-        btn.className = (this.state.candidate || 1) === c ? 'active' : '';
-      });
-    };
-    root.querySelectorAll('[data-candidate]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        this.state.candidate = Number(btn.dataset.candidate);
-        updateCandidateBtns();
-        this.applyDebugTelemetry();
-        if (typeof window !== 'undefined' && window.__updatePreviewToolbar) {
-          window.__updatePreviewToolbar(this.state);
-        }
-      });
-    });
-
     // Door lock and virtual door toggles
     const btnLockTrue = root.querySelector('#btnLockTrue');
     const btnLockFalse = root.querySelector('#btnLockFalse');
@@ -5238,8 +2007,6 @@ export default class CarrotDebugDashboard extends HTMLElement {
         if (btn) {
           const isOpen = !!doors[k];
           btn.className = `door-btn ${isOpen ? 'door-open' : ''}`;
-          const iconSpan = btn.querySelector('.door-state-icon');
-          if (iconSpan) iconSpan.textContent = isOpen ? '🔴' : '⚪';
         }
       });
       updateLockUI();
@@ -5251,35 +2018,16 @@ export default class CarrotDebugDashboard extends HTMLElement {
       if (btnLockTrue) btnLockTrue.className = isLocked ? 'active' : '';
       if (btnLockFalse) {
         btnLockFalse.className = !isLocked ? 'active charge' : '';
-        btnLockFalse.style = !isLocked ? 'background:#dc2626;border-color:#ef4444;' : '';
       }
       if (lockVal) {
         if (anyDoorOpen) {
           const openCount = Object.values(this.state.doors || {}).filter(Boolean).length;
-          lockVal.textContent = `🔓 열림 (도어 ${openCount}개 열림)`;
+          lockVal.textContent = `열림 (도어 ${openCount}개 열림)`;
         } else {
-          lockVal.textContent = isLocked ? '🔒 잠김 (정상)' : '🔓 열림 (경고)';
+          lockVal.textContent = isLocked ? '잠김 (정상)' : '열림 (경고)';
         }
       }
     };
-
-    // Range candidate buttons binding
-    const updateRangeCandidateBtns = () => {
-      root.querySelectorAll('#rangeCandidateBtns [data-range-candidate]').forEach(btn => {
-        const rc = Number(btn.dataset.rangeCandidate);
-        btn.className = (this.state.rangeCandidate || 1) === rc ? 'active' : '';
-      });
-    };
-    root.querySelectorAll('#rangeCandidateBtns [data-range-candidate]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        this.state.rangeCandidate = Number(btn.dataset.rangeCandidate);
-        updateRangeCandidateBtns();
-        this.applyDebugTelemetry();
-        if (typeof window !== 'undefined' && window.__updatePreviewToolbar) {
-          window.__updatePreviewToolbar(this.state);
-        }
-      });
-    });
 
     if (btnLockTrue) {
       btnLockTrue.addEventListener('click', () => {
@@ -5354,15 +2102,11 @@ export default class CarrotDebugDashboard extends HTMLElement {
 
     // Expose method so preview toolbar can sync this component
     this.__syncFromExternal = (newState) => {
-      if (typeof newState.candidate === 'number') this.state.candidate = newState.candidate;
-      if (typeof newState.rangeCandidate === 'number') this.state.rangeCandidate = newState.rangeCandidate;
       if (typeof newState.doors_locked === 'boolean') this.state.doors_locked = newState.doors_locked;
       if (newState.doors && typeof newState.doors === 'object') {
         this.state.doors = { ...this.state.doors, ...newState.doors };
       }
       if (typeof newState.mode === 'string') this.state.mode = newState.mode;
-      updateCandidateBtns();
-      updateRangeCandidateBtns();
       updateDoorsUI();
       updateModeBtns();
       this.applyDebugTelemetry();
@@ -5493,8 +2237,8 @@ export default class CarrotDebugDashboard extends HTMLElement {
         this.state.noiseEnabled = !this.state.noiseEnabled;
         btnToggleNoise.className = this.state.noiseEnabled ? 'active charge' : '';
         btnToggleNoise.textContent = this.state.noiseEnabled
-          ? '🌊 BMS 전력 변동 시뮬레이션: ON (널뛰기 발생 중)'
-          : '🌊 BMS 전력 변동 시뮬레이션: OFF';
+          ? 'BMS 전력 변동 시뮬레이션: ON (널뛰기 발생 중)'
+          : 'BMS 전력 변동 시뮬레이션: OFF';
 
         if (this._noiseTimer) {
           clearInterval(this._noiseTimer);
@@ -5527,7 +2271,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
     if (btnLang) {
       btnLang.addEventListener('click', () => {
         this.state.lang = this.state.lang === 'ko' ? 'en' : 'ko';
-        btnLang.textContent = this.state.lang === 'ko' ? '🌐 언어: 한국어 (KO)' : '🌐 Language: English (EN)';
+        btnLang.textContent = this.state.lang === 'ko' ? '언어: 한국어 (KO)' : 'Language: English (EN)';
         this.mountDashboard();
         this.applyDebugTelemetry();
       });
@@ -5549,7 +2293,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
       if (btnCamModeReal) btnCamModeReal.className = effectiveMode === 'real' ? 'active charge' : '';
       if (camMockScenarios) camMockScenarios.style.display = effectiveMode === 'real' ? 'none' : '';
       if (camRealDevicePanel) camRealDevicePanel.style.display = effectiveMode === 'real' ? '' : 'none';
-      if (cameraModeVal) cameraModeVal.textContent = effectiveMode === 'real' ? (isEn ? '🚗 Live Vehicle Mode' : '🚗 실기기 연결 모드') : (isEn ? '🧪 Simulation Mode' : '🧪 모의 시뮬레이션 모드');
+      if (cameraModeVal) cameraModeVal.textContent = effectiveMode === 'real' ? (isEn ? 'Live Vehicle Mode' : '실기기 연결 모드') : (isEn ? 'Simulation Mode' : '모의 시뮬레이션 모드');
 
       if (this.cameraModal && this.cameraModal.isOpen) {
         this.cameraModal.close();
@@ -5630,7 +2374,7 @@ export default class CarrotDebugDashboard extends HTMLElement {
         }
         if (btnToggleNoise) {
           btnToggleNoise.className = '';
-          btnToggleNoise.textContent = '🌊 BMS 전력 변동 시뮬레이션: OFF';
+          btnToggleNoise.textContent = 'BMS 전력 변동 시뮬레이션: OFF';
         }
         if (socSlider) socSlider.value = 74;
         if (socVal) socVal.textContent = '74%';

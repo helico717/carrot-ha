@@ -47,11 +47,6 @@ for (const [name, content] of [['Korean', koContent], ['English', enContent]]) {
 // 2. Debug simulator telemetry & preview-pane CSS verification
 assert.match(
   debugContent,
-  /\.charge-row \.charge-soc-icon\s*\{[^}]*--mdc-icon-size:\s*12px\s*!important;[^}]*display:\s*inline-flex\s*!important;/s,
-  'Debug dashboard must set --mdc-icon-size: 12px and display: inline-flex on .charge-row .charge-soc-icon'
-);
-assert.match(
-  debugContent,
   /month_slow_kwh:\s*45\.5/,
   'Debug dashboard must include month_slow_kwh in simulated telemetry'
 );
@@ -62,12 +57,7 @@ assert.match(
 );
 assert.match(
   debugContent,
-  /\.preview-pane\s*\{[^}]*width:\s*100%;[^}]*box-sizing:\s*border-box;/s,
-  'Debug dashboard preview pane must specify width: 100% and box-sizing: border-box'
-);
-assert.match(
-  debugContent,
-  /#dashSlot\s*\{[^}]*width:\s*100%;/s,
+  /#dashSlot > \*\s*\{[^}]*width:\s*100%;/s,
   'Debug dashboard #dashSlot must specify width: 100%'
 );
 

@@ -52,31 +52,12 @@ test('Carrot HA Debug Dashboard: Integrated Charge SoC Pill Badges & Retroactive
   assert.equal(todayCharge.data.end_soc_percent, 80);
   assert.equal(todayCharge.data.soc_charged_percent, 56);
 
-  // 2. Render chargeHistory in Korean
-  assert(typeof card.chargeHistory === 'function', 'card.chargeHistory should be patched');
-  const koHtml = card.chargeHistory();
-  assert(koHtml.includes('class="panel charge-history"'), 'Should render charge history panel');
-  assert(koHtml.includes('class="charge-soc"'), 'Should render charge-soc pill badge');
-  assert(koHtml.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').includes('24% → 80% (+56%)'), 'Should render integrated 24% → 80% (+56%)');
-  assert(koHtml.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').includes('42% → 78% (+36%)'), 'Should render integrated 42% → 78% (+36%)');
+  // 2. A session whose SOC was worked out later keeps its mark
+  const retro = card.charges.find(c => c.data.soc_retroactive_estimated);
+  assert.equal(retro?.data.soc_charged_percent, 21);
 
-  assert.match(koHtml, /mdi:battery-20[^>]*><\/ha-icon> 24% → <ha-icon[^>]*mdi:battery-80[^>]*><\/ha-icon> 80%/);
-
-  // 3. Render chargeHistory for retroactive charge session (sim-charge-d6)
-  // Set day to d6
-  const d6Time = new Date(Date.now() - 86400000 * 6);
-  const parts = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d6Time);
-  const d6Key = ['year', 'month', 'day'].map(t => parts.find(p => p.type === t)?.value).join('-');
-  card.chargeDay = d6Key;
-  const d6Html = card.chargeHistory();
-  assert(d6Html.includes('+21%'), 'Should render retroactive +21% 충전');
-  assert(d6Html.includes('소급 추산'), 'Should include (소급 추산) tag');
-
-  // 4. English mode test
-  debugCard.state.lang = 'en';
-  card.chargeDay = null; // Reset to today
-  const enHtml = card.chargeHistory();
-  assert(enHtml.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').includes('24% → 80% (+56%)'), 'Should render in English in en mode');
+  // 3. The production card draws the list; the debug page adds no layout of its own
+  assert.equal(card.chargeHistory, undefined);
 
   console.log('✔ Carrot HA Debug Dashboard charge SoC badges validated successfully!');
 });
