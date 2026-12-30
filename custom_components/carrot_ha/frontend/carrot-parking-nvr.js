@@ -29,6 +29,10 @@ const PRESETS = [
   { id: 72000, ko: '중지할 때까지 (최대 20시간)', en: 'Until stopped (max 20h)' },
 ];
 const SPEEDS = [0.5, 1, 2, 4, 8, 16];
+// From this speed the players do not play: they jump from key frame to key frame on a clock. Browsers
+// decode these 20 fps recordings at a few times real speed at best, so 16x played normally crawls at 1-3x.
+const STEP_SPEED = 8;
+const KEY_SEC = 0.75;   // key frame spacing of the recordings (20 fps, a key frame every 15 frames)
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -426,6 +430,8 @@ export class ParkingNvrController {
     this._seek = null;      // shown while a seek is not on screen yet: { target, phase: 'fetch'|'prep', prog }
     this._mediaSeg = 0;     // the part whose frames are on screen
     this._frameSec = null;  // clip time of the frame on screen
+    this._step = null;      // key frame stepping: { raf, last, local, busy, shown }
+    this._slowFrom = Infinity; // lowest speed whose normal playback fell behind: step from there up too
     this._thumbs = new Map();     // clip id -> object URL, or '' when unavailable
     this._thumbPending = new Set();
   }
@@ -578,6 +584,7 @@ export class ParkingNvrController {
   }
 
   _releaseVideos() {
+    this._stopStep();
     for (const v of Object.values(this._keptVideos)) {
       try { v.pause(); v.removeAttribute('src'); v.load(); } catch {}
     }
@@ -740,7 +747,7 @@ export class ParkingNvrController {
       v.defaultPlaybackRate = v.playbackRate = this.speed;
       const settle = () => {
         v.defaultPlaybackRate = v.playbackRate = this.speed;
-        if (autoPlay) v.play().catch(() => {}); else v.pause();
+        v.pause();   // _applyPlay below starts both together, played or stepped
         resolve();
       };
       const go = () => {
@@ -767,8 +774,85 @@ export class ParkingNvrController {
     this._mediaSeg = segIdx;
     const primary = this._wideVideo || this._driverVideo;
     this.playheadSec = this._frameSec = seg.start + (primary ? primary.currentTime : want);
+    if (this._step) this._step.local = null;   // the step clock restarts from the new position
+    this._applyPlay();
     this._syncLoadDom();
     this._syncScrubberDom();
+  }
+
+  _stepping() {
+    return this.speed >= Math.min(STEP_SPEED, this._slowFrom);
+  }
+
+  // Start or stop both players for isPlaying and the speed: played normally, or stepped by key frames.
+  _applyPlay() {
+    const vids = [this._wideVideo, this._driverVideo].filter(v => v?.src);
+    const step = this.isPlaying && this._stepping();
+    for (const v of vids) {
+      v.defaultPlaybackRate = v.playbackRate = step ? 1 : this.speed;
+      if (this.isPlaying && !step) v.play().catch(() => {}); else v.pause();
+    }
+    if (step) this._startStep(); else this._stopStep();
+    this._lag = this.isPlaying && !step && this.speed > 1 ? null : undefined;
+  }
+
+  _stopStep() {
+    if (this._step) cancelAnimationFrame(this._step.raf);
+    this._step = null;
+  }
+
+  _startStep() {
+    if (this._step) { this._step.last = null; return; }
+    const st = this._step = { raf: 0, last: null, local: null, busy: false };
+    const tick = now => {
+      if (this._step !== st) return;
+      st.raf = requestAnimationFrame(tick);
+      const clip = this._currentClip();
+      const bounds = clip ? this._segBounds(clip) : [];
+      const primary = this._wideVideo || this._driverVideo;
+      // A seek is loading another part: hold the clock until it is on screen.
+      if (this._seek || !primary?.src || !Number.isFinite(primary.duration)) { st.last = null; st.local = null; return; }
+      if (st.local == null) st.local = primary.currentTime;
+      if (st.last != null) st.local += Math.min(0.25, (now - st.last) / 1000) * this.speed;
+      st.last = now;
+      if (st.local >= primary.duration - 0.05) {
+        if (st.busy) return;
+        if (this._mediaSeg + 1 < bounds.length) { st.local = null; this._loadSegmentMedia(clip, this._mediaSeg + 1, 0, true); }
+        else { this.isPlaying = false; this._stopStep(); this.render(); }
+        return;
+      }
+      const key = Math.floor(st.local / KEY_SEC) * KEY_SEC + 0.001;
+      if (st.busy || Math.abs(key - primary.currentTime) < 0.01) return;
+      st.busy = true;
+      const vids = [this._wideVideo, this._driverVideo].filter(v => v?.src);
+      Promise.all(vids.map(v => new Promise(r => {
+        if (Math.abs(v.currentTime - key) < 0.01) return r();
+        const t = setTimeout(r, 1000);
+        v.addEventListener('seeked', () => { clearTimeout(t); r(); }, { once: true });
+        v.currentTime = key;
+      }))).then(() => {
+        st.busy = false;
+        if (this._step !== st || this._seek) return;
+        const b = bounds[this._mediaSeg];
+        if (!b) return;
+        this.playheadSec = this._frameSec = b.start + primary.currentTime;
+        this._syncScrubberDom();
+        this._maybePrefetch(clip, bounds, primary);
+      });
+    };
+    st.raf = requestAnimationFrame(tick);
+  }
+
+  // Normal playback that stays well behind the chosen speed (a busy or weak video decoder) switches to stepping.
+  _checkLag(video) {
+    if (this._lag === undefined || video.paused) return;
+    const now = performance.now();
+    if (!this._lag) { this._lag = { t: now, v: video.currentTime }; return; }
+    const dt = (now - this._lag.t) / 1000;
+    if (dt < 2.5) return;
+    const rate = (video.currentTime - this._lag.v) / dt;
+    this._lag = { t: now, v: video.currentTime };
+    if (rate > 0 && rate < this.speed * 0.75) { this._slowFrom = this.speed; this._applyPlay(); }
   }
 
   // Loading cover over the picture: which time is coming, and how much of its part has arrived.
@@ -1392,6 +1476,7 @@ export class ParkingNvrController {
     this._seek = null;
     this._frameSec = null;
     this._mediaSeg = 0;
+    this._stopStep();
     this._loadToken++;
     this._loadedKey = '';
     this.isPlaying = true;
@@ -1477,7 +1562,7 @@ export class ParkingNvrController {
     });
     on('[data-nvr="speed"]', (e, s) => {
       this.speed = Number(s.value);
-      for (const v of [this._wideVideo, this._driverVideo]) if (v) v.defaultPlaybackRate = v.playbackRate = this.speed;
+      this._applyPlay();
       this.render();
     }, 'change');
     on('[data-nvr="filter"]', (e, s) => { this.filter = s.value; this.render(); }, 'change');
@@ -1547,7 +1632,9 @@ export class ParkingNvrController {
       if (other) other.ontimeupdate = other.onended = null;
       primary.ontimeupdate = () => {
         // While a seek is loading, the old part may still be playing: its time is not the new position.
-        if (this._seek) return;
+        // While stepping, the step clock moves the time shown.
+        if (this._seek || this._step) return;
+        this._checkLag(primary);
         const b = bounds[this._mediaSeg];
         if (!b) return;
         this.playheadSec = this._frameSec = b.start + primary.currentTime;
@@ -1555,7 +1642,7 @@ export class ParkingNvrController {
         this._maybePrefetch(clip, bounds, primary);
       };
       primary.onended = () => {
-        if (this._seek) return;
+        if (this._seek || this._step) return;
         if (this._mediaSeg + 1 < bounds.length) this._loadSegmentMedia(clip, this._mediaSeg + 1, 0, true);
         else { this.isPlaying = false; this.render(); }
       };
@@ -1567,21 +1654,13 @@ export class ParkingNvrController {
     const holding = primary?.src && (this._wideBlobUrl || this._driverBlobUrl) && sameClip;
     if (this._seek && this._seek.phase !== 'error' && sameClip) this._syncLoadDom();
     else if (holding && !this._seek) {
-      for (const v of [this._wideVideo, this._driverVideo]) {
-        if (!v?.src) continue;
-        v.defaultPlaybackRate = v.playbackRate = this.speed;
-        if (this.isPlaying) v.play().catch(() => {}); else v.pause();
-      }
+      this._applyPlay();
       this._syncScrubberDom();
     } else this.seekGlobal(this.playheadSec, this.isPlaying);
 
     on('[data-nvr="play-toggle"]', () => {
       this.isPlaying = !this.isPlaying;
-      for (const v of [this._wideVideo, this._driverVideo]) {
-        if (!v || !v.src) continue;
-        v.defaultPlaybackRate = v.playbackRate = this.speed;
-        if (this.isPlaying) v.play().catch(() => {}); else v.pause();
-      }
+      this._applyPlay();
       const btn = h.querySelector('[data-nvr="play-toggle"]');
       if (btn) btn.innerHTML = this.isPlaying ? I.pause : I.play;
       this._bumpHud();
