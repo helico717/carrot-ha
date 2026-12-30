@@ -10,6 +10,8 @@ Every step can be repeated: finished segments are skipped.
   py -3.13 scripts/replay_from_comma.py convert
   py -3.13 scripts/replay_from_comma.py send              (compare only)
   py -3.13 scripts/replay_from_comma.py send --write
+With --web, list and copy use the downloads of Carrot Web instead of SSH; no key is needed on the comma.
+With --new they leave out what HA already has.
 Afterwards reload the Carrot HA integration or restart HA: it lists its folder only when starting.
 """
 import argparse
@@ -29,6 +31,7 @@ import sys
 import tarfile
 import threading
 import time
+from urllib.request import urlopen
 
 REPO = Path(__file__).resolve().parents[1]
 SEGMENT = re.compile(r'^[A-Za-z0-9_.-]{1,96}--[0-9]{1,6}$')
@@ -140,8 +143,38 @@ def minutes(count):
     return f'{count}분'
 
 
+def web(options, path):
+    return urlopen(f'http://{options.comma}:7000/api/v1/logs/{path}', timeout=60)
+
+
+def web_list(options, known):
+    """The same rows as LIST, from the read-only recording pages of Carrot Web."""
+    def pages(path):
+        offset = 0
+        while True:
+            page = json.load(web(options, f'{path}?offset={offset}&limit=100'))
+            yield from page['items']
+            offset += len(page['items'])
+            if not page['items'] or offset >= page['total']:
+                return
+
+    def files(item):
+        found = {file['name']: file['size'] for file in json.load(web(options, f'segments/{item["segment"]}/sources'))['files']}
+        log = next((name for name in ('rlog.zst', 'rlog.bz2', 'rlog') if found.get(name)), None)
+        video = next((name for name in ('qcamera.ts', 'qcamera.mp4') if found.get(name)), None)
+        return [item['segment'], item['end'], {log: found[log], video: found[video]}] if log and video else None
+    oldest = time.time() - options.days * 86400
+    routes = [route['route'] for route in pages('routes') if route['end'] > oldest]
+    with ThreadPoolExecutor(4) as pool:
+        items = [item for part in pool.map(lambda route: list(pages(f'routes/{route}/segments')), routes) for item in part
+                 if oldest < item['end'] < time.time() - 10 and item['segment'] not in known]
+        return sorted(filter(None, pool.map(files, items)), key=lambda item: -item[1])
+
+
 def listing(options):
-    items = answer(remote(options.comma_command, LIST, options.realdata, options.days))
+    known = answer(remote(options.ha_command, STATE, options.ha_root, options.ha_policy, python=options.ha_python))['segments'] if options.new else {}
+    items = web_list(options, known) if options.web else answer(remote(options.comma_command, LIST, options.realdata, options.days))
+    items = [item for item in items if item[0] not in known]
     return [item for item in items if SEGMENT.fullmatch(item[0]) and set(item[2]) <= RAW]
 
 
@@ -162,6 +195,42 @@ def show_list(options):
     print(f'합계  {minutes(len(items))}  {sum(sum(i[2].values()) for i in items) / 1e9:.1f} GB')
 
 
+def web_copy(options, raw, todo, size):
+    def fetch(item):
+        name, recorded, sizes = item
+        (raw / name).mkdir(exist_ok=True)
+        for file, expected in sizes.items():
+            target = raw / name / file
+            if target.is_file() and target.stat().st_size == expected:
+                continue
+            part = raw / name / (file + '.part')
+            for attempt in range(3):
+                try:
+                    with web(options, f'segments/{name}/sources/{"rlog" if file.startswith("rlog") else "video"}') as source, part.open('wb') as stream:
+                        shutil.copyfileobj(source, stream, 1 << 20)
+                    if part.stat().st_size == expected:
+                        break
+                except OSError:
+                    pass
+                time.sleep(2 * (attempt + 1))
+            else:
+                return False
+            os.utime(part, (recorded, recorded))
+            part.replace(target)
+        return True
+    start, done, copied, missing = time.monotonic(), 0, 0, 0
+    with ThreadPoolExecutor(4) as pool:
+        for count, (item, good) in enumerate(zip(todo, pool.map(fetch, todo)), 1):
+            copied += good
+            missing += not good
+            done += sum(item[2].values()) if good else 0
+            if count % 20 == 0 or count == len(todo):
+                speed = done / max(time.monotonic() - start, .1)
+                print(f'{copied}/{len(todo)}  {done / 1e9:.1f} GB  {speed / 1e6:.1f} MB/s  남은 시간 약 {(size - done) / max(speed, 1) / 60:.0f}분', flush=True)
+    if missing:
+        raise SystemExit(f'복사하지 못한 구간 {missing}분. 같은 명령을 다시 실행하면 이어서 복사합니다.')
+
+
 def copy(options):
     raw = options.work / 'raw'
     raw.mkdir(parents=True, exist_ok=True)
@@ -170,6 +239,8 @@ def copy(options):
     print(f'복사할 구간 {minutes(len(todo))}, {size / 1e9:.1f} GB', flush=True)
     if shutil.disk_usage(raw).free < size + FREE:
         raise SystemExit('PC 저장 공간이 부족합니다.')
+    if options.web:
+        return web_copy(options, raw, todo, size)
     start, done, copied = time.monotonic(), 0, 0
     for index in range(0, len(todo), 20):
         batch = {item[0]: item for item in todo[index:index + 20]}
@@ -345,6 +416,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('step', choices=('list', 'copy', 'convert', 'send'))
     parser.add_argument('--comma', help='address of the comma on the home network')
+    parser.add_argument('--web', action='store_true', help='list and copy: over Carrot Web instead of SSH')
+    parser.add_argument('--new', action='store_true', help='list and copy: only what HA does not have')
     parser.add_argument('--write', action='store_true', help='send: really store in HA')
     parser.add_argument('--retry', action='store_true', help='convert: also try failed ones again')
     parser.add_argument('--limit', type=int, help='only this many segments')
