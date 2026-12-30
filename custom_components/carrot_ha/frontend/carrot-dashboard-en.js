@@ -371,7 +371,7 @@ class CarrotDashboard extends HTMLElement {
     this._miniMapHolders?.clear();this.miniMaps=[];
     for(const map of maps){try{map.remove();}catch(e){console.warn("Carrot HA: map cleanup failed",e);}}
   }
-  render(){const snapRoot=this.shadowRoot;if(snapRoot)this._numSnap={tab:this.tab,vals:[...snapRoot.querySelectorAll('.o-strip .o-cell>strong')].map(n=>n.firstChild?.nodeType===3?n.firstChild.nodeValue:null)};const out=preserveView(this,()=>this.renderContent());bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}this.animateAfterRender();return out;}
+  render(){const snapRoot=this.shadowRoot;if(snapRoot)this._numSnap={tab:this.tab,vals:[...snapRoot.querySelectorAll('.o-strip .o-cell>strong')].map(n=>n.firstChild?.nodeType===3?n.firstChild.nodeValue:null)};const toTop=this._renderedTab!==undefined&&this._renderedTab!==this.tab;this._renderedTab=this.tab;const out=preserveView(this,()=>this.renderContent(),{toTop});bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}this.animateAfterRender();return out;}
   async mountParkingNvr(){
     const host=this.shadowRoot?.querySelector('.parking-nvr-host');
     if(!host)return;

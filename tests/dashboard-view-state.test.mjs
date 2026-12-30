@@ -18,6 +18,23 @@ test('refresh preserves HA shadow-host scroll, internal scroll, disclosure and f
 globalThis.HTMLElement=class {attachShadow(){}};
 for(const lang of ['ko','en']){
   const Card=(await import(`../custom_components/carrot_ha/frontend/carrot-dashboard-${lang}.js`)).default;
+  test(`${lang}: a tab change starts at the top, a refresh of the same tab keeps its position`,()=>{
+    const list={tagName:'DIV',scrollTop:0,scrollLeft:0};
+    const root={children:[list],querySelectorAll:s=>s==='*'?[list]:[]};list.parentNode=root;
+    const outer={nodeType:1,scrollLeft:0,scrollTop:0};
+    const card=new Card();
+    Object.assign(card,{shadowRoot:root,nodeType:1,scrollLeft:0,scrollTop:0,parentNode:outer,style:{minHeight:''},getBoundingClientRect:()=>({height:1000}),renderContent(){},animateAfterRender(){}});
+    root.querySelector=()=>null;root.addEventListener=()=>{};
+    const at=(y,inner)=>{outer.scrollTop=y;list.scrollTop=inner;};
+    at(300,20);card.tab='overview';card.render();
+    assert.deepEqual([outer.scrollTop,list.scrollTop],[300,20],'first render');
+    at(850,170);card.render();
+    assert.deepEqual([outer.scrollTop,list.scrollTop],[850,170],'same tab');
+    card.tab='charge';card.render();
+    assert.deepEqual([outer.scrollTop,list.scrollTop],[0,0],'tab change');
+    at(400,60);card.render();
+    assert.deepEqual([outer.scrollTop,list.scrollTop],[400,60],'refresh after tab change');
+  });
   test(`${lang}: unchanged route keeps the same interactive map instance`,async()=>{
     const card=new Card(),container={};let replaced;
     card.shadowRoot={querySelector:()=>({replaceWith(node){replaced=node;}})};

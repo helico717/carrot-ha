@@ -1,6 +1,7 @@
 // Keep a synchronous data render from disturbing the user's reading position.
 // Walk across HA shadow roots: its scrolling container is often not window.
-export function preserveView(card, render) {
+// toTop: the user moved to another tab, so vertical positions start at the top instead of carrying over.
+export function preserveView(card, render, {toTop=false}={}) {
   const root=card.shadowRoot;
   const path=node=>{
     const parts=[];
@@ -27,9 +28,9 @@ export function preserveView(card, render) {
   finally{
     for(const [parts,open] of details){const node=resolve(parts);if(node?.tagName==='DETAILS')node.open=open;}
     if(focus){const node=resolve(focus.path);if(node?.tagName===focus.tag&&node.id===focus.id){node.focus({preventScroll:true});if(focus.start!=null&&node.setSelectionRange)try{node.setSelectionRange(focus.start,focus.end);}catch{}}}
-    for(const [parts,x,y] of inside){const node=resolve(parts);if(node){node.scrollLeft=x;node.scrollTop=y;}}
+    for(const [parts,x,y] of inside){const node=resolve(parts);if(!node)continue;if(toTop)node.scrollTop=0;else{node.scrollLeft=x;node.scrollTop=y;}}
     card.style.minHeight=height;
-    for(const [node,x,y] of scroll){node.scrollLeft=x;node.scrollTop=y;}
+    for(const [node,x,y] of scroll){node.scrollLeft=x;node.scrollTop=toTop?0:y;}
   }
 }
 
