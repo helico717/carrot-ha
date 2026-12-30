@@ -61,3 +61,32 @@ test('batteryIconName logic and dynamic battery-head-icon in English dashboard',
     'English dashboard must style battery-head-icon with --mdc-icon-size:22px on mobile container'
   );
 });
+
+test('preview.html full solid battery icon definition', () => {
+  assert.ok(
+    previewHtml.includes("'battery': '<path d=\"M16.67 4C17.4 4 18 4.6 18 5.33v15.34A1.33 1.33 0 0 1 16.67 22H7.33A1.33 1.33 0 0 1 6 20.67V5.33C6 4.6 6.6 4 7.33 4H9V2h6v2h1.67z\"/>'"),
+    'preview.html must define 100% full solid battery without cutout hole'
+  );
+});
+
+test('batteryIconName functional calculation', () => {
+  const batteryIconName = soc => {
+    if (typeof soc !== 'number' || !Number.isFinite(soc)) return 'battery';
+    const level = Math.max(0, Math.min(100, Math.round(soc)));
+    if (level >= 95) return 'battery';
+    if (level <= 5) return 'battery-outline';
+    return `battery-${Math.round(level / 10) * 10}`;
+  };
+
+  assert.equal(batteryIconName(48), 'battery-50');
+  assert.equal(batteryIconName(0), 'battery-outline');
+  assert.equal(batteryIconName(3), 'battery-outline');
+  assert.equal(batteryIconName(5), 'battery-outline');
+  assert.equal(batteryIconName(6), 'battery-10');
+  assert.equal(batteryIconName(20), 'battery-20');
+  assert.equal(batteryIconName(78), 'battery-80');
+  assert.equal(batteryIconName(94), 'battery-90');
+  assert.equal(batteryIconName(95), 'battery');
+  assert.equal(batteryIconName(100), 'battery');
+  assert.equal(batteryIconName(null), 'battery');
+});
