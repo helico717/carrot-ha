@@ -31,6 +31,7 @@ class Archive(ChargeCosts):
         self._compression_write_lock = threading.RLock()
         self.assist_revision = 0
         self._assist_cache = {}
+        self._enable_wal()
         with self.connect() as db:
             db.execute('CREATE TABLE IF NOT EXISTS events (device TEXT, id TEXT, observed TEXT, kind TEXT, body TEXT, PRIMARY KEY(device,id))')
             db.execute('CREATE TABLE IF NOT EXISTS trip_derivations (device TEXT, id TEXT, body TEXT, PRIMARY KEY(device,id))')
@@ -58,6 +59,16 @@ class Archive(ChargeCosts):
                         INSERT INTO journal_outbox(device,generation) VALUES ({row}.device,1)
                         ON CONFLICT(device) DO UPDATE SET generation=generation+1;
                         END""")
+
+    def _enable_wal(self):
+        """Let saves commit while a long read runs; the mode is stored in the file."""
+        db = sqlite3.connect(self.path, timeout=15)
+        try:
+            db.execute('PRAGMA journal_mode=WAL').fetchone()
+        except sqlite3.OperationalError as error:
+            _LOGGER.warning('Archive stays in its current journal mode until the next start: %s', error)
+        finally:
+            db.close()
 
     @contextmanager
     def connect(self):
@@ -118,6 +129,7 @@ class Archive(ChargeCosts):
                     target = sqlite3.connect(temporary)
                     try:
                         source.backup(target, pages=256)
+                        target.execute('PRAGMA journal_mode=DELETE')  # one self-contained file
                         if target.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
                             raise ValueError('Archive backup integrity check failed')
                     finally:

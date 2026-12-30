@@ -375,18 +375,40 @@ def inputs_signature(db, device):
     return digest.hexdigest()
 
 
+def state_windows(trips):
+    """Merged observed ranges around the trips: the same states inputs_signature() covers."""
+    ranges = []
+    for _, body in trips:
+        data = archive_codec.loads(body)['data']
+        start, end = timestamp(data.get('started_at')), timestamp(data.get('ended_at'))
+        if start is None:
+            continue
+        end = end if end is not None and end >= start else start
+        ranges.append((start - INPUT_MARGIN_S, end + INPUT_MARGIN_S))
+    merged = []
+    for lower, upper in sorted(ranges):
+        if merged and lower <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], upper)
+        else:
+            merged.append([lower, upper])
+    return [tuple(datetime.fromtimestamp(t, timezone.utc).isoformat() for t in pair) for pair in merged]
+
+
 def refresh(db, device):
     trips = db.execute("SELECT id,body FROM events WHERE device=? AND kind='trip'", (device,)).fetchall()
     if not trips:
         return
-    rows = db.execute("""SELECT observed,
+    rows = []
+    for lower, upper in state_windows(trips):
+        rows += db.execute("""SELECT observed,
         json_extract(body,'$.data.odometer_km'), json_extract(body,'$.data.field_measured_at.odometer_km'),
         json_extract(body,'$.data.battery_wh'), json_extract(body,'$.data.field_measured_at.battery_wh'),
         json_extract(body,'$.data.measured_at'), json_extract(body,'$.data.stale'),
         json_extract(body,'$.data.charging'), json_extract(body,'$.data.driving'),
         json_extract(body,'$.data.soc_percent'), json_extract(body,'$.data.field_measured_at.soc_percent'),
         json_extract(body,'$.data.display_soc_candidate_percent'), json_extract(body,'$.data.field_measured_at.display_soc_candidate_percent')
-        FROM events WHERE device=? AND kind='state' ORDER BY observed""", (device,)).fetchall()
+        FROM events WHERE device=? AND kind='state' AND observed>=? AND observed<=? ORDER BY observed""",
+        (device, lower, upper)).fetchall()
     samples = Samples(rows)
     stored = dict(db.execute('SELECT id,body FROM trip_derivations WHERE device=?',(device,)))
     old = {key: json.loads(body) for key,body in stored.items()}
