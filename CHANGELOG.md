@@ -4,7 +4,7 @@
 - 원인: 자동 갱신 때 읽던 위치를 지키는 `preserveView`가 탭 전환에도 똑같이 적용되어 이전 탭의 스크롤 위치를 새 탭에 되돌렸음.
 - 변경(`carrot-view-state.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`): 직전에 그린 탭과 달라졌을 때만 바깥·안쪽 세로 스크롤을 맨 위로 보냄. 하단 탭과 개요의 최근 주행·주차 위치 타일 이동에 모두 적용. 같은 탭의 갱신·날짜 선택은 기존처럼 위치 유지. 이전 디자인(classic)과 차계부는 변경 없음.
 - 테스트: `tests/dashboard-view-state.test.mjs`에 한국어·영어 각 1건 추가(탭 전환은 맨 위, 같은 탭 갱신은 유지). 대시보드 테스트 111건 중 109건 통과(실패 2건은 수정 전에도 같은 의존성 버전 테스트). 브라우저 폭 375px(하단 고정 탭)에서 5개 탭 모두 전환 후 0, 갱신 후 위치 유지를 확인(한국어, 합성 데이터). 실제 iPhone 화면은 사용자 확인 필요.
-- 배포: HA 서버 반영 대기.
+- 배포: `main` 커밋 `6193493` 푸시. HA 서버 3개 파일이 직전 커밋과 같음을 확인(`carrot-view-state.js`는 줄 끝 문자만 CRLF로 다르고 내용 동일)하고 `/config/carrot_ha/deployment-backups/6193493/before/`에 백업한 뒤 반영. SHA256 일치(carrot-view-state.js 3e06b867, carrot-dashboard-ko.js 58eefcbc, carrot-dashboard-en.js fae44ed4). 프런트엔드 버전 0.9.2-217b4bf98f29. 재시작 불필요(새로고침).
 
 ## 2026-12-30 — 주차 녹화: 영상 옮기기 진행 표시줄 애니메이션 수정
 
