@@ -5,7 +5,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from .entity import VehicleEntity
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([CanCaptureSwitch(entry), DrivingLogTransferSwitch(entry)])
+    async_add_entities([CanCaptureSwitch(entry), DrivingLogTransferSwitch(entry), ReplayTransferSwitch(entry)])
 
 
 class DrivingLogTransferSwitch(VehicleEntity, SwitchEntity):
@@ -31,6 +31,33 @@ class DrivingLogTransferSwitch(VehicleEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs):
         await self._set(False)
+
+
+class ReplayTransferSwitch(VehicleEntity, SwitchEntity):
+    """Conversion on the device and transfer of drive replays, about 2.5 MB per recorded minute."""
+    def __init__(self, entry):
+        self.configure(entry, 'replay_transfer', '주행 리플레이 자동 전송', 'mdi:movie-open-play-outline')
+
+    async def async_added_to_hass(self):
+        from .replay.http import policy_for
+        await policy_for(self.hass, self.runtime)
+        await super().async_added_to_hass()
+
+    @property
+    def is_on(self):
+        return self.runtime.get('replay_policy', {}).get('enabled', False)
+
+    async def _set(self, enabled):
+        from .replay.http import set_enabled
+        await set_enabled(self.hass, self.runtime, enabled)
+        async_dispatcher_send(self.hass, 'carrot_ha' + self.entry.entry_id)
+
+    async def async_turn_on(self, **kwargs):
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs):
+        await self._set(False)
+
 
 class CanCaptureSwitch(VehicleEntity, SwitchEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC

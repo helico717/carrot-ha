@@ -248,7 +248,7 @@ class CarrotDashboard extends HTMLElement {
       d.classList.add('is-closing');setTimeout(()=>{d.open=false;d.classList.remove('is-closing');},170);
     });}
   }
-  disconnectedCallback(){this._disposed=true;if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}if(this._parkingNvr){try{this._parkingNvr.destroy();}catch(e){}this._parkingNvr=null;}}
+  disconnectedCallback(){this._disposed=true;if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}if(this._parkingNvr){try{this._parkingNvr.destroy();}catch(e){}this._parkingNvr=null;}if(this._replay){this._replay.destroy();this._replay=null;}}
   // Panel view: fill the screen height. config.fill_height true/false overrides the detection.
   updateFill(){const f=this.config?.fill_height;let on=f===true;if(f==null){let n=this;for(let i=0;i<60&&n;i++){if(n.tagName==='HUI-PANEL-VIEW'){on=true;break;}n=n.assignedSlot||n.parentNode||n.host;}}if(this.toggleAttribute&&this.hasAttribute?.('data-fill')!==on)this.toggleAttribute('data-fill',on);}
   setupTabsObserver(){
@@ -371,7 +371,15 @@ class CarrotDashboard extends HTMLElement {
     this._miniMapHolders?.clear();this.miniMaps=[];
     for(const map of maps){try{map.remove();}catch(e){console.warn("Carrot HA: map cleanup failed",e);}}
   }
-  render(){const snapRoot=this.shadowRoot;if(snapRoot)this._numSnap={tab:this.tab,vals:[...snapRoot.querySelectorAll('.o-strip .o-cell>strong')].map(n=>n.firstChild?.nodeType===3?n.firstChild.nodeValue:null)};const toTop=this._renderedTab!==undefined&&this._renderedTab!==this.tab;this._renderedTab=this.tab;const out=preserveView(this,()=>this.renderContent(),{toTop});bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}this.animateAfterRender();return out;}
+  render(){const snapRoot=this.shadowRoot;if(snapRoot)this._numSnap={tab:this.tab,vals:[...snapRoot.querySelectorAll('.o-strip .o-cell>strong')].map(n=>n.firstChild?.nodeType===3?n.firstChild.nodeValue:null)};const toTop=this._renderedTab!==undefined&&this._renderedTab!==this.tab;this._renderedTab=this.tab;const out=preserveView(this,()=>this.renderContent(),{toTop});bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}if(this.tab==='trips')this.mountReplay();this.animateAfterRender();return out;}
+  // Replay of the chosen drive at the bottom of the trips tab; the module owns everything inside its host.
+  async mountReplay(){
+    try{
+      const {mountReplay}=await import(dependencyURL('./carrot-replay.js'));
+      const host=this.shadowRoot?.querySelector('.replay-host');
+      if(!this._disposed&&host&&this.tab==='trips'&&this.device)mountReplay(this,host,'en',this.device.entry_id,this.selected===null?null:this.trips[this.selected]?.data);
+    }catch(e){console.warn('Carrot HA: replay load failed',e);}
+  }
   async mountParkingNvr(){
     const host=this.shadowRoot?.querySelector('.parking-nvr-host');
     if(!host)return;
@@ -675,7 +683,7 @@ class CarrotDashboard extends HTMLElement {
         )
       :`<b>${v.parking_latitude!=null?`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`:'Waiting for location'}</b><div class="sub">Last parking location or trip destination</div>`;
 
-    return `<div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}</div>${tiles?`<section class="o-strip o-mini">${tiles}</section>`:''}</section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'en'):''}`;
+    return `<div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}</div>${tiles?`<section class="o-strip o-mini">${tiles}</section>`:''}</section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'en')+'<div class="replay-host" data-replay-host="1"></div>':''}`;
   }
   // Parking recording tab: the NVR module renders into this host (see mountParkingNvr).
   vehicleStatusView(){

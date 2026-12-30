@@ -108,7 +108,7 @@ test('한국어·영어 대시보드는 같은 모듈을 쓰고 주행 탭 레�
   for (const lang of ['ko', 'en']) {
     const src = readFileSync(new URL(`../custom_components/carrot_ha/frontend/carrot-dashboard-${lang}.js`, import.meta.url), 'utf8');
     assert.match(src, /import\(dependencyURL\('\.\/carrot-assist-stats\.js'\)\)/);
-    assert.ok(src.includes(`\${this.tripHistory(isTrip)}</div>\${isTrip?assistPanelHtml(this,'${lang}'):''}`));
+    assert.ok(src.includes(`\${this.tripHistory(isTrip)}</div>\${isTrip?assistPanelHtml(this,'${lang}')+'<div class="replay-host" data-replay-host="1"></div>':''}`));
     assert.ok(src.includes("if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}"));
   }
 });
