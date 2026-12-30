@@ -104,6 +104,7 @@ const I = {
   close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   folder: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
   nasbox: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8h7M8.5 11.5h7"/><circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none"/></svg>',
+  check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   hdd: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><circle cx="16.5" cy="12" r="1" fill="currentColor" stroke="none"/><path d="M7 12h5"/></svg>',
   chevR: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>',
   chevL: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>',
@@ -258,7 +259,7 @@ export const PARKING_NVR_CSS = `
 
   /* settings */
   .nvr-set-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
-  .nvr-set-modal{width:min(500px,100%);max-height:90vh;overflow-y:auto;background:var(--nv-panel);border:1px solid var(--line);border-radius:18px;color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.5)}
+  .nvr-set-modal{word-break:keep-all;overflow-wrap:anywhere;width:min(500px,100%);max-height:90vh;overflow-x:hidden;overflow-y:auto;background:var(--nv-panel);border:1px solid var(--line);border-radius:18px;color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.5)}
   .nvr-set-head{padding:16px 18px 8px;display:flex;align-items:center;justify-content:space-between}
   .nvr-set-head strong{font-size:16px}
   .nvr-set-body{padding:4px 18px 18px;display:flex;flex-direction:column}
@@ -304,6 +305,28 @@ export const PARKING_NVR_CSS = `
   .nvr-picker .nvr-set-head{gap:6px;padding-left:10px}
   .nvr-picker .nvr-set-head strong{flex:1}
   .nvr-picker .nvr-set-body{gap:6px;padding-bottom:0}
+  .nvr-picker .nvr-set-body>:last-child:not(.nvr-pick-foot){margin-bottom:18px}
+  .nvr-where{display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 7px 0 5px;border-radius:999px;background:var(--nv-raised);color:var(--muted);font-size:11px;font-weight:600;white-space:nowrap}
+  .nvr-where svg{width:12px;height:12px}
+  .nvr-where.nas{color:var(--nv-accent);background:color-mix(in srgb,var(--nv-accent) 12%,transparent)}
+  .nvr-where.moving,.nvr-where.queued{color:#d98a00;background:color-mix(in srgb,#f5a524 14%,transparent)}
+  .nvr-where.moving svg{animation:nvrPulse 1.2s ease-in-out infinite}
+  @keyframes nvrPulse{50%{opacity:.35}}
+  .nvr-move-line{appearance:none;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:8px;padding:10px 12px;border:0;border-radius:12px;background:color-mix(in srgb,#f5a524 12%,transparent);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;text-align:left}
+  .nvr-move-line b{color:#d98a00;font-weight:700;white-space:nowrap}
+  .nvr-move-ask p{margin:4px 2px 10px;font-size:13.5px;line-height:1.55;color:var(--ink)}
+  .nvr-move-ask .nvr-pick-note{font-size:12px;color:var(--muted)}
+  .nvr-move-acts{display:grid;gap:8px;margin:8px 0 18px}
+  .nvr-move-acts .nvr-btn{justify-content:center;width:100%}
+  .nvr-btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+  .nvr-check{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.6px var(--line);color:transparent;transition:background .15s,color .15s,box-shadow .15s}
+  [aria-pressed="true"]>.nvr-check{background:var(--nv-accent);box-shadow:none;color:#fff}
+  .nvr-move-item{grid-template-columns:28px minmax(0,1fr) auto}
+  .nvr-move-all{appearance:none;display:grid;grid-template-columns:36px 1fr;align-items:center;gap:10px;padding:6px 8px;text-align:left;border:0;background:transparent;color:var(--ink);font:inherit;font-size:12.5px;font-weight:650;cursor:pointer}
+  .nvr-move-band{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;padding:9px 8px 11px 12px;overflow:hidden;border-radius:12px;background:var(--nv-raised);color:var(--ink);font-size:12.5px;font-weight:600}
+  .nvr-move-band button{appearance:none;flex:none;height:26px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+  .nvr-move-band button:hover{background:var(--nv-hover);color:var(--ink)}
+  .nvr-move-band i{position:absolute;left:0;bottom:0;height:3px;background:var(--nv-accent);transition:width .6s ease}
   .nvr-pick-sec{display:flex;align-items:center;gap:8px;margin:10px 2px 2px;font-size:11.5px;font-weight:650;color:var(--muted)}
   .nvr-pick-spin{font-weight:500}
   .nvr-pick-list{display:grid;gap:2px}
@@ -325,7 +348,7 @@ export const PARKING_NVR_CSS = `
   .nvr-crumbs i{display:inline-flex;color:var(--muted);opacity:.6}
   .nvr-crumbs i svg{width:12px;height:12px}
   .nvr-pick-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 0 16px}
-  .nvr-pick-foot.sticky{position:sticky;bottom:0;margin-top:6px;border-top:1px solid var(--line);background:var(--nv-panel)}
+  .nvr-pick-foot.sticky{position:sticky;bottom:0;margin:6px -18px 0;padding:12px 18px 18px;border-top:1px solid var(--line);background:var(--nv-panel)}
   .nvr-pick-path{flex:1;min-width:0;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .nvr-field{display:grid;gap:6px;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--ink)}
   .nvr-field .nvr-set-input{height:38px;font-family:inherit;font-size:13px}
@@ -356,7 +379,7 @@ export class ParkingNvrController {
     this._hudTimer = null;
     this._onKeyDown = e => { if (e.key === 'Escape' && this.fullscreen) this.setFullscreen(false); };
     this._onFsChange = () => {
-      if (!document.fullscreenElement && this.fullscreen && this._nativeFsActive) {
+      if (this.fullscreen && this._nativeFsActive && document.fullscreenElement !== this._fsPortal) {
         this._nativeFsActive = false;
         this.setFullscreen(false);
       }
@@ -421,21 +444,25 @@ export class ParkingNvrController {
     cancelAnimationFrame(this._raf);
     this._raf = null;
     this._revokeBlobs();
+    this._dropPrefetch();
     for (const u of this._thumbs.values()) { if (u) { try { URL.revokeObjectURL(u); } catch {} } }
     this._thumbs.clear();
     this._renderer360 = null;
   }
 
-  _teardownPortal() {
+  // keep=true (a re-render while fullscreen): only the old player leaves; the portal stays, so the browser stays fullscreen.
+  _teardownPortal(keep = false) {
     if (this._fsPortal) {
       const mon = this._fsPortal.shadowRoot?.querySelector('#nvrMonitorCard');
-      if (mon && this._fsPlaceholder?.parentNode) {
+      if (mon) {
         mon.classList.remove('is-fullscreen', 'is-hud-hidden');
-        this._fsPlaceholder.parentNode.replaceChild(mon, this._fsPlaceholder);
+        if (this._fsPlaceholder?.parentNode) this._fsPlaceholder.parentNode.replaceChild(mon, this._fsPlaceholder);
+        else mon.remove();
       }
+      this._fsPlaceholder = null;
+      if (keep) return;
       this._fsPortal.remove();
       this._fsPortal = null;
-      this._fsPlaceholder = null;
     }
   }
 
@@ -470,33 +497,35 @@ export class ParkingNvrController {
       if (!this._fsPortal) {
         const portal = document.createElement('div');
         portal.id = 'carrot-nvr-fs-portal';
+        portal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#050607';
         const sr = portal.attachShadow({ mode: 'open' });
         const st = document.createElement('style');
         st.textContent = PARKING_NVR_CSS;
         sr.appendChild(st);
+        document.body.appendChild(portal);
+        this._fsPortal = portal;
+      }
+      if (mon.getRootNode() !== this._fsPortal.shadowRoot) {
         const placeholder = document.createElement('div');
         placeholder.style.display = 'none';
         mon.parentNode?.insertBefore(placeholder, mon);
-        sr.appendChild(mon);
-        document.body.appendChild(portal);
-        this._fsPortal = portal;
+        this._fsPortal.shadowRoot.appendChild(mon);
         this._fsPlaceholder = placeholder;
       }
       mon.classList.add('is-fullscreen');
       mon.classList.remove('is-hud-hidden');
       document.addEventListener('keydown', this._onKeyDown);
       document.addEventListener('fullscreenchange', this._onFsChange);
-      if (mon.requestFullscreen && !document.fullscreenElement) {
-        mon.requestFullscreen().then(() => { this._nativeFsActive = true; }).catch(() => {});
-      }
+      const portal = this._fsPortal;
+      if (portal.requestFullscreen && document.fullscreenElement !== portal) {
+        portal.requestFullscreen().then(() => { this._nativeFsActive = true; }).catch(() => {});
+      } else if (document.fullscreenElement === portal) this._nativeFsActive = true;
       this._bumpHud();
     } else {
       document.removeEventListener('keydown', this._onKeyDown);
       document.removeEventListener('fullscreenchange', this._onFsChange);
-      if (document.fullscreenElement && this._nativeFsActive) {
-        this._nativeFsActive = false;
-        document.exitFullscreen?.().catch(() => {});
-      }
+      this._nativeFsActive = false;
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
       this._teardownPortal();
     }
   }
@@ -514,7 +543,9 @@ export class ParkingNvrController {
       status: data.status,
       camera_ready: data.camera_ready,
       settings: data.settings,
-      clips: (data.clips || []).map(c => [c.id, c.duration_s, c.size_bytes, c.locked, c.end_reason]),
+      clips: (data.clips || []).map(c => [c.id, c.duration_s, c.size_bytes, c.locked, c.end_reason, c.root_path]),
+      move: data.move ? [data.move.state, data.move.done, data.move.done_bytes, data.move.current] : null,
+      current_root: data.current_root,
     });
   }
 
@@ -607,21 +638,14 @@ export class ParkingNvrController {
     if (this._loadedKey !== key || (!this._wideBlobUrl && !this._driverBlobUrl)) {
       this._loadedKey = key;
       this._revokeBlobs();
-      const id = encodeURIComponent(this.entryId);
-      const fetchBlob = async cam => {
-        const res = await this.card._hass.fetchWithAuth(`/api/carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(clip.id)}/media/${cam}/${seg.index}`);
-        if (!res.ok) return null;
-        const url = URL.createObjectURL(await res.blob());
-        this._blobUrls.push(url);
-        return url;
-      };
-      const [wUrl, dUrl] = await Promise.all([
-        seg.has_wide ? fetchBlob('wide') : Promise.resolve(null),
-        seg.has_driver ? fetchBlob('driver') : Promise.resolve(null),
-      ]);
-      if (this._loadedKey !== key) return;
-      this._wideBlobUrl = wUrl;
-      this._driverBlobUrl = dUrl;
+      // The next part was fetched while this one played, so switching does not wait for a download.
+      const pre = this._prefetch?.key === key ? this._prefetch.promise : null;
+      if (!pre) this._dropPrefetch(); else this._prefetch = null;
+      let urls = pre ? await pre : [null, null];
+      if (!urls[0] && !urls[1]) urls = await this._fetchSegment(clip, seg);
+      if (this._loadedKey !== key) { urls.forEach(u => u && URL.revokeObjectURL(u)); return; }
+      this._blobUrls.push(...urls.filter(Boolean));
+      [this._wideBlobUrl, this._driverBlobUrl] = urls;
     }
     const attach = (v, url) => {
       if (!v || !url) return;
@@ -641,6 +665,35 @@ export class ParkingNvrController {
     };
     attach(this._wideVideo, this._wideBlobUrl);
     attach(this._driverVideo, this._driverBlobUrl);
+  }
+
+  // Fetch the next part only while playing and within ~20 real seconds of this part's end
+  // (at 16x that is almost at once; at 1x only the last 20 s), so browsing or stopping wastes little data.
+  _maybePrefetch(clip, bounds, video) {
+    if (!this.isPlaying || !video || !Number.isFinite(video.duration)) return;
+    const next = bounds[this.activeSegIdx + 1];
+    if (!next || this._prefetch?.key === `${clip.id}:${next.index}`) return;
+    const leftReal = (video.duration - video.currentTime) / Math.max(0.25, this.speed || 1);
+    if (leftReal > 20) return;
+    this._dropPrefetch();
+    this._prefetch = { key: `${clip.id}:${next.index}`, promise: this._fetchSegment(clip, next) };
+  }
+
+  async _fetchSegment(clip, seg) {
+    const id = encodeURIComponent(this.entryId);
+    const one = async cam => {
+      try {
+        const res = await this.card._hass.fetchWithAuth(`/api/carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(clip.id)}/media/${cam}/${seg.index}`);
+        return res.ok ? URL.createObjectURL(await res.blob()) : null;
+      } catch { return null; }
+    };
+    return Promise.all([seg.has_wide ? one('wide') : null, seg.has_driver ? one('driver') : null]);
+  }
+
+  _dropPrefetch() {
+    const p = this._prefetch;
+    this._prefetch = null;
+    p?.promise.then(urls => urls.forEach(u => u && URL.revokeObjectURL(u)));
   }
 
   async seekGlobal(globalSec, autoPlay = this.isPlaying) {
@@ -723,7 +776,11 @@ export class ParkingNvrController {
     const nextDay = s && e && dayKey(s) !== dayKey(e);
     const time = s ? `${hhmm(s)} – ${e ? hhmm(e) : (ko ? '녹화 중' : 'now')}${nextDay ? `<sup>${ko ? '+1일' : '+1d'}</sup>` : ''}` : (ko ? '녹화 클립' : 'Recording');
     const notes = clipNote(c, this.lang).map(n => `<span class="nvr-note ${n.cls}">${esc(n.text)}</span>`).join('');
-    const storage = mixedStorage ? `<span>${c.storage === 'nas' ? 'NAS' : (ko ? '로컬' : 'Local')}</span>` : '';
+    const mv = this.state?.move;
+    const moving = mv?.state === 'running' && mv.current === c.id, queued = mv?.state === 'running' && !moving && (mv.queue || []).includes(c.id) && c.root_path !== mv.target_path;
+    const storage = this.card?.dataset?.ov === 'flow'
+      ? `<span class="nvr-where ${moving ? 'moving' : (queued ? 'queued' : c.storage)}" title="${esc(c.root_path || '')}">${c.storage === 'nas' ? I.nasbox : I.hdd}${moving ? (ko ? '옮기는 중' : 'Moving') : (queued ? (ko ? '옮김 대기' : 'Queued') : (c.storage === 'nas' ? 'NAS' : (ko ? 'HA 로컬' : 'HA local')))}</span>`
+      : (mixedStorage ? `<span>${c.storage === 'nas' ? 'NAS' : (ko ? '로컬' : 'Local')}</span>` : '');
     const confirm = attr === 'data-nvr-clip' && this.confirmDelId === c.id;
     const thumb = this._thumbs.get(c.id);
     return `
@@ -790,7 +847,7 @@ export class ParkingNvrController {
   render() {
     if (!this.host) return;
     const wasFullscreen = this.fullscreen;
-    if (this._fsPortal) this._teardownPortal();
+    if (this._fsPortal) this._teardownPortal(wasFullscreen);
     const ko = this.lang !== 'en';
     // The new dashboard design ("flow") gets its own header, filter chips and storage band; classic keeps the old layout.
     const flow = this.card?.dataset?.ov === 'flow';
@@ -933,6 +990,11 @@ export class ParkingNvrController {
                 <option value="recovered" ${this.filter === 'recovered' ? 'selected' : ''}>${ko ? '연결 끊김' : 'Dropouts'}</option>
               </select>`}
             </div>
+            ${st?.move ? (() => { const mv = st.move, run = mv.state === 'running', pct = mv.total_bytes ? Math.min(100, Math.round(mv.done_bytes / mv.total_bytes * 100)) : 100;
+              const txt = run ? (ko ? `영상 옮기는 중 · ${mv.done}/${mv.total} · ${pct}%` : `Moving recordings · ${mv.done}/${mv.total} · ${pct}%`)
+                : mv.state === 'done' ? (ko ? `영상 ${mv.done}개를 옮겼습니다` : `Moved ${mv.done}`) + (mv.failed?.length ? (ko ? ` · ${mv.failed.length}개 실패` : ` · ${mv.failed.length} failed`) : '')
+                : mv.state === 'cancelled' ? (ko ? `옮기기를 취소했습니다 · ${mv.done}개 옮김` : `Move cancelled · ${mv.done} moved`) : (ko ? '옮기지 못했습니다. 영상은 원래 위치에 있습니다' : 'Could not move. Recordings stay where they were');
+              return `<div class="nvr-move-band ${mv.state}"><span>${txt}</span><button type="button" data-move-${run ? 'cancel' : 'dismiss'}="1">${run ? (ko ? '취소' : 'Cancel') : (ko ? '닫기' : 'Close')}</button>${run ? `<i style="width:${pct}%"></i>` : ''}</div>`; })() : ''}
             <div class="nvr-clip-scroll ${this._listAnim ? 'nvr-list-anim' : ''}">
               ${filtered.length ? this._listHtml(filtered, clip?.id, ko, 'data-nvr-clip') : `<div class="nvr-list-empty">${clips.length ? (ko ? '조건에 맞는 영상이 없습니다.' : 'Nothing matches this filter.') : (ko ? '녹화하면 여기에 쌓입니다.' : 'Recordings will appear here.')}</div>`}
             </div>
@@ -950,6 +1012,7 @@ export class ParkingNvrController {
       </div>
     `;
     if (st) this._entered = true;
+    if (st?.move?.state === 'running' && !this._moveTick) this._moveTick = setTimeout(() => { this._moveTick = null; if (this.rootEl?.isConnected) this.refresh(true); }, 1000);
     this._bindEvents(clip);
     this._loadThumbs();
     if (wasFullscreen) this.setFullscreen(true);
@@ -958,6 +1021,7 @@ export class ParkingNvrController {
   // Where recordings go: pick HA local or a NAS, then browse folders like a file explorer (open, create; never delete).
   _settingsModalHtml(settings, storage, ko) {
     if (this.picker) return this._pickerModalHtml(settings, ko);
+    if (this.mover) return this._moverModalHtml(ko);
     const nas = settings.storage_target === 'nas';
     const info = nas ? storage.nas : storage.local;
     const path = nas ? settings.nas_path : settings.local_path;
@@ -988,6 +1052,7 @@ export class ParkingNvrController {
               </div>
               ${loc}
               ${FOLDER_PICKER ? `<button type="button" class="nvr-btn nvr-pick-btn" data-pick-open="${nas ? 'nas' : 'local'}">${I.folder}${path ? (ko ? '폴더 변경' : 'Change folder') : (ko ? 'NAS 선택' : 'Choose NAS')}</button>` : (nas ? `<div class="nvr-set-nas"><input type="text" class="nvr-set-input" id="nvrNasInput" value="${esc(settings.nas_path || '')}" placeholder="/media/nas/carrot_parking"><button type="button" class="nvr-btn" data-set-save-nas="1">${ko ? '확인' : 'Check'}</button></div>` : '')}
+              ${(() => { const el = this._elsewhere(); return el.length ? `<button type="button" class="nvr-move-line" data-move-open="1"><span>${ko ? `다른 위치에 영상 ${el.length}개 · ${fmtSize(el.reduce((t, c) => t + Number(c.size_bytes || 0), 0))}` : `${el.length} recording${el.length > 1 ? 's' : ''} elsewhere · ${fmtSize(el.reduce((t, c) => t + Number(c.size_bytes || 0), 0))}`}</span><b>${ko ? '옮기기' : 'Move'}</b></button>` : ''; })()}
             </div>
             <div class="nvr-set-row">
               <div class="nvr-set-toggle">
@@ -1000,6 +1065,63 @@ export class ParkingNvrController {
           </div>
         </div>
       </div>`;
+  }
+
+  // Recordings whose folder is not the current save folder.
+  _elsewhere() {
+    const st = this.state, mv = st?.move;
+    return (st?.clips || []).filter(c => c.root_path && st.current_root && c.root_path !== st.current_root && !(mv?.state === 'running' && (mv.queue || []).includes(c.id)));
+  }
+
+  // Move recordings to the current save folder: ask (all / choose / keep), choose, then progress.
+  _moverModalHtml(ko) {
+    const st = this.state || {}, m = this.mover;
+    const where = c => `<span class="nvr-where ${c.storage}">${c.storage === 'nas' ? I.nasbox : I.hdd}${c.storage === 'nas' ? 'NAS' : (ko ? 'HA 로컬' : 'HA local')}</span>`;
+    const span = c => { const d = toDate(c.started_at), e = toDate(c.ended_at); return d ? `${hhmm(d)}${e ? ` – ${hhmm(e)}` : ''}` : c.id; };
+    const day = c => { const d = toDate(c.started_at); return d ? dayLabel(d, this.lang) : ''; };
+    const target = (st.current_root || '').split('/').filter(Boolean).at(-1) || st.current_root || '';
+    const sum = list => fmtSize(list.reduce((t, c) => t + Number(c.size_bytes || 0), 0));
+    let title = ko ? '영상 옮기기' : 'Move recordings', body = '';
+    if (m.step === 'pick') {
+      const list = this._elsewhere(), sel = m.sel || new Set();
+      const chosen = list.filter(c => sel.has(c.id));
+      title = ko ? '옮길 영상 선택' : 'Choose recordings';
+      body = `
+        <button type="button" class="nvr-move-all" data-move-selall="1" aria-pressed="${chosen.length === list.length ? 'true' : 'false'}"><span class="nvr-check">${I.check || ''}</span>${ko ? '전체 선택' : 'Select all'}</button>
+        <div class="nvr-pick-list">${list.map(c => `
+          <button type="button" class="nvr-pick-item nvr-move-item" data-move-toggle="${esc(c.id)}" aria-pressed="${sel.has(c.id) ? 'true' : 'false'}">
+            <span class="nvr-check">${I.check || ''}</span>
+            <span class="nvr-loc-txt"><b>${esc(span(c))}</b><small>${esc(day(c))} · ${fmtSize(c.size_bytes)}${c.locked ? (ko ? ' · 잠금됨' : ' · Locked') : ''}</small></span>
+            ${where(c)}
+          </button>`).join('')}</div>
+        <div class="nvr-pick-foot sticky"><span class="nvr-pick-path">${ko ? `${chosen.length}개 · ${sum(chosen)}` : `${chosen.length} · ${sum(chosen)}`}</span><button type="button" class="nvr-btn primary" data-move-go="1" ${chosen.length ? '' : 'disabled'}>${ko ? '옮기기' : 'Move'}</button></div>`;
+    } else {
+      const list = this._elsewhere();
+      body = `
+        <div class="nvr-move-ask">
+          <p>${ko ? `이전 위치에 영상 <b>${list.length}개</b>(${sum(list)})가 있습니다. 새 저장 위치로 옮길까요?` : `<b>${list.length}</b> recording${list.length > 1 ? 's' : ''} (${sum(list)}) are in the previous folder. Move them to the new one?`}</p>
+          ${(() => { const nasT = this.state?.settings?.storage_target === 'nas' && this.state?.settings?.nas_path, info = nasT ? st.storage?.nas : st.storage?.local; return `<div class="nvr-loc"><span class="nvr-loc-ic">${nasT ? I.nasbox : I.hdd}</span><span class="nvr-loc-txt"><b>${esc(target)}</b><small>${esc(st.current_root || '')}</small></span>${info?.available ? `<em>${fmtSize(info.free_bytes)} ${ko ? '남음' : 'free'}</em>` : ''}</div>`; })()}
+          <p class="nvr-pick-note">${ko ? 'HA가 알아서 옮기므로 화면을 닫아도 됩니다. 다 옮긴 영상만 원래 위치에서 지웁니다.' : 'HA moves them in the background, so you can close this. Originals are removed only after each copy is checked.'}</p>
+        </div>
+        <div class="nvr-move-acts">
+          <button type="button" class="nvr-btn primary" data-move-all="1" ${list.length ? '' : 'disabled'}>${ko ? '모두 옮기기' : 'Move all'}</button>
+          <button type="button" class="nvr-btn" data-move-pick="1" ${list.length ? '' : 'disabled'}>${ko ? '골라서 옮기기' : 'Choose'}</button>
+          <button type="button" class="nvr-btn ghost" data-move-skip="1">${ko ? '그대로 두기' : 'Keep where they are'}</button>
+        </div>`;
+    }
+    return `
+      <div class="nvr-set-overlay ${this._modalAnim ? 'anim' : ''}" id="nvrSetOverlay">
+        <div class="nvr-set-modal nvr-picker nvr-mover step" role="dialog" aria-modal="true">
+          <div class="nvr-set-head"><button type="button" class="nvr-ib" data-move-back="1" title="${ko ? '뒤로' : 'Back'}">${I.chevL}</button><strong>${title}</strong><button type="button" class="nvr-ib" data-nvr="close-settings" title="${ko ? '닫기' : 'Close'}">${I.close}</button></div>
+          ${this.error ? `<div class="nvr-err nvr-pick-err">${esc(this.error)}</div>` : ''}
+          <div class="nvr-set-body">${body}</div>
+        </div>
+      </div>`;
+  }
+
+  async _startMove(ids) {
+    const r = await this._apiPost('/move', { clip_ids: ids });
+    if (r) { this.state = r; this._lastStateSig = this._stateSig(r); this._closeSettings(); }
   }
 
   _pickerModalHtml(settings, ko) {
@@ -1060,7 +1182,7 @@ export class ParkingNvrController {
 
   _closeSettings() {
     const ov = this.host?.querySelector('#nvrSetOverlay');
-    const done = () => { this.settingsOpen = false; this.picker = null; this.render(); };
+    const done = () => { this.settingsOpen = false; this.picker = null; this.mover = null; this.render(); };
     if (!ov || this.card?.dataset?.ov !== 'flow' || matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
     if (ov.classList.contains('closing')) return;
     ov.classList.add('closing');
@@ -1156,8 +1278,18 @@ export class ParkingNvrController {
       const pk = this.picker;
       const body = pk.target === 'nas' ? { storage_target: 'nas', nas_path: pk.path } : { storage_target: 'local', local_path: pk.path };
       const r = await this._apiPost('/settings', body);
-      if (r?.state) { this.state = r.state; this.picker = null; this.render(); }
+      if (r?.state) { this.state = r.state; this.picker = null; if (this._elsewhere().length) this.mover = { step: 'ask' }; this.render(); }
     });
+    on('[data-move-open]', () => { this.error = ''; this.mover = { step: 'ask' }; this.render(); });
+    on('[data-move-back]', () => { this.error = ''; this.mover = this.mover?.step === 'pick' ? { step: 'ask' } : null; this.render(); });
+    on('[data-move-skip]', () => { this.mover = null; this.render(); });
+    on('[data-move-all]', () => this._startMove(this._elsewhere().map(c => c.id)));
+    on('[data-move-pick]', () => { this.mover = { step: 'pick', sel: new Set(this._elsewhere().map(c => c.id)) }; this.render(); });
+    on('[data-move-toggle]', (e, b) => { const sel = this.mover.sel, id = b.dataset.moveToggle; sel.has(id) ? sel.delete(id) : sel.add(id); this.render(); });
+    on('[data-move-selall]', () => { const all = this._elsewhere().map(c => c.id); this.mover.sel = this.mover.sel.size === all.length ? new Set() : new Set(all); this.render(); });
+    on('[data-move-go]', () => this._startMove([...this.mover.sel]));
+    on('[data-move-cancel]', async () => { const r = await this._apiPost('/move', { action: 'cancel' }); if (r) { this.state = r; this.render(); } });
+    on('[data-move-dismiss]', async () => { const r = await this._apiPost('/move', { action: 'dismiss' }); if (r) { this.state = r; this.render(); } });
     on('[data-pick-connect]', (e, b) => { this.picker.step = 'connect'; this.picker.connect = { host: b.dataset.pickConnect, proto: 'cifs' }; this.render(); });
     on('[data-con-proto]', (e, b) => { this.picker.connect.proto = b.dataset.conProto; this.render(); });
     on('[data-pick-mount]', async () => {
@@ -1247,6 +1379,7 @@ export class ParkingNvrController {
         if (!b) return;
         this.playheadSec = b.start + primary.currentTime;
         this._syncScrubberDom();
+        this._maybePrefetch(clip, bounds, primary);
       };
       primary.onended = () => {
         if (this.activeSegIdx + 1 < bounds.length) this._loadSegmentMedia(clip, this.activeSegIdx + 1, 0, true);

@@ -387,6 +387,8 @@ const FLOW = String.raw`
 :host([data-ov="flow"]) .parking-nvr-host .nvr-btn.rec{background:var(--o-ink);color:var(--o-bg)}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-btn.rec svg{color:var(--o-red)}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-btn.stop{background:var(--o-red);color:#fff}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn.primary{background:var(--o-accent);color:#fff}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn.ghost{background:transparent;color:var(--o-muted)}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-panel{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 44px;margin-top:20px;background:none;border:0;border-radius:0;overflow:visible}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-monitor-card{background:none}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-viewport{border-radius:22px}
@@ -471,9 +473,14 @@ const FLOW = String.raw`
 :host([data-ov="flow"]) .parking-nvr-host .nvr-set-overlay.anim .nvr-set-modal{animation:nvrSheet .34s cubic-bezier(.2,.8,.2,1)}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-picker.step .nvr-set-body{animation:nvrStep .26s cubic-bezier(.2,.8,.2,1)}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-set-modal{border:0;border-radius:24px;background:var(--o-surface-2,var(--o-surface))}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-pick-foot.sticky{background:var(--o-surface-2,var(--o-surface));border-top-color:var(--o-line-2)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-btn.sm{height:38px;padding:0 14px;font-size:13px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-set-input{height:38px;padding:0 12px;border-radius:12px;font-family:inherit;font-size:13px}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-pick-item.new .nvr-ib{width:38px;height:38px}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-set-pill{border-radius:999px;transition:background-color .2s,color .2s,transform .18s}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-set-pill:active{transform:scale(.95)}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-switch,:host([data-ov="flow"]) .parking-nvr-host .nvr-switch::after{transition:background-color .25s,transform .25s cubic-bezier(.2,.8,.2,1)}
+:host([data-ov="flow"]) .parking-nvr-host .nvr-switch:not([aria-checked="true"]){background:color-mix(in srgb,var(--o-ink) 18%,transparent)}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-pick-item{transition:background-color .18s,transform .18s}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-pick-item:active:not(.static){transform:scale(.985)}
 @keyframes nvrUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

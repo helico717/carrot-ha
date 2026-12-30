@@ -26,6 +26,7 @@ from .camera_session import (
     decode_frame_header,
 )
 from .fmp4_muxer import Fmp4Writer
+from . import parking_storage
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,6 +40,12 @@ THUMBNAIL_NAME = "thumb.jpg"
 THUMBNAIL_WIDTH = 320
 THUMBNAIL_TIMEOUT_SECONDS = 20
 THUMBNAIL_CONCURRENCY = 2
+MOVE_CHUNK_BYTES = 4 * 1024 * 1024
+MOVE_SUFFIX = ".moving"
+
+
+class _MoveCancelled(Exception):
+    """The user cancelled a clip move."""
 
 
 def _atomic_write_json(path: Path, payload: dict) -> None:
@@ -136,6 +143,11 @@ class ParkingRecorder:
         self._thumb_locks: dict[str, asyncio.Lock] = {}
         self._thumb_failed: set[str] = set()
 
+        # Moving ended clips to the current save folder (copy, verify, switch, then remove the original)
+        self._move: dict | None = None
+        self._move_task: asyncio.Task | None = None
+        self._move_cancel = False
+
     def _load_settings(self) -> None:
         if not self._settings_path.exists():
             return
@@ -186,6 +198,43 @@ class ParkingRecorder:
         self.clips = reconciled
         if dirty:
             self._save_index()
+        self._cleanup_interrupted_moves()
+
+    def _cleanup_interrupted_moves(self) -> None:
+        """Tidy what a move cut short by an HA restart or crash can leave behind.
+
+        Only folders named after a clip in the index are touched, and only in the save
+        folders this recorder uses. The folder the index points at is the one kept.
+        A leftover `<id>.moving` copy is always partial, so it goes. A second `<id>`
+        folder elsewhere goes only when it is not larger than the indexed one (a
+        finished copy whose index save was cut short, or an original whose removal
+        was cut short); anything else is left for the user.
+        """
+        roots: set[Path] = set()
+        for raw in (self.settings.get("local_path"), self.settings.get("nas_path")):
+            if raw:
+                roots.add(Path(raw))
+        for clip in self.clips:
+            if clip.get("root_path"):
+                roots.add(Path(clip["root_path"]))
+        for clip in self.clips:
+            clip_id = clip["id"]
+            home = Path(clip.get("root_path", ""))
+            kept = home / clip_id
+            for root in roots:
+                try:
+                    partial = root / (clip_id + MOVE_SUFFIX)
+                    if partial.is_dir():
+                        _LOGGER.info("Removing an unfinished copy of parking clip %s in %s", clip_id, root)
+                        shutil.rmtree(partial, ignore_errors=True)
+                    if root == home:
+                        continue
+                    other = root / clip_id
+                    if other.is_dir() and kept.is_dir() and self._dir_size(other) <= self._dir_size(kept):
+                        _LOGGER.info("Removing a leftover duplicate of parking clip %s in %s", clip_id, root)
+                        shutil.rmtree(other, ignore_errors=True)
+                except OSError as err:
+                    _LOGGER.warning("Could not check %s for an interrupted move: %s", root, err)
 
     def _save_index(self) -> None:
         _atomic_write_json(self._index_path, {"version": 1, "clips": self.clips})
@@ -266,7 +315,22 @@ class ParkingRecorder:
         self._save_settings()
         return dict(self.settings)
 
+    @staticmethod
+    def _storage_kind(root, mounts: list[str] | None = None) -> str:
+        """'nas' when the folder sits on a network share HA mounted, else 'local'."""
+        if mounts is None:
+            mounts = [m["path"] for m in parking_storage.network_mounts()]
+        pp = PurePosixPath(str(root))
+        return "nas" if any(pp == PurePosixPath(m) or pp.is_relative_to(m) for m in mounts) else "local"
+
+    def _move_state(self) -> dict | None:
+        if not self._move:
+            return None
+        return {**self._move, "queue": list(self._move.get("queue", []))}
+
     def get_state(self) -> dict:
+        mounts = [m["path"] for m in parking_storage.network_mounts()]
+        current_root = str(self.active_storage_root())
         local_root = Path(self.settings.get("local_path") or DEFAULT_LOCAL_DIR)
         nas_raw = self.settings.get("nas_path") or ""
         nas_info = {"available": False, "free_bytes": 0, "total_bytes": 0}
@@ -300,6 +364,8 @@ class ParkingRecorder:
                 "gaps": len(self._active_clip.get("gaps", [])),
             } if self._active_clip and self.status != "idle" else None,
             "settings": dict(self.settings),
+            "current_root": current_root,
+            "move": self._move_state(),
             "storage": {
                 "local": _disk_free_info(local_root),
                 "nas": nas_info,
@@ -311,7 +377,8 @@ class ParkingRecorder:
                     "ended_at": c.get("ended_at"),
                     "duration_s": round(float(c.get("duration_s", 0.0)), 1),
                     "size_bytes": int(c.get("size_bytes", 0)),
-                    "storage": c.get("storage", "local"),
+                    "storage": self._storage_kind(c.get("root_path", ""), mounts),
+                    "root_path": c.get("root_path", ""),
                     "end_reason": c.get("end_reason", "manual"),
                     "locked": bool(c.get("locked", False)),
                     "gaps": c.get("gaps", []),
@@ -358,7 +425,7 @@ class ParkingRecorder:
                 "ended_at": None,
                 "duration_s": 0.0,
                 "size_bytes": 0,
-                "storage": self.settings.get("storage_target", "local"),
+                "storage": self._storage_kind(storage_root),
                 "root_path": str(storage_root),
                 "end_reason": None,
                 "locked": False,
@@ -559,6 +626,8 @@ class ParkingRecorder:
                 break
             if clip.get("locked"):
                 continue
+            if self._move and self._move.get("state") == "running" and clip["id"] in self._move.get("queue", []):
+                continue
             clip_dir = Path(clip.get("root_path", "")) / clip["id"]
             shutil.rmtree(clip_dir, ignore_errors=True)
             total -= int(clip.get("size_bytes", 0))
@@ -584,6 +653,8 @@ class ParkingRecorder:
             raise RuntimeError("녹화 중인 클립은 삭제할 수 없습니다.")
         if clip.get("locked"):
             raise PermissionError("잠금된 클립입니다. 먼저 잠금을 해제하세요.")
+        if self._move and self._move.get("state") == "running" and clip_id in self._move.get("queue", []):
+            raise RuntimeError("옮기는 중인 영상은 삭제할 수 없습니다.")
         clip_dir = Path(clip.get("root_path", "")) / clip["id"]
         shutil.rmtree(clip_dir, ignore_errors=True)
         self.clips = [c for c in self.clips if c["id"] != clip_id]
@@ -712,5 +783,117 @@ class ParkingRecorder:
             await asyncio.to_thread(tmp.replace, thumb)
             return thumb
 
+
+    # ----- Moving clips to the current save folder -----
+    def start_move(self, clip_ids) -> dict:
+        """Queue ended clips to move into the current save folder. Runs in the background."""
+        if self._move and self._move.get("state") == "running":
+            raise RuntimeError("이미 영상을 옮기는 중입니다.")
+        if not isinstance(clip_ids, list) or not clip_ids:
+            raise ValueError("옮길 영상을 고르세요.")
+        target = self.active_storage_root()
+        queue, total = [], 0
+        for clip_id in clip_ids:
+            clip = self._find_clip(str(clip_id))
+            if clip.get("state") != "ended":
+                raise RuntimeError("녹화 중인 영상은 옮길 수 없습니다.")
+            if Path(clip.get("root_path", "")) == target or clip["id"] in queue:
+                continue
+            queue.append(clip["id"])
+            total += self._dir_size(Path(clip.get("root_path", "")) / clip["id"])
+        if not queue:
+            raise ValueError("이미 지금 저장 위치에 있는 영상입니다.")
+        target.mkdir(parents=True, exist_ok=True)
+        free = shutil.disk_usage(target).free
+        if free < total + 256 * 1024 * 1024:
+            raise ValueError("새 저장 위치의 남은 공간이 부족합니다.")
+        self._move = {
+            "state": "running", "target_path": str(target), "target_storage": self._storage_kind(target),
+            "total": len(queue), "done": 0, "failed": [], "total_bytes": total, "done_bytes": 0,
+            "current": queue[0], "error": "", "queue": queue,
+        }
+        self._move_cancel = False
+        self._move_task = asyncio.get_running_loop().create_task(self._run_move())
+        return self.get_state()
+
+    def cancel_move(self) -> dict:
+        if self._move and self._move.get("state") == "running":
+            self._move_cancel = True
+        return self.get_state()
+
+    def dismiss_move(self) -> dict:
+        if self._move and self._move.get("state") != "running":
+            self._move = None
+        return self.get_state()
+
+    def _copy_clip(self, src: Path, dest_tmp: Path) -> None:
+        if dest_tmp.exists():
+            shutil.rmtree(dest_tmp)
+        dest_tmp.mkdir(parents=True)
+        for f in sorted(src.rglob("*")):
+            rel = f.relative_to(src)
+            if f.is_dir():
+                (dest_tmp / rel).mkdir(parents=True, exist_ok=True)
+                continue
+            out = dest_tmp / rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            with f.open("rb") as r, out.open("wb") as w:
+                while True:
+                    if self._move_cancel:
+                        raise _MoveCancelled()
+                    chunk = r.read(MOVE_CHUNK_BYTES)
+                    if not chunk:
+                        break
+                    w.write(chunk)
+                    self._move["done_bytes"] += len(chunk)
+                w.flush()
+                os.fsync(w.fileno())
+            if out.stat().st_size != f.stat().st_size:
+                raise OSError(f"크기가 맞지 않습니다: {rel}")
+
+    async def _run_move(self) -> None:
+        loop = asyncio.get_running_loop()
+        move = self._move
+        target = Path(move["target_path"])
+        for clip_id in list(move["queue"]):
+            if self._move_cancel:
+                break
+            move["current"] = clip_id
+            try:
+                clip = self._find_clip(clip_id)
+            except (ValueError, FileNotFoundError):
+                move["failed"].append(clip_id)
+                continue
+            src = Path(clip.get("root_path", "")) / clip_id
+            dest = target / clip_id
+            dest_tmp = target / (clip_id + MOVE_SUFFIX)
+            base_done = move["done_bytes"]
+            try:
+                if dest.exists():
+                    raise OSError("새 위치에 같은 이름의 폴더가 있습니다.")
+                await loop.run_in_executor(None, self._copy_clip, src, dest_tmp)
+                await loop.run_in_executor(None, dest_tmp.rename, dest)
+                clip["root_path"] = str(target)
+                clip["storage"] = move["target_storage"]
+                await loop.run_in_executor(None, self._save_index)
+                await loop.run_in_executor(None, lambda: shutil.rmtree(src, ignore_errors=True))
+                move["done"] += 1
+            except _MoveCancelled:
+                await loop.run_in_executor(None, lambda: shutil.rmtree(dest_tmp, ignore_errors=True))
+                move["done_bytes"] = base_done
+                break
+            except Exception as err:  # keep the original; report and go on with the next clip
+                _LOGGER.warning("Moving parking clip %s failed: %s", clip_id, err)
+                await loop.run_in_executor(None, lambda: shutil.rmtree(dest_tmp, ignore_errors=True))
+                move["failed"].append(clip_id)
+                move["error"] = str(err)
+        move["current"] = None
+        move["state"] = "cancelled" if self._move_cancel else ("failed" if move["failed"] and not move["done"] else "done")
+        self._move_task = None
+
     async def close(self) -> None:
+        if self._move_task:
+            self._move_cancel = True
+            with suppress(Exception):
+                await self._move_task
         await self.stop("integration_unloaded")

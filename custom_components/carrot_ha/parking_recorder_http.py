@@ -301,6 +301,32 @@ class ParkingStorageDiscoverView(HomeAssistantView):
         return web.json_response({"found": [], "supported": False})
 
 
+class ParkingRecordingsMoveView(HomeAssistantView):
+    """Move ended clips into the current save folder (copy, verify, switch, remove the original)."""
+    url = "/api/carrot_ha/v1/parking_recordings/{entry_id}/move"
+    name = "api:carrot_ha:parking_recordings_move"
+    requires_auth = True
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def post(self, request, entry_id):
+        _require_admin(request)
+        recorder = _resolve_recorder(self.hass, entry_id)
+        try:
+            body = await request.json()
+            action = body.get("action", "start") if isinstance(body, dict) else "start"
+            if action == "cancel":
+                return web.json_response(recorder.cancel_move())
+            if action == "dismiss":
+                return web.json_response(recorder.dismiss_move())
+            return web.json_response(recorder.start_move(body.get("clip_ids") if isinstance(body, dict) else None))
+        except FileNotFoundError as err:
+            return web.json_response({"error": str(err)}, status=404)
+        except (RuntimeError, ValueError, OSError) as err:
+            return web.json_response({"error": str(err)}, status=400)
+
+
 def register_parking_recorder_views(hass) -> None:
     hass.http.register_view(ParkingRecordingsStateView(hass))
     hass.http.register_view(ParkingRecordingsStartView(hass))
@@ -315,3 +341,4 @@ def register_parking_recorder_views(hass) -> None:
     hass.http.register_view(ParkingStorageBrowseView(hass))
     hass.http.register_view(ParkingStorageMkdirView(hass))
     hass.http.register_view(ParkingStorageDiscoverView(hass))
+    hass.http.register_view(ParkingRecordingsMoveView(hass))

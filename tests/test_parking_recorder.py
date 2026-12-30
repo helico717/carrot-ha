@@ -2,6 +2,7 @@
 import asyncio
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 import struct
 import sys
@@ -381,3 +382,77 @@ class ParkingThumbnailTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ParkingMoveTests(unittest.IsolatedAsyncioTestCase):
+    def _make(self, tmp, ids, size=3 * 1024 * 1024):
+        cfg, old, new = Path(tmp) / "cfg", Path(tmp) / "old", Path(tmp) / "new"
+        cfg.mkdir()
+        clips = []
+        for cid in ids:
+            d = old / cid
+            d.mkdir(parents=True)
+            (d / "part_0001_wide.mp4").write_bytes(b"w" * size)
+            (d / "part_0001_driver.mp4").write_bytes(b"d" * (size // 3))
+            clips.append({"id": cid, "state": "ended", "root_path": str(old), "storage": "local",
+                          "segments": [{"index": 1, "duration_s": 1.0, "wide_file": "part_0001_wide.mp4"}]})
+        (cfg / "parking_recordings_index_m1.json").write_text(json.dumps({"version": 1, "clips": clips}), encoding="utf-8")
+        rec = ParkingRecorder("m1", None, cfg, default_local_root=old)
+        rec.update_settings({"local_path": str(new)})
+        return rec, old, new
+
+    async def test_moves_selected_clips_with_progress_and_removes_originals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rec, old, new = self._make(tmp, ["rec_20261218_100000", "rec_20261218_110000"])
+            state = rec.start_move(["rec_20261218_100000"])
+            self.assertEqual(state["move"]["state"], "running")
+            self.assertEqual(state["move"]["total"], 1)
+            await rec._move_task
+            move = rec.get_state()["move"]
+            self.assertEqual((move["state"], move["done"], move["done_bytes"]), ("done", 1, move["total_bytes"]))
+            self.assertTrue((new / "rec_20261218_100000" / "part_0001_wide.mp4").is_file())
+            self.assertFalse((old / "rec_20261218_100000").exists())
+            self.assertTrue((old / "rec_20261218_110000").exists())
+            roots = {c["id"]: c["root_path"] for c in rec.get_state()["clips"]}
+            self.assertEqual(roots, {"rec_20261218_100000": str(new), "rec_20261218_110000": str(old)})
+            self.assertEqual(rec.resolve_segment_file("rec_20261218_100000", "wide", 1), new / "rec_20261218_100000" / "part_0001_wide.mp4")
+            # The index on disk follows, so a restart keeps the new location.
+            again = ParkingRecorder("m1", None, Path(tmp) / "cfg", default_local_root=old)
+            self.assertEqual({c["id"]: c["root_path"] for c in again.clips}["rec_20261218_100000"], str(new))
+            self.assertEqual(rec.dismiss_move()["move"], None)
+            with self.assertRaises(ValueError):
+                rec.start_move(["rec_20261218_100000"])
+
+    def test_restart_cleans_what_an_interrupted_move_left(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ids = ["rec_20261218_100000", "rec_20261218_110000", "rec_20261218_120000"]
+            rec, old, new = self._make(tmp, ids, size=1024)
+            new.mkdir(parents=True, exist_ok=True)
+            # 1) killed mid-copy: a partial .moving folder
+            (new / (ids[0] + ".moving")).mkdir()
+            (new / (ids[0] + ".moving") / "part_0001_wide.mp4").write_bytes(b"w" * 10)
+            # 2) killed after the rename, before the index was saved: a full second copy
+            shutil.copytree(old / ids[1], new / ids[1])
+            # 3) a folder that is larger than the indexed one is not ours to judge
+            shutil.copytree(old / ids[2], new / ids[2])
+            (new / ids[2] / "extra.bin").write_bytes(b"x" * 4096)
+            again = ParkingRecorder("m1", None, Path(tmp) / "cfg", default_local_root=old)
+            self.assertFalse((new / (ids[0] + ".moving")).exists())
+            self.assertFalse((new / ids[1]).exists())
+            self.assertTrue((new / ids[2] / "extra.bin").exists())
+            for cid in ids:
+                self.assertTrue((old / cid / "part_0001_wide.mp4").is_file())
+            self.assertEqual({c["root_path"] for c in again.clips}, {str(old)})
+
+    async def test_cancel_keeps_the_original_and_leaves_no_partial_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rec, old, new = self._make(tmp, ["rec_20261218_100000"], size=40 * 1024 * 1024)
+            rec.start_move(["rec_20261218_100000"])
+            with self.assertRaises(RuntimeError):
+                rec.delete_clip("rec_20261218_100000")
+            rec.cancel_move()
+            await rec._move_task
+            self.assertEqual(rec.get_state()["move"]["state"], "cancelled")
+            self.assertTrue((old / "rec_20261218_100000" / "part_0001_wide.mp4").is_file())
+            self.assertEqual(list(new.iterdir()) if new.exists() else [], [])
+            self.assertEqual(rec.clips[0]["root_path"], str(old))
