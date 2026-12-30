@@ -294,8 +294,11 @@ def remux(source, target):
     with av.open(str(source)) as reader, av.open(str(temporary), 'w', format='mp4', options={'movflags': '+faststart'}) as writer:
         video = reader.streams.video[0]
         stream = writer.add_stream_from_template(video)
+        first = None  # recordings keep the drive's clock; a player would show that lead-in as black
         for packet in reader.demux(video):
             if packet.dts is not None:
+                first = packet.dts if first is None else first
+                packet.pts, packet.dts = packet.pts - first, packet.dts - first
                 packet.stream = stream
                 writer.mux(packet)
     temporary.replace(target)
