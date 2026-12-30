@@ -348,6 +348,11 @@ const FLOW = String.raw`
 @V .o-row.o-trip .o-rail::before{top:-8px;bottom:-8px}
 @V .o-row.o-trip:first-child .o-rail::before{top:12px}
 @V .o-row.o-trip:last-child .o-rail::before{bottom:calc(100% - 12px)}
+@V .o-list:has(.o-play) .o-row.o-trip{grid-template-columns:22px minmax(0,1fr) auto 32px;grid-template-areas:"rail left right play"}
+@V .o-play{grid-area:play;position:relative;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--o-accent) 12%,transparent);color:var(--o-accent);cursor:pointer}
+@V .o-play::before{content:"";position:absolute;inset:-9px -10px}
+@V .o-play:hover{background:color-mix(in srgb,var(--o-accent) 20%,transparent)}
+@V .o-row.o-trip .o-play svg{width:18px;height:18px;opacity:1}
 @V .o-rc-left{grid-area:left;display:grid;gap:1px;min-width:0}
 @V .o-rv-dist{font-size:18px;font-weight:600;letter-spacing:-.025em;color:var(--o-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 @V .o-rv-dist small{margin-left:2px;font-size:11px;font-weight:500;color:var(--o-muted)}

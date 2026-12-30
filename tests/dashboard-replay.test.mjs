@@ -3,17 +3,29 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const F=new URL('../custom_components/carrot_ha/frontend/',import.meta.url),read=n=>readFileSync(new URL(n,F),'utf8');
 globalThis.HTMLElement=class{};globalThis.customElements={get(){},define(){}};
-const {EN,CarrotReplay}=await import(new URL('carrot-replay.js',F));
+const {EN,CarrotReplay,alerts}=await import(new URL('carrot-replay.js',F));
 
-test('replay is the last block of the trips tab and has no tab or menu entry',()=>{
+test('each drive has a play button that opens its own replay page, with no menu entry',()=>{
   for(const lang of ['ko','en']){
     const s=read(`carrot-dashboard-${lang}.js`);
-    assert.ok(s.includes(`assistPanelHtml(this,'${lang}')+'<div class="replay-host" data-replay-host="1"></div>':''}\`;`));
+    assert.ok(!s.includes('replay-host'));
+    assert.ok(s.includes('this._replayModule?.hasReplay(this,ed)?`<button type="button" class="o-play" data-replay-trip="${i}"'));
+    assert.ok(s.includes(`e.stopPropagation();this._replayModule?.openReplay(this,'${lang}',this.device.entry_id,`));
     assert.ok(s.includes("if(this.tab==='trips')this.mountReplay();"));
     assert.ok(!/OV_TABS=[^\n]*(리플레이|Replay)/.test(s));
-    assert.ok(s.includes('this._replay.destroy()'));
+    assert.ok(s.includes('this._closeReplay?.()'));
   }
-  assert.match(read('carrot-view-state.js'),/'replay-host'\]/);
+});
+test('a lane change shows one readable message and not the one-frame wrong side',()=>{
+  const row=(t,text)=>{const r=[t];r[17]=text?{alertText1:text,alertText2:''}:{alertText1:''};return r},H=[];
+  for(let n=0;n<200;n++){const t=n/20;H.push(row(t,t===1?'우측 차선이 안전한지 확인하세요':t>1&&t<=7?'차선을 변경합니다':t>=8&&t<8.5?'짧은 알림':''))}
+  const A=alerts(H);assert.deepEqual(A.map(a=>a.text),['차선을 변경합니다','짧은 알림']);
+  assert.ok(A[0].to-A[0].from>5.9);assert.equal(A[1].to-A[1].from,2);
+});
+test('gauges glide to the new value and then stop repainting',()=>{
+  const r=Object.create(CarrotReplay.prototype);r.k=.5;assert.equal(r.ease('a',1),.5);assert.ok(r.dirty);
+  for(let i=0;i<20;i++)r.ease('a',1);r.dirty=false;assert.equal(r.ease('a',1),1);assert.equal(r.dirty,false);
+  r.still=true;assert.equal(r.ease('a',.2),.2);
 });
 test('every Korean text of the replay has English',()=>{
   const s=read('carrot-replay.js'),code=s.slice(s.indexOf('export class'));

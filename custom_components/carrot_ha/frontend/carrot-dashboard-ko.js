@@ -256,7 +256,7 @@ class CarrotDashboard extends HTMLElement {
       d.classList.add('is-closing');setTimeout(()=>{d.open=false;d.classList.remove('is-closing');},170);
     });}
   }
-  disconnectedCallback(){this._disposed=true;if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}if(this._parkingNvr){try{this._parkingNvr.destroy();}catch(e){}this._parkingNvr=null;}if(this._replay){this._replay.destroy();this._replay=null;}}
+  disconnectedCallback(){this._disposed=true;if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}if(this._parkingNvr){try{this._parkingNvr.destroy();}catch(e){}this._parkingNvr=null;}this._closeReplay?.();}
   // Panel view: fill the screen height. config.fill_height true/false overrides the detection.
   updateFill(){const f=this.config?.fill_height;let on=f===true;if(f==null){let n=this;for(let i=0;i<60&&n;i++){if(n.tagName==='HUI-PANEL-VIEW'){on=true;break;}n=n.assignedSlot||n.parentNode||n.host;}}if(this.toggleAttribute&&this.hasAttribute?.('data-fill')!==on)this.toggleAttribute('data-fill',on);}
   setupTabsObserver(){
@@ -380,12 +380,11 @@ class CarrotDashboard extends HTMLElement {
     for(const map of maps){try{map.remove();}catch(e){console.warn("Carrot HA: map cleanup failed",e);}}
   }
   render(){const snapRoot=this.shadowRoot;if(snapRoot)this._numSnap={tab:this.tab,vals:[...snapRoot.querySelectorAll('.o-strip .o-cell>strong')].map(n=>n.firstChild?.nodeType===3?n.firstChild.nodeValue:null)};const toTop=this._renderedTab!==undefined&&this._renderedTab!==this.tab;this._renderedTab=this.tab;const out=preserveView(this,()=>this.renderContent(),{toTop});bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}if(this.tab==='trips')this.mountReplay();this.animateAfterRender();return out;}
-  // Replay of the chosen drive at the bottom of the trips tab; the module owns everything inside its host.
+  // Play buttons in the trip list; the replay itself is a page of its own.
   async mountReplay(){
     try{
-      const {mountReplay}=await import(dependencyURL('./carrot-replay.js'));
-      const host=this.shadowRoot?.querySelector('.replay-host');
-      if(!this._disposed&&host&&this.tab==='trips'&&this.device)mountReplay(this,host,'ko',this.device.entry_id,this.selected===null?null:this.trips[this.selected]?.data);
+      const m=this._replayModule=await import(dependencyURL('./carrot-replay.js'));if(this._disposed||!this.device)return;m.themeReplay(this);
+      if(this.tab==='trips'&&await m.replayIndex(this,this.device.entry_id)&&!this._disposed&&this.tab==='trips')this.render();
     }catch(e){console.warn('Carrot HA: replay load failed',e);}
   }
   async mountParkingNvr(){
@@ -525,6 +524,7 @@ class CarrotDashboard extends HTMLElement {
       }
       this.render();
     });
+    this.shadowRoot.querySelectorAll('[data-replay-trip]').forEach(b=>b.onclick=e=>{e.stopPropagation();this._replayModule?.openReplay(this,'ko',this.device.entry_id,this.trips[Number(b.dataset.replayTrip)]?.data);});
     this.shadowRoot.querySelectorAll('[data-trip]').forEach(b=>b.onclick=()=>{const clicked=Number(b.dataset.trip);this.selected=this.selected===clicked?null:clicked;this.tab='trips';this.render();});
     this.shadowRoot.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{this.offset=Math.max(0,this.offset+Number(b.dataset.page)*20);this.selected=null;this.load();});
     const copyBtn=this.shadowRoot.querySelector('.copy-raw-btn');
@@ -691,7 +691,7 @@ class CarrotDashboard extends HTMLElement {
         )
       :`<b>${v.parking_latitude!=null?`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`:'위치 정보 대기 중'}</b><div class="sub">최근 주차 또는 마지막 주행 도착 위치</div>`;
 
-    return `<div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}</div>${tiles?`<section class="o-strip o-mini">${tiles}</section>`:''}</section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'ko')+'<div class="replay-host" data-replay-host="1"></div>':''}`;
+    return `<div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}</div>${tiles?`<section class="o-strip o-mini">${tiles}</section>`:''}</section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'ko'):''}`;
   }
   // Parking recording tab: the NVR module renders into this host (see mountParkingNvr).
   vehicleStatusView(){
@@ -833,7 +833,7 @@ class CarrotDashboard extends HTMLElement {
         return `<div class="o-row sleek-trip-card o-trip ${isSel ? 'selected' : ''}" data-trip="${i}" role="button" tabindex="0" aria-pressed="${isSel}" title="출발 ${esc(clock)}"><span class="o-rail" aria-hidden="true"><i></i></span>`
           + `<div class="o-rc-left"><b class="o-rv-dist">${n((ed.distance_m || 0) / 1000, 2)}<small>km</small></b><span class="o-rc-dur">${TRIP_IC_CLOCK}${esc(durText || '—')}${merged}</span></div>`
           + `<div class="o-rc-right"><span class="o-rc-stat${drain == null ? ' trip-soc trip-missing' : drain < 0 ? ' gain' : ''}" title="${esc(battTitle)}">${tripBatteryIcon(endSoc)}<b>${drain == null ? '기록 없음' : `${startSoc} → ${endSoc}%`}</b></span>`
-          + `<span class="o-rc-stat" title="구간 전비">${TRIP_IC_EFF}<b>${eff == null ? '—' : n(eff, 1)}</b><small>km/kWh</small></span></div></div>`;
+          + `<span class="o-rc-stat" title="구간 전비">${TRIP_IC_EFF}<b>${eff == null ? '—' : n(eff, 1)}</b><small>km/kWh</small></span></div>${this._replayModule?.hasReplay(this,ed)?`<button type="button" class="o-play" data-replay-trip="${i}" aria-label="${esc(clock)} 출발 주행 리플레이 재생" title="리플레이"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M8.6 5.6v12.8L18.8 12z"/></svg></button>`:''}</div>`;
       }).join('');
     }
     const paginationHtml = totalItems ? `<button type="button" class="o-more" data-trips-more aria-expanded="${this._tripsOpen ? 'true' : 'false'}" ${this._tripsOpen ? '' : 'hidden'}><span>${this._tripsOpen ? '접기' : `펼치기 · 총 ${totalItems}개`}</span>${chevron(this._tripsOpen ? 'up' : 'down')}</button>` : '';
