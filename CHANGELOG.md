@@ -4,7 +4,7 @@
 - 변경: `carrot-dashboard-ko.js`·`carrot-dashboard-en.js`에서 디자인 선택 메뉴 삭제. `carrot-dashboard-runtime.js`는 이 브라우저에 저장된 이전 선택(`carrot-dashboard-design-*`)을 더 이상 읽지 않음(예전에 '기존'을 고른 기기가 돌아올 방법 없이 갇히지 않게). 카드 설정에 `design: classic`을 직접 적은 경우에만 기존 디자인을 불러옴.
 - 보관: `carrot-dashboard-ko-classic.js`·`carrot-dashboard-en-classic.js`는 그대로 둠.
 - 테스트: 디자인 테스트를 새 동작에 맞춰 수정. 대시보드 테스트 188건 중 177건 통과(실패 11건은 기존 목록).
-- 배포: HA 반영 대기(사용자 지시 필요).
+- 배포: `main` 커밋 `d5523a7` 푸시. HA 서버 3개 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/d5523a7/before/`에 백업한 뒤 반영. SHA256 일치(carrot-dashboard-ko.js 31a4892a, carrot-dashboard-en.js 2fa28df9, carrot-dashboard-runtime.js 8f2684d7). 프런트엔드 버전 0.9.2-11f402f811ac. 재시작 불필요(새로고침).
 
 ## 2026-12-30 — 주차 녹화·실시간 보기 개편, 버튼 통일, 팝업 애니메이션, 충전 수정 창 메모·숫자 키패드
 
