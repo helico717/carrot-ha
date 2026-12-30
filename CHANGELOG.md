@@ -4,7 +4,7 @@
 - 변경(`carrot-parking-nvr.js`): 화면 비교값에는 옮기기 상태와 현재 영상만 넣고, 진행률은 기존 표시줄의 글자와 막대 너비만 바꿈. 영상이 넘어가거나 끝날 때만 다시 그림. 표시줄 생성을 `_moveBandHtml`·`_moveBandText`로 분리.
 - 실제 HA 확인(재시작 후 `58d5daf` 기준): 영상 3개를 HA 로컬에서 NAS(`/share/CarrotJournalBackup/dashcam`)로 옮김 완료, 원래 폴더 비었고 `.moving` 임시본 없음, 목록 칩 모두 NAS.
 - 테스트: 프리뷰에서 진행 중 표시줄·칩 요소가 유지되고 글자·막대만 바뀜을 확인. 대시보드 테스트 188건 중 177건 통과(실패 11건은 기존 목록).
-- 배포: 커밋·푸시만. HA 반영은 사용자 지시 대기(재시작 불필요, 새로고침).
+- 배포: `main` 커밋 `abea12f` 푸시. HA 서버 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/abea12f/before/`에 백업한 뒤 반영. SHA256 일치(carrot-parking-nvr.js afa89d87). 프런트엔드 버전 0.9.2-6f2c68bac6ea. 재시작 불필요(새로고침).
 
 ## 2026-12-30 — 주차 녹화: 영상 옮기기, 저장 위치 표시, 전체화면·16배속 수정, 설정 팝업 정리
 
