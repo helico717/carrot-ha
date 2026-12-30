@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const F=new URL('../custom_components/carrot_ha/frontend/',import.meta.url),read=n=>readFileSync(new URL(n,F),'utf8');
 globalThis.HTMLElement=class{};globalThis.customElements={get(){},define(){}};
-const {EN,CarrotReplay,alerts,sideCars}=await import(new URL('carrot-replay.js',F));
+const {EN,CarrotReplay,alerts,demand,sideCars}=await import(new URL('carrot-replay.js',F));
 
 test('each drive has a play button that opens its own replay page, with no menu entry',()=>{
   for(const lang of ['ko','en']){
@@ -56,4 +56,9 @@ test('vehicles beside us: steady tracks only, standing and far ones left out',()
   assert.equal(run(1,3,[1,5,75,-3,0]).length,0);     // too far to tell the lane
   const gap=lost=>sideCars(T(0,4).map(t=>at(t,t>2&&t<2+lost?[]:[[1,5,20,-3,0]]))).length;
   assert.deepEqual([gap(.5),gap(1.5)],[1,2]);
+});
+
+test('openpilot demand: the recorded number, only while it controls the speed',()=>{
+  const at=(active,accel)=>{const r=Array(18).fill(null);r[7]=active;r[8]=accel;r[17]={enabled:true,accel:[1,1]};return demand(r)};
+  assert.deepEqual([at(1,.6),at(1,-.3),at(1,-3),at(1,9),at(1,null),at(0,.6),demand(null)],[.5,-.25,-1,1,0,0,0]);
 });

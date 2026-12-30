@@ -88,6 +88,8 @@ export const alerts=H=>{const A=[];let a=null;for(const [t,...x] of H){const m=x
 
 // Vehicles ahead in the lanes beside us, one entry per radar track. meta.side rows are [side, id, distance, left, relative m/s].
 // Standing objects are left out, short gaps are bridged and brief detections dropped, so the numbers do not flicker; .spot is where its label was last drawn.
+// Acceleration openpilot asks for, -1 to 1. 90% of it is within 0.25 m/s2, so full scale is 1.2.
+export const demand=r=>r?.[7]&&typeof r[8]==='number'?Math.max(-1,Math.min(1,r[8]/1.2)):0;
 export const sideCars=H=>{const T=new Map(),out=[];
   for(const r of H)for(const [,id,d,y,v] of r[17]?.side||[]){const k=r[1]+v*3.6;if(!(k>=5)||d<3||d>60)continue;let a=T.get(id);if(!a||r[0]-a.at(-1)[0]>.8){a=[];T.set(id,a);out.push(a)}a.push([r[0],d,y,k])}
   return out.filter(a=>a.at(-1)[0]-a[0][0]>=.5).map(a=>a.map((p,i)=>{const n=a.slice(Math.max(0,i-5),i+6),m=k=>n.reduce((x,q)=>x+q[k],0)/n.length;return [p[0],p[1],m(2),m(3)]}))};
@@ -305,7 +307,7 @@ export class CarrotReplay extends HTMLElement{
     for(const k of ['left','right']){const [sig,bsd]=this.$('.side.'+k).children,blind=!!m?.[k+'Blindspot'],lit=m?.[k+'Blinker']||(m?.laneChangeDirection===k&&m.laneChangeState!=='off');bsd.style.opacity=blind?1:0;sig.style.opacity=!lit?0:this.playing?Math.min(1,.15+1.7*Math.exp(-(t%.75)/.3)):1}
     const g=this.$('#sign');g.classList.toggle('on',!!m?.cam);if(m?.cam){g.firstElementChild.textContent=f(m.cam.rawLimitKph);g.lastElementChild.textContent=(m.cam.isSection?this.t('구간')+' ':'')+(m.cam.distM>=1000?f(m.cam.distM/1000,1)+' km':f(m.cam.distM)+' m')}
     const al=this.$('#alert');if(H&&!this.failed){const a=this.hud&&(c.alerts||=alerts(H)).find(a=>t>=a.from&&t<a.to);al.classList.toggle('on',!!a);if(a&&al.dataset.k!==a.key){al.dataset.k=a.key;al.textContent=a.text;if(a.more){const x=document.createElement('small');x.textContent=a.more;al.append(x)}}}
-    const op=E('op',Math.max(-1,Math.min(1,(m?.enabled&&typeof m.accel==='number'?m.accel:0)/3))),oh=Math.abs(op)*50,ob=this.$('#opB').style;ob.height=oh+'%';ob.bottom=(op<0?50-oh:50)+'%';ob.background=op<0?'#ffad1f':'#2f7bff';B('hg',gas,'height');B('hb',brk,'height');
+    const op=E('op',demand(r)),oh=Math.abs(op)*50,ob=this.$('#opB').style;ob.height=oh+'%';ob.bottom=(op<0?50-oh:50)+'%';ob.background=op<0?'#ffad1f':'#2f7bff';B('hg',gas,'height');B('hb',brk,'height');
     const regen=kw<-.05;const nu=(id,v)=>{const e=this.$('#'+id);e.setAttribute('y',v==null?86.5:90.3);e.nextElementSibling.style.display=v==null?'none':''};nu('spd',kph);nu('kw',kw);set('kw',kw==null?'—':(regen?'−':kw>.05?'+':'')+f(Math.abs(kw),1));this.$('#pw').classList.toggle('regen',regen);const w=this.t(kw==null?'배터리 출력':regen?'회생 충전':'배터리 사용');set('kwS',w);const pw=E('kw',Math.max(-1,Math.min(1,(kw||0)/GMAX)));A('kw',fill(0,pw*GA));this.$('#kwA').classList.toggle('back',pw<0);this.$('#pw').setAttribute('aria-label',`${w} ${f(kw,1)} kW`);
     set('flL',kw==null?this.t('배터리 사용'):w);set('fl',f(kw==null?null:Math.abs(kw),1)+' kW');const fb=this.$('#flB');fb.style.width=Math.abs(pw)*50+'%';fb.style.left=(pw<0?50+pw*50:50)+'%';fb.classList.toggle('back',pw<0);
     set('gear',gear||'—');set('hv',f(hv));signed('lat',lat,2);signed('lon',lon,2);const z=(id,x)=>E(id,Math.max(-1,Math.min(1,(x||0)*80/44)))*44;this.$('.scope i').style.transform=`translate(${z('lat',lat)}px,${-z('lon',lon)}px)`;
