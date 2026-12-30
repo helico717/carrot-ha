@@ -155,6 +155,25 @@ export const PARKING_NVR_CSS = `
   .nvr-osd.tl{top:10px;left:12px}
   .nvr-osd.bl{bottom:9px;left:12px;font-family:inherit;font-size:11.5px;font-weight:600;opacity:.82;letter-spacing:0}
   .nvr-osd.tr{top:10px;right:12px}
+  .nvr-load{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .18s ease,visibility 0s linear .18s;font-variant-numeric:tabular-nums}
+  .nvr-load.on{opacity:1;visibility:visible;transition:opacity .2s ease .2s,visibility 0s linear .2s}
+  .nvr-load-pill{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100% - 140px);box-sizing:border-box;padding:7px 12px 7px 10px;border-radius:999px;background:rgba(18,20,24,.62);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);color:#f4f6f8;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden}
+  .nvr-load-pill .sp{flex:none;width:12px;height:12px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:var(--o-accent,#2f7bff);animation:nvrSpin .8s linear infinite}
+  .nvr-load-pill em{font-style:normal;font-weight:500;color:rgba(244,246,248,.62);overflow:hidden;text-overflow:ellipsis}
+  .nvr-load-line{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.1)}
+  .nvr-load-line i{position:absolute;inset:0 auto 0 0;width:0;overflow:hidden;background:var(--o-accent,#2f7bff);box-shadow:0 0 8px rgba(47,123,255,.8);transition:width .3s ease}
+  .nvr-load.prep .nvr-load-line i::after{content:'';position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:nvrSweep 1s linear infinite}
+  .nvr-load.err .nvr-load-pill .sp{border-color:#ff5a5f;animation:none}
+  .nvr-load.err .nvr-load-line i{background:#ff5a5f;box-shadow:none}
+  .nvr-monitor-card.is-fullscreen .nvr-load-pill{top:58px}
+  .nvr-viewport{container-type:inline-size}
+  @container (max-width:560px){
+    .nvr-load-pill{top:34px;max-width:calc(100% - 24px)}
+    .nvr-monitor-card.is-fullscreen .nvr-load-pill{top:82px}
+  }
+  @keyframes nvrSpin{to{transform:rotate(360deg)}}
+  @keyframes nvrSweep{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+  @media (prefers-reduced-motion:reduce){.nvr-load-pill .sp,.nvr-load.prep .nvr-load-line i::after{animation:none}}
   .nvr-empty-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#80878c;font-size:13px;text-align:center;padding:20px;line-height:1.55}
   .nvr-empty-stage b{color:#c9ced1;font-weight:650;font-size:14px}
 
@@ -399,6 +418,14 @@ export class ParkingNvrController {
     this._yaw = 0;
     this._pitch = 0;
     this._loadedKey = '';
+    // The two players live for the whole session and move into each new render. A player thrown away with
+    // its 20 MB part still attached is not freed for a long time, and after a dozen seeks the tab plays far below the chosen speed.
+    this._keptVideos = {};
+    this._loadToken = 0;
+    this._pending = null;   // a part being downloaded: { key, seekLocal, autoPlay }
+    this._seek = null;      // shown while a seek is not on screen yet: { target, phase: 'fetch'|'prep', prog }
+    this._mediaSeg = 0;     // the part whose frames are on screen
+    this._frameSec = null;  // clip time of the frame on screen
     this._thumbs = new Map();     // clip id -> object URL, or '' when unavailable
     this._thumbPending = new Set();
   }
@@ -443,7 +470,7 @@ export class ParkingNvrController {
     this._teardownPortal();
     cancelAnimationFrame(this._raf);
     this._raf = null;
-    this._revokeBlobs();
+    this._releaseVideos();
     this._dropPrefetch();
     for (const u of this._thumbs.values()) { if (u) { try { URL.revokeObjectURL(u); } catch {} } }
     this._thumbs.clear();
@@ -535,6 +562,32 @@ export class ParkingNvrController {
     this._blobUrls = [];
     this._wideBlobUrl = null;
     this._driverBlobUrl = null;
+  }
+
+  // Put the kept players in place of the empty ones a render just wrote, so playback and its loaded part carry on.
+  _adoptVideos() {
+    for (const id of ['nvrWideVid', 'nvrDriverVid']) {
+      const fresh = this.host.querySelector(`#${id}`);
+      const kept = this._keptVideos[id];
+      if (!fresh) continue;
+      if (!kept) { this._keptVideos[id] = fresh; continue; }
+      const style = fresh.getAttribute('style');
+      if (style) kept.setAttribute('style', style); else kept.removeAttribute('style');
+      fresh.replaceWith(kept);
+    }
+  }
+
+  _releaseVideos() {
+    for (const v of Object.values(this._keptVideos)) {
+      try { v.pause(); v.removeAttribute('src'); v.load(); } catch {}
+    }
+    this._keptVideos = {};
+    this._wideVideo = this._driverVideo = null;
+    this._loadToken++;
+    this._pending = null;
+    this._seek = null;
+    this._loadedKey = '';
+    this._revokeBlobs();
   }
 
   _stateSig(data) {
@@ -643,57 +696,141 @@ export class ParkingNvrController {
     const seg = bounds[segIdx];
     if (!seg) return;
     const key = `${clip.id}:${seg.index}`;
+    const token = ++this._loadToken;
     this.activeSegIdx = segIdx;
     if (this._loadedKey !== key || (!this._wideBlobUrl && !this._driverBlobUrl)) {
+      // Already downloading this part (a drag, or a render): only move where it will start.
+      if (this._pending?.key === key) {
+        Object.assign(this._pending, { seekLocal, autoPlay, token });
+        if (this._seek) this._seek.target = seg.start + seekLocal;
+        this._syncLoadDom();
+        return;
+      }
+      this._pending?.prog?.ctrl?.abort();   // a part nobody waits for any more
       this._loadedKey = key;
       this._revokeBlobs();
       // The next part was fetched while this one played, so switching does not wait for a download.
-      const pre = this._prefetch?.key === key ? this._prefetch.promise : null;
+      const pre = this._prefetch?.key === key ? this._prefetch : null;
       if (!pre) this._dropPrefetch(); else this._prefetch = null;
-      let urls = pre ? await pre : [null, null];
-      if (!urls[0] && !urls[1]) urls = await this._fetchSegment(clip, seg);
-      if (this._loadedKey !== key) { urls.forEach(u => u && URL.revokeObjectURL(u)); return; }
+      const prog = pre?.prog || { got: 0, total: 0 };
+      const pend = this._pending = { key, seekLocal, autoPlay, token, prog };
+      this._seek = { target: seg.start + seekLocal, phase: 'fetch', prog };
+      this._syncLoadDom();
+      let urls = pre ? await pre.promise : [null, null];
+      if (!urls[0] && !urls[1]) urls = await this._fetchSegment(clip, seg, prog);
+      if (this._pending === pend) this._pending = null;
+      // Superseded by a seek elsewhere (a seek within this part would have updated pend.token).
+      if (this._loadedKey !== key || pend.token !== this._loadToken) { urls.forEach(u => u && URL.revokeObjectURL(u)); return; }
       this._blobUrls.push(...urls.filter(Boolean));
       [this._wideBlobUrl, this._driverBlobUrl] = urls;
-    }
-    const attach = (v, url) => {
-      if (!v || !url) return;
+      ({ seekLocal, autoPlay } = pend);
+      if (!urls[0] && !urls[1]) {
+        this._seek = { target: seg.start + seekLocal, phase: 'error', prog };
+        this._syncLoadDom();
+        return;
+      }
+    } else if (token !== this._loadToken) return;
+    this._seek = { target: seg.start + seekLocal, phase: 'prep', prog: this._seek?.prog || { got: 0, total: 0 } };
+    this._syncLoadDom();
+    const want = Math.max(0.01, seekLocal);
+    const attach = (v, url) => new Promise(resolve => {
+      if (!v || !url) return resolve();
       v.preload = 'auto';
-      v.playbackRate = this.speed;
-      const go = () => {
-        v.playbackRate = this.speed;
-        try { v.currentTime = Math.max(0.01, seekLocal); } catch {}
+      // load() puts playbackRate back to defaultPlaybackRate, so both carry the speed.
+      v.defaultPlaybackRate = v.playbackRate = this.speed;
+      const settle = () => {
+        v.defaultPlaybackRate = v.playbackRate = this.speed;
         if (autoPlay) v.play().catch(() => {}); else v.pause();
+        resolve();
+      };
+      const go = () => {
+        if (Math.abs(v.currentTime - want) > 0.3) {
+          v.addEventListener('seeked', settle, { once: true });
+          try { v.currentTime = want; } catch { settle(); }
+        } else if (v.readyState >= 2) settle();
+        else v.addEventListener('loadeddata', settle, { once: true });
       };
       if (v.src !== url) {
-        v.onloadedmetadata = go;
-        v.onerror = () => { this.error = this.lang === 'en' ? `Video decode error (code ${v.error?.code || 'unknown'})` : `영상 디코딩 오류 (code ${v.error?.code || 'unknown'})`; };
+        v.onloadedmetadata = () => { v.onloadedmetadata = null; go(); };
+        v.onerror = () => { this.error = this.lang === 'en' ? `Video decode error (code ${v.error?.code || 'unknown'})` : `영상 디코딩 오류 (code ${v.error?.code || 'unknown'})`; resolve(); };
         v.src = url;
         v.load();
       } else go();
-    };
-    attach(this._wideVideo, this._wideBlobUrl);
-    attach(this._driverVideo, this._driverBlobUrl);
+    });
+    await Promise.race([
+      Promise.all([attach(this._wideVideo, this._wideBlobUrl), attach(this._driverVideo, this._driverBlobUrl)]),
+      new Promise(r => setTimeout(r, 10000)),
+    ]);
+    if (token !== this._loadToken) return;
+    // The new frame is on screen now: from here the time shown is the frame's own.
+    this._seek = null;
+    this._mediaSeg = segIdx;
+    const primary = this._wideVideo || this._driverVideo;
+    this.playheadSec = this._frameSec = seg.start + (primary ? primary.currentTime : want);
+    this._syncLoadDom();
+    this._syncScrubberDom();
+  }
+
+  // Loading cover over the picture: which time is coming, and how much of its part has arrived.
+  _syncLoadDom() {
+    if (this._loadRaf) return;
+    this._loadRaf = requestAnimationFrame(() => {
+      this._loadRaf = null;
+      const el = this._activeMonitor()?.querySelector('#nvrLoad');
+      if (!el) return;
+      const s = this._seek;
+      el.classList.toggle('on', Boolean(s));
+      if (!s) return;
+      const ko = this.lang !== 'en';
+      const wall = this._wallAt(this._currentClip(), s.target);
+      const at = wall ? hhmmss(wall) : fmtHMS(s.target);
+      const p = s.prog || { got: 0, total: 0 };
+      const fetching = s.phase === 'fetch';
+      const failed = s.phase === 'error';
+      const pct = failed ? 0 : fetching ? (p.total ? Math.min(99, Math.round((p.got / p.total) * 100)) : 0) : 100;
+      el.classList.toggle('err', failed);
+      el.classList.toggle('prep', !failed && !fetching);
+      const word = failed ? (ko ? '불러오지 못함' : 'could not load') : fetching ? (ko ? '불러오는 중' : 'loading') : (ko ? '준비 중' : 'preparing');
+      el.querySelector('b').textContent = at;
+      el.querySelector('em').textContent = fetching && p.total ? `${word} · ${pct}%` : word;
+      el.querySelector('.nvr-load-line i').style.width = `${failed ? 100 : pct}%`;
+    });
   }
 
   // Fetch the next part only while playing and within ~20 real seconds of this part's end
   // (at 16x that is almost at once; at 1x only the last 20 s), so browsing or stopping wastes little data.
   _maybePrefetch(clip, bounds, video) {
-    if (!this.isPlaying || !video || !Number.isFinite(video.duration)) return;
-    const next = bounds[this.activeSegIdx + 1];
+    if (!this.isPlaying || this._seek || !video || !Number.isFinite(video.duration)) return;
+    const next = bounds[this._mediaSeg + 1];
     if (!next || this._prefetch?.key === `${clip.id}:${next.index}`) return;
     const leftReal = (video.duration - video.currentTime) / Math.max(0.25, this.speed || 1);
     if (leftReal > 20) return;
     this._dropPrefetch();
-    this._prefetch = { key: `${clip.id}:${next.index}`, promise: this._fetchSegment(clip, next) };
+    const prog = { got: 0, total: 0 };
+    this._prefetch = { key: `${clip.id}:${next.index}`, prog, promise: this._fetchSegment(clip, next, prog) };
   }
 
-  async _fetchSegment(clip, seg) {
+  // prog collects bytes received / expected for both cameras, for the loading cover.
+  async _fetchSegment(clip, seg, prog = { got: 0, total: 0 }) {
     const id = encodeURIComponent(this.entryId);
+    prog.ctrl = prog.ctrl || new AbortController();
     const one = async cam => {
       try {
-        const res = await this.card._hass.fetchWithAuth(`/api/carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(clip.id)}/media/${cam}/${seg.index}`);
-        return res.ok ? URL.createObjectURL(await res.blob()) : null;
+        const res = await this.card._hass.fetchWithAuth(`/api/carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(clip.id)}/media/${cam}/${seg.index}`, { signal: prog.ctrl.signal });
+        if (!res.ok) return null;
+        const len = Number(res.headers.get('content-length')) || 0;
+        prog.total += len;
+        if (!res.body || !len) { const b = await res.blob(); prog.got += b.size; this._syncLoadDom(); return URL.createObjectURL(b); }
+        const reader = res.body.getReader();
+        const parts = [];
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          parts.push(value);
+          prog.got += value.length;
+          this._syncLoadDom();
+        }
+        return URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }));
       } catch { return null; }
     };
     return Promise.all([seg.has_wide ? one('wide') : null, seg.has_driver ? one('driver') : null]);
@@ -702,6 +839,7 @@ export class ParkingNvrController {
   _dropPrefetch() {
     const p = this._prefetch;
     this._prefetch = null;
+    p?.prog?.ctrl?.abort();
     p?.promise.then(urls => urls.forEach(u => u && URL.revokeObjectURL(u)));
   }
 
@@ -715,6 +853,7 @@ export class ParkingNvrController {
     this.playheadSec = clamped;
     let idx = bounds.findIndex(b => clamped < b.end);
     if (idx === -1) idx = bounds.length - 1;
+    this._syncScrubberDom();
     await this._loadSegmentMedia(clip, idx, Math.max(0, clamped - bounds[idx].start), autoPlay);
     this._syncScrubberDom();
   }
@@ -739,8 +878,10 @@ export class ParkingNvrController {
     if (txt) txt.textContent = wall ? hhmmss(wall) : fmtHMS(this.playheadSec);
     const el = scope.querySelector('#nvrElapsedText');
     if (el) el.textContent = `${fmtHMS(this.playheadSec)} / ${fmtHMS(dur)}`;
+    // The corner time belongs to the frame on screen, not to where the playhead was dropped.
+    const frameWall = this._wallAt(clip, this._frameSec ?? this.playheadSec);
     const osd = scope.querySelector('#nvrOsdTime');
-    if (osd && wall) osd.textContent = `${dayKey(wall)} ${hhmmss(wall)}`;
+    if (osd && frameWall) osd.textContent = `${dayKey(frameWall)} ${hhmmss(frameWall)}`;
   }
 
   async _start360Loop(canvas) {
@@ -881,6 +1022,7 @@ export class ParkingNvrController {
     const dur = Math.max(1, Number(clip?.duration_s || 1));
     const pct = Math.min(100, (this.playheadSec / dur) * 100);
     const wall = clip ? this._wallAt(clip, this.playheadSec) : null;
+    const frameWall = clip ? this._wallAt(clip, this._frameSec ?? this.playheadSec) : null;
     const gaps = (clip?.gaps || []).map(g => `<div class="nvr-tl-gap" style="left:${Math.min(99, (Number(g.at_s || 0) / dur) * 100)}%;width:${Math.max(0.3, (Number(g.dur_s || 20) / dur) * 100)}%"></div>`).join('');
     const endCap = clip?.end_reason === 'poweroff' ? '<div class="nvr-tl-end"></div>' : '';
     const camName = c => c === 'front' ? (ko ? '전방' : 'Front') : (ko ? '실내' : 'Cabin');
@@ -946,8 +1088,9 @@ export class ParkingNvrController {
             </div>
             <div class="nvr-viewport ${this.enable360 ? 'draggable' : ''}" id="nvrViewport">
               ${viewport}
-              ${clip && wall ? `<div class="nvr-osd tl" id="nvrOsdTime">${dayKey(wall)} ${hhmmss(wall)}</div>` : ''}
+              ${clip && frameWall ? `<div class="nvr-osd tl" id="nvrOsdTime">${dayKey(frameWall)} ${hhmmss(frameWall)}</div>` : ''}
               ${clip && this.speed !== 1 ? `<div class="nvr-osd tr">${this.speed}×</div>` : ''}
+              ${clip ? `<div class="nvr-load${this._seek ? ' on' : ''}" id="nvrLoad" role="status" aria-live="polite"><div class="nvr-load-pill"><span class="sp"></span><b></b><em></em></div><div class="nvr-load-line"><i></i></div></div>` : ''}
             </div>
             ${clip ? `
             <div class="nvr-transport-wrap">
@@ -1018,6 +1161,7 @@ export class ParkingNvrController {
     `;
     if (st) this._entered = true;
     if (st?.move?.state === 'running' && !this._moveTick) this._moveTick = setTimeout(() => { this._moveTick = null; if (this.rootEl?.isConnected) this.refresh(true); }, 1000);
+    if (clip) this._adoptVideos(); else if (Object.keys(this._keptVideos).length) this._releaseVideos();
     this._bindEvents(clip);
     this._loadThumbs();
     if (wasFullscreen) this.setFullscreen(true);
@@ -1243,6 +1387,12 @@ export class ParkingNvrController {
     this.selectedClipId = id;
     this.playheadSec = 0;
     this.activeSegIdx = 0;
+    this._pending?.prog?.ctrl?.abort();
+    this._pending = null;
+    this._seek = null;
+    this._frameSec = null;
+    this._mediaSeg = 0;
+    this._loadToken++;
     this._loadedKey = '';
     this.isPlaying = true;
     this.confirmDelId = null;
@@ -1327,7 +1477,7 @@ export class ParkingNvrController {
     });
     on('[data-nvr="speed"]', (e, s) => {
       this.speed = Number(s.value);
-      for (const v of [this._wideVideo, this._driverVideo]) if (v) v.playbackRate = this.speed;
+      for (const v of [this._wideVideo, this._driverVideo]) if (v) v.defaultPlaybackRate = v.playbackRate = this.speed;
       this.render();
     }, 'change');
     on('[data-nvr="filter"]', (e, s) => { this.filter = s.value; this.render(); }, 'change');
@@ -1374,7 +1524,7 @@ export class ParkingNvrController {
           this.state = res;
           this.confirmDelId = null;
           const t = this._thumbs.get(clipId); if (t) URL.revokeObjectURL(t); this._thumbs.delete(clipId);
-          if (this.selectedClipId === clipId) { this.selectedClipId = res.clips?.[0]?.id || null; this._loadedKey = ''; this.playheadSec = 0; }
+          if (this.selectedClipId === clipId) { this.selectedClipId = res.clips?.[0]?.id || null; this._loadedKey = ''; this.playheadSec = 0; this._frameSec = null; this._seek = null; this._loadToken++; }
           this.render();
         }
       } catch (err) {
@@ -1392,27 +1542,44 @@ export class ParkingNvrController {
     const bounds = this._segBounds(clip);
     const primary = this._wideVideo || this._driverVideo;
     if (primary) {
+      // The other player only matters for 'ended'/'timeupdate' when it is the primary one.
+      const other = primary === this._wideVideo ? this._driverVideo : this._wideVideo;
+      if (other) other.ontimeupdate = other.onended = null;
       primary.ontimeupdate = () => {
-        const b = bounds[this.activeSegIdx];
+        // While a seek is loading, the old part may still be playing: its time is not the new position.
+        if (this._seek) return;
+        const b = bounds[this._mediaSeg];
         if (!b) return;
-        this.playheadSec = b.start + primary.currentTime;
+        this.playheadSec = this._frameSec = b.start + primary.currentTime;
         this._syncScrubberDom();
         this._maybePrefetch(clip, bounds, primary);
       };
       primary.onended = () => {
-        if (this.activeSegIdx + 1 < bounds.length) this._loadSegmentMedia(clip, this.activeSegIdx + 1, 0, true);
+        if (this._seek) return;
+        if (this._mediaSeg + 1 < bounds.length) this._loadSegmentMedia(clip, this._mediaSeg + 1, 0, true);
         else { this.isPlaying = false; this.render(); }
       };
     }
     if (this.enable360) this._start360Loop(h.querySelector('#nvr360Canvas'));
     else cancelAnimationFrame(this._raf);
-    this.seekGlobal(this.playheadSec, this.isPlaying);
+    // A re-render keeps the players and what they hold: carry on instead of loading the part again.
+    const sameClip = this._loadedKey.startsWith(`${clip.id}:`);
+    const holding = primary?.src && (this._wideBlobUrl || this._driverBlobUrl) && sameClip;
+    if (this._seek && this._seek.phase !== 'error' && sameClip) this._syncLoadDom();
+    else if (holding && !this._seek) {
+      for (const v of [this._wideVideo, this._driverVideo]) {
+        if (!v?.src) continue;
+        v.defaultPlaybackRate = v.playbackRate = this.speed;
+        if (this.isPlaying) v.play().catch(() => {}); else v.pause();
+      }
+      this._syncScrubberDom();
+    } else this.seekGlobal(this.playheadSec, this.isPlaying);
 
     on('[data-nvr="play-toggle"]', () => {
       this.isPlaying = !this.isPlaying;
       for (const v of [this._wideVideo, this._driverVideo]) {
         if (!v || !v.src) continue;
-        v.playbackRate = this.speed;
+        v.defaultPlaybackRate = v.playbackRate = this.speed;
         if (this.isPlaying) v.play().catch(() => {}); else v.pause();
       }
       const btn = h.querySelector('[data-nvr="play-toggle"]');
