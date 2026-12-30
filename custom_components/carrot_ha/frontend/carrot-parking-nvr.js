@@ -15,9 +15,10 @@ const dependencyURL = name => {
   return url.href;
 };
 
-// Folder explorer for the save location. HA does not serve folder lists yet (storage/roots, browse,
-// mkdir, discover, mount), so it stays off and the NAS path is typed; the preview turns it on.
-const FOLDER_PICKER = Boolean(globalThis.__carrotFolderPicker);
+// Folder explorer for the save location (HA serves storage/roots, browse and mkdir). Finding and
+// mounting a NAS from here (storage/discover, mount) is not built in HA yet; the preview turns it on.
+const FOLDER_PICKER = true;
+const NAS_DISCOVERY = Boolean(globalThis.__carrotNasDiscovery);
 
 const PRESETS = [
   { id: 1800, ko: '30분', en: '30m' },
@@ -1016,8 +1017,8 @@ export class ParkingNvrController {
             <span class="nvr-loc-ic">${nas ? I.nasbox : I.hdd}</span>
             <span class="nvr-loc-txt"><b>${esc(r.name)}</b><small>${esc(r.server ? `${r.server}${r.share ? ' · ' + r.share : ''}` : r.path)}</small></span>
             <em>${r.free_bytes != null ? `${fmtSize(r.free_bytes)} ${ko ? '남음' : 'free'}` : ''}</em>${I.chevR}
-          </button>`).join('') || `<div class="nvr-pick-empty">${nas ? (ko ? 'HA에 연결된 NAS가 없습니다.' : 'No NAS is connected to HA.') : (ko ? '사용할 수 있는 저장 공간이 없습니다.' : 'No storage available.')}</div>`}</div>
-        ${nas ? `
+          </button>`).join('') || `<div class="nvr-pick-empty">${nas ? (NAS_DISCOVERY ? (ko ? 'HA에 연결된 NAS가 없습니다.' : 'No NAS is connected to HA.') : (ko ? 'HA에 연결된 NAS가 없습니다. HA 설정 › 시스템 › 저장소에서 추가하세요.' : 'No NAS is connected to HA. Add one in Settings › System › Storage.')) : (ko ? '사용할 수 있는 저장 공간이 없습니다.' : 'No storage available.')}</div>`}</div>
+        ${nas && NAS_DISCOVERY ? `
         <div class="nvr-pick-sec">${ko ? '같은 네트워크에서 찾은 NAS' : 'Found on your network'}${pk.scanning ? `<span class="nvr-pick-spin">${ko ? '찾는 중…' : 'Searching…'}</span>` : ''}</div>
         <div class="nvr-pick-list">${(pk.found || []).map(f => `
           <div class="nvr-pick-item static">
@@ -1079,7 +1080,7 @@ export class ParkingNvrController {
       if (pk.step === 'roots') {
         const r = await this._apiGet(`/storage/roots?target=${pk.target}`);
         Object.assign(pk, { roots: r.roots || [] });
-        if (pk.target === 'nas' && !pk.found) this._pickScan();
+        if (NAS_DISCOVERY && pk.target === 'nas' && !pk.found) this._pickScan();
       } else if (pk.step === 'folder') {
         const r = await this._apiGet(`/storage/browse?target=${pk.target}&path=${encodeURIComponent(pk.path)}`);
         Object.assign(pk, { path: r.path, dirs: r.dirs || [], crumbs: r.crumbs || [] });

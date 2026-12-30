@@ -9,6 +9,8 @@ import zipfile
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 
+from . import parking_storage
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -219,6 +221,86 @@ class ParkingRecordingDownloadView(HomeAssistantView):
         )
 
 
+def _require_admin(request) -> None:
+    user = request.get("hass_user")
+    if user is None or not user.is_admin:
+        raise web.HTTPForbidden(text="Administrator access required")
+
+
+class ParkingStorageRootsView(HomeAssistantView):
+    url = "/api/carrot_ha/v1/parking_recordings/{entry_id}/storage/roots"
+    name = "api:carrot_ha:parking_recordings_storage_roots"
+    requires_auth = True
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def get(self, request, entry_id):
+        _require_admin(request)
+        _resolve_recorder(self.hass, entry_id)
+        try:
+            result = await self.hass.async_add_executor_job(parking_storage.roots, request.query.get("target", "local"))
+        except (ValueError, OSError) as err:
+            return web.json_response({"error": str(err)}, status=400)
+        return web.json_response({"roots": result})
+
+
+class ParkingStorageBrowseView(HomeAssistantView):
+    url = "/api/carrot_ha/v1/parking_recordings/{entry_id}/storage/browse"
+    name = "api:carrot_ha:parking_recordings_storage_browse"
+    requires_auth = True
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def get(self, request, entry_id):
+        _require_admin(request)
+        _resolve_recorder(self.hass, entry_id)
+        try:
+            result = await self.hass.async_add_executor_job(
+                parking_storage.browse, request.query.get("target", "local"), request.query.get("path", ""))
+        except (ValueError, OSError) as err:
+            return web.json_response({"error": str(err) if isinstance(err, ValueError) else "폴더를 읽지 못했습니다."}, status=400)
+        return web.json_response(result)
+
+
+class ParkingStorageMkdirView(HomeAssistantView):
+    url = "/api/carrot_ha/v1/parking_recordings/{entry_id}/storage/mkdir"
+    name = "api:carrot_ha:parking_recordings_storage_mkdir"
+    requires_auth = True
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def post(self, request, entry_id):
+        _require_admin(request)
+        _resolve_recorder(self.hass, entry_id)
+        try:
+            body = await request.json()
+            if not isinstance(body, dict):
+                raise ValueError("잘못된 요청입니다.")
+            result = await self.hass.async_add_executor_job(
+                parking_storage.mkdir, body.get("target", "local"), body.get("path", ""), body.get("name", ""))
+        except ValueError as err:
+            return web.json_response({"error": str(err)}, status=400)
+        except OSError:
+            return web.json_response({"error": "폴더를 만들지 못했습니다."}, status=400)
+        return web.json_response(result)
+
+
+class ParkingStorageDiscoverView(HomeAssistantView):
+    """NAS discovery and mounting are not built yet; the explorer hides that section."""
+    url = "/api/carrot_ha/v1/parking_recordings/{entry_id}/storage/discover"
+    name = "api:carrot_ha:parking_recordings_storage_discover"
+    requires_auth = True
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def get(self, request, entry_id):
+        return web.json_response({"found": [], "supported": False})
+
+
 def register_parking_recorder_views(hass) -> None:
     hass.http.register_view(ParkingRecordingsStateView(hass))
     hass.http.register_view(ParkingRecordingsStartView(hass))
@@ -229,3 +311,7 @@ def register_parking_recorder_views(hass) -> None:
     hass.http.register_view(ParkingRecordingMediaView(hass))
     hass.http.register_view(ParkingRecordingThumbnailView(hass))
     hass.http.register_view(ParkingRecordingDownloadView(hass))
+    hass.http.register_view(ParkingStorageRootsView(hass))
+    hass.http.register_view(ParkingStorageBrowseView(hass))
+    hass.http.register_view(ParkingStorageMkdirView(hass))
+    hass.http.register_view(ParkingStorageDiscoverView(hass))
