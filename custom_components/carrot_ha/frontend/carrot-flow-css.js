@@ -343,6 +343,59 @@ const FLOW = String.raw`
   @V .o-strip{gap:0 24px}
   @V .o-strip .o-cell+.o-cell{border-left:1px solid color-mix(in srgb,var(--o-ink) 9%,transparent)!important;padding-left:24px}
 }
+/* Trip row: distance and duration on the left; battery (start -> end) and efficiency stacked on the right, with icons. */
+@V .o-row.o-trip{grid-template-columns:22px minmax(0,1fr) auto;grid-template-areas:"rail left right";gap:0 12px;padding:8px 10px 8px 6px;border-radius:12px;align-items:center}
+@V .o-row.o-trip.selected{background:color-mix(in srgb,var(--o-ink) 4.5%,transparent)}
+@V .o-row.o-trip .o-rail i{top:7px}
+@V .o-row.o-trip .o-rail::before{top:-8px;bottom:-8px}
+@V .o-row.o-trip:first-child .o-rail::before{top:12px}
+@V .o-row.o-trip:last-child .o-rail::before{bottom:calc(100% - 12px)}
+@V .o-rc-left{grid-area:left;display:grid;gap:1px;min-width:0}
+@V .o-rv-dist{font-size:18px;font-weight:600;letter-spacing:-.025em;color:var(--o-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+@V .o-rv-dist small{margin-left:2px;font-size:11px;font-weight:500;color:var(--o-muted)}
+@V .o-row.selected .o-rv-dist{color:var(--o-accent)}
+@V .o-rc-dur{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--o-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+@V .o-rc-dur .o-merge{margin-left:4px}
+@V .o-rc-right{grid-area:right;display:grid;gap:2px;justify-items:end}
+@V .o-rc-stat{display:flex;align-items:center;gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--o-muted)}
+@V .o-rc-stat b{font-size:13px;font-weight:600;color:var(--o-ink)}
+@V .o-rc-stat small{margin-left:-2px;font-size:10.5px;font-weight:500}
+@V .o-rc-stat.gain b{color:#22b573}
+@V .o-rc-stat.trip-missing,@V .o-rc-stat.trip-missing b{color:#e5484d}
+@V .o-row.o-trip svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+@V .o-row.o-trip svg .f{fill:currentColor;stroke:none}
+@V .o-row.o-trip svg .f.low{fill:#e5484d}
+@V .o-rc-dur svg{width:12px!important;height:12px!important}
+/* Compact day picker: same three lines, smaller. */
+@V .o-day{gap:1px;padding:6px 0;border-radius:11px}
+@V .o-day small{font-size:10px}
+@V .o-day b{font-size:16px;line-height:1.15}
+@V .o-day span{font-size:9.5px}
+@V .o-day em{top:2px;right:3px}
+@V .o-days{margin-bottom:12px}
+/* Compact summary row: four small figures in one tinted band (trip under the map, charge at the bottom). */
+@V .o-strip.o-mini{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:11px 0;border-radius:16px!important;background:color-mix(in srgb,var(--o-ink) 5%,transparent)!important}
+@V .o-strip.o-mini .o-cell{gap:3px;padding:0 12px!important;border-left:0!important}
+@V .o-strip.o-mini .o-cell+.o-cell{border-left:1px solid color-mix(in srgb,var(--o-ink) 10%,transparent)!important}
+@V .o-strip.o-mini .o-cell .o-label{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@V .o-strip.o-mini .o-cell strong{font-size:17px;font-weight:600;letter-spacing:-.02em}
+@V .o-strip.o-mini .o-cell strong small{font-size:10.5px}
+@V .o-strip.o-mini .o-hint{font-size:10px;line-height:1.2}
+@V .o-mapcard>.o-strip.o-mini{margin-top:14px}
+@V .o-charge-grid+.o-strip.o-mini{margin-top:40px}
+@container (max-width:640px){
+  @V .o-mapcard>.o-strip.o-mini{grid-template-columns:1.12fr 1.08fr 1fr .8fr}
+  @V .o-strip.o-mini .o-cell{padding:0 7px!important}
+  @V .o-strip.o-mini .o-cell:first-child{padding-left:11px!important}
+  @V .o-strip.o-mini .o-cell strong{font-size:14.5px;gap:2px}
+  @V .o-strip.o-mini .o-cell strong small{font-size:10px}
+  @V .o-charge-grid+.o-strip.o-mini .o-cell strong{font-size:14px}
+  @V .o-strip.o-mini .o-cell .o-label{font-size:10.5px}
+  /* Tighter vertical rhythm so trip and charge pages scroll less. */
+  @V .o-trips-grid,@V .o-charge-grid{gap:32px;margin-top:0}
+  @V .o-charge-grid+.o-strip.o-mini{margin-top:28px}
+  @V .o-foot{margin-top:28px}
+}
 `;
 
 /* ============ D. SPLIT — a solid colour block for the car, data on the other half ============ */

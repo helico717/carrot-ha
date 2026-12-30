@@ -100,6 +100,10 @@ const metric = (label,value,unit,ico,sub='',cls='') => `<div class="metric ${cls
 // --- rebuilt view primitives ---
 const OV_TABS=[['overview','My car','car-electric'],['trips','Trips','map-marker-path'],['parking','Location','map-marker-radius'],['charge','Charging','ev-station'],['vehicle','Parking Rec','cctv']];
 const cell=(label,value,unit='',sub='',cls='')=>`<div class="o-cell ${cls}"><span class="o-label">${label}</span><strong>${esc(value)}${unit?`<small>${esc(unit)}</small>`:''}</strong>${sub?`<span class="o-hint">${esc(sub)}</span>`:''}</div>`;
+// Trip row icons: duration, battery (fill = level the trip ended at), efficiency.
+const TRIP_IC_CLOCK='<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/></svg>';
+const TRIP_IC_EFF='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 11.5l2.6-3.4"/></svg>';
+const tripBatteryIcon=end=>{const w=end==null?0:Math.max(0.6,Math.min(8.1,8.1*end/100));return `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4.5" width="11.5" height="7" rx="1.6"/><path d="M14.5 6.8v2.4"/><rect class="f${end!=null&&end<=15?' low':''}" x="3.2" y="6.2" width="${w.toFixed(2)}" height="3.6" rx=".6"/></svg>`;};
 const MEMO_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8.5 13h7M8.5 16.5h4.5"/></svg>';
 const MEMO_EDIT_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
 const MEMO_PLUS_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -603,7 +607,7 @@ class CarrotDashboard extends HTMLElement {
         if (totalKwh == null) totalKwh = hasCharges ? Math.round((sSum + fSum) * 10) / 10 : 0.0;
       }
       const splitTotal=(slowKwh||0)+(fastKwh||0);const slowPct=splitTotal>0?(slowKwh||0)/splitTotal*100:0;
-      return `<section class="o-strip">${cell('Charged this month',n(totalKwh),'kWh')}${cell('Charging cost this month',n(costKrw,0),'KRW',chargeCostLabel(v.charge_cost_totals,true))}${cell('Slow charging',n(slowKwh),'kWh')}${cell('Fast charging',n(fastKwh),'kWh')}</section><div class="o-charge-grid">${this.batteryHistory()}${this.chargeHistory()}</div>`;
+      return `<div class="o-charge-grid">${this.batteryHistory()}${this.chargeHistory()}</div><section class="o-strip o-mini">${cell('Charged this month',n(totalKwh),'kWh')}${cell('Cost this month',n(costKrw,0),'KRW')}${cell('Slow charging',n(slowKwh),'kWh')}${cell('Fast charging',n(fastKwh),'kWh')}</section>`;
     }
     const isSpecificTrip=isTrip&&this.selected!==null&&Boolean(this.trips[this.selected]);
     const curTrip=isSpecificTrip?(this.trips[this.selected]?.data||{}):{};
@@ -666,12 +670,12 @@ class CarrotDashboard extends HTMLElement {
       :`${estimates.length} estimated sections`} · not counted in distance</span></div>`:'';
     const routeCaption=isTrip
       ?(isSpecificTrip
-          ?`<div class="legend"><span>Slow · 0 km/h</span><i class="gradient"></i><span>Fast · ${n(this.maxSpeed(curTrip.route),0)} km/h</span></div><div class="sub">${time(curTrip.started_at)} → ${time(curTrip.ended_at)} · <span class="legend-dot start"></span>Start · <span class="legend-dot end"></span>Arrival · <span class="legend-dot both"></span>Same location</div>`
+          ?`<div class="sub"><span class="legend-dot start"></span>Start · <span class="legend-dot end"></span>Arrival · <span class="legend-dot both"></span>Same location</div>`
           :`<div class="sub">${dayTrips.length?'<span class="legend-dot start"></span>Start · <span class="legend-dot end"></span>Arrival · <span class="legend-dot both"></span>Same location':'No trips recorded for this date'}</div>`
         )
       :`<b>${v.parking_latitude!=null?`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`:'Waiting for location'}</b><div class="sub">Last parking location or trip destination</div>`;
 
-    return `<section class="o-strip">${tiles}</section><div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}${estNote}</div></section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'en'):''}`;
+    return `<div class="o-trips-grid"><section class="o-mapcard"><div class="o-map-head"><h2>${panelTitle}</h2><span>${panelTime}</span></div><div class="map"></div><div class="o-map-cap">${routeCaption}${estNote}</div>${tiles?`<section class="o-strip o-mini">${tiles}</section>`:''}</section>${this.tripHistory(isTrip)}</div>${isTrip?assistPanelHtml(this,'en'):''}`;
   }
   // Parking recording tab: the NVR module renders into this host (see mountParkingNvr).
   vehicleStatusView(){
@@ -806,12 +810,13 @@ class CarrotDashboard extends HTMLElement {
         const usedStr = drain > 0 ? `${drain}% used` : (drain < 0 ? `+${Math.abs(drain)}% regen` : '0% used');
         const isSel = isTrip && i === this.selected;
         const eff = tripDisplayEfficiency(ed, capacity);
-        const lo = Math.min(startSoc ?? 0, endSoc ?? 0), hi = Math.max(startSoc ?? 0, endSoc ?? 0);
-        const socHtml = drain == null
-          ? `<span class="o-missing trip-soc trip-missing">No battery record</span>`
-          : `<span class="o-soc-text">${startSoc}% → ${endSoc}%</span><span class="o-use ${drain < 0 ? 'gain' : ''}">${esc(usedStr)}</span>`;
         const merged = (ed.merged && ed.merge_count > 1) ? `<span class="o-merge">${ed.merge_count} merged</span>` : '';
-        return `<div class="o-row sleek-trip-card ${isSel ? 'selected' : ''}" data-trip="${i}" role="button" tabindex="0" aria-pressed="${isSel}"><span class="o-rail" aria-hidden="true"><i></i></span><div class="o-row-time"><b>${timeOnly(ed.started_at || e.observed_at, currentTz)}</b>${durText ? `<span class="o-dur">${durText}</span>` : ''}${merged}</div><div class="o-row-dist">${n((ed.distance_m || 0) / 1000, 2)}<small>km</small></div><div class="o-row-meta">${socHtml}</div><div class="o-row-eff">${eff == null ? '' : `${n(eff, 1)}<small>km/kWh</small>`}</div></div>`;
+        const clock = timeOnly(ed.started_at || e.observed_at, currentTz);
+        const battTitle = drain == null ? 'No battery record' : `Battery ${startSoc}% → ${endSoc}% (${usedStr})`;
+        return `<div class="o-row sleek-trip-card o-trip ${isSel ? 'selected' : ''}" data-trip="${i}" role="button" tabindex="0" aria-pressed="${isSel}" title="Start ${esc(clock)}"><span class="o-rail" aria-hidden="true"><i></i></span>`
+          + `<div class="o-rc-left"><b class="o-rv-dist">${n((ed.distance_m || 0) / 1000, 2)}<small>km</small></b><span class="o-rc-dur">${TRIP_IC_CLOCK}${esc(durText || '—')}${merged}</span></div>`
+          + `<div class="o-rc-right"><span class="o-rc-stat${drain == null ? ' trip-soc trip-missing' : drain < 0 ? ' gain' : ''}" title="${esc(battTitle)}">${tripBatteryIcon(endSoc)}<b>${drain == null ? 'No record' : `${startSoc} → ${endSoc}%`}</b></span>`
+          + `<span class="o-rc-stat" title="Trip efficiency">${TRIP_IC_EFF}<b>${eff == null ? '—' : n(eff, 1)}</b><small>km/kWh</small></span></div></div>`;
       }).join('');
     }
     const paginationHtml = totalItems ? `<button type="button" class="o-more" data-trips-more aria-expanded="${this._tripsOpen ? 'true' : 'false'}" ${this._tripsOpen ? '' : 'hidden'}><span>${this._tripsOpen ? 'Collapse' : `Show all · ${totalItems} trips`}</span>${chevron(this._tripsOpen ? 'up' : 'down')}</button>` : '';
@@ -819,7 +824,7 @@ class CarrotDashboard extends HTMLElement {
     const isMergeActive = this._mergeTripsEnabled !== false;
     const hasMergedTrips = dayIndices.some(i => this.trips[i]?.data?.merged);
     const mergeSubText = isMergeActive ? (hasMergedTrips ? 'Trips within 30 min merged' : '') : 'Showing each trip';
-    return `<section class="o-panel o-trips"><div class="o-panel-head"><h2>Recent trips</h2><span>Last 7 days</span></div><div class="o-days">${daysHtml}</div>${selected ? `<div class="o-tl"><div class="o-tl-head"><div><strong>${dayTitle(selected.key)} · ${dayIndices.length} trips</strong>${mergeSubText ? `<small>${mergeSubText}</small>` : ''}</div><button class="o-toggle ${isMergeActive ? '' : 'off'}" id="btnToggleTripMerge" title="Merge trips within 30 minutes on/off">${isMergeActive ? 'Merge ≤30 min' : 'Split'}</button></div><div class="o-tl-rail">${timelineSegmentsHtml}</div><div class="o-tl-scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div><div class="o-list ${this._tripsOpen ? 'is-open' : ''}">${cardsHtml}</div>${paginationHtml}` : `<div class="empty">Select a date to see its trips.</div>`}</section>`;
+    return `<section class="o-panel o-trips"><div class="o-panel-head"><h2>Recent trips</h2><span>Last 7 days</span></div><div class="o-days">${daysHtml}</div>${selected ? `<div class="o-tl"><div class="o-tl-head"><div>${mergeSubText ? `<small>${mergeSubText}</small>` : ''}</div><button class="o-toggle ${isMergeActive ? '' : 'off'}" id="btnToggleTripMerge" title="Merge trips within 30 minutes on/off">${isMergeActive ? 'Merge ≤30 min' : 'Split'}</button></div><div class="o-tl-rail">${timelineSegmentsHtml}</div><div class="o-tl-scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div><div class="o-list ${this._tripsOpen ? 'is-open' : ''}">${cardsHtml}</div>${paginationHtml}` : `<div class="empty">Select a date to see its trips.</div>`}</section>`;
   }
   overview(v){
     const tz = this._hass?.config?.time_zone;

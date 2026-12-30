@@ -264,12 +264,12 @@ export function assistPanelHtml(card, lang = 'ko', now = new Date()) {
   }).join('');
   let best;
   if (scope === 'all') {
-    const l = all.longest_streak, ld = l ? ymd(new Date(l.start_at), tz) : null;
-    best = `<div class="as-best"><div><small>${t.longest}</small><b>${l ? km(l.distance_m, 1, L) : '—'}<i>${l ? 'km' : ''}</i></b></div><p>${l ? `${esc(dayLabel(ld, lang))} ${clock(l.start_at, tz)} → ${clock(l.end_at, tz)}${l.broken_by_gap ? t.gap : ''}` : t.noStreak}${all.disengagements ? t.diseng(all.disengagements) : ''}</p></div>`;
+    const l = all.longest_streak;
+    best = `<div class="as-best"><div><small>${t.longest}</small><b>${l ? km(l.distance_m, 1, L) : '—'}<i>${l ? 'km' : ''}</i></b></div>${l ? '' : `<p>${t.noStreak}</p>`}</div>`;
   } else {
     const ls = dayS?.longest_streak;
     best = !dRow ? `<div class="as-best"><div><small>${esc(t.dayLongest(dayLabel(sel, lang)))}</small><b>—</b></div><p>${t.noDayTrips}</p></div>`
-      : `<div class="as-best"><div><small>${esc(t.dayLongest(dayLabel(sel, lang)))}</small><b>${ls ? km(ls.distance_m, 1, L) : '—'}<i>${ls ? 'km' : ''}</i></b></div><p>${dayS ? (ls ? `${clock(ls.start_at, tz)} → ${clock(ls.end_at, tz)}${ls.broken_by_gap ? t.gap : ''}` : t.noStreak) + (dayS.disengagements ? t.diseng(dayS.disengagements) : '') : t.loading}</p></div>`;
+      : `<div class="as-best"><div><small>${esc(t.dayLongest(dayLabel(sel, lang)))}</small><b>${ls ? km(ls.distance_m, 1, L) : '—'}<i>${ls ? 'km' : ''}</i></b></div>${!dayS ? `<p>${t.loading}</p>` : ls ? '' : `<p>${t.noStreak}</p>`}</div>`;
   }
   const kmv = x => x == null ? '—' : `${km(x, 1, L)} km`;
   return `<style>${ASSIST_CSS}</style><section class="panel assist">${head('')}
