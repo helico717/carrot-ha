@@ -41,10 +41,18 @@ export default class CarrotWebLogsCard extends CarrotLogsCard {
 
   // Called when a session is ready and again when it is renewed; the page is opened only once.
   _send() {
-    if (!this._session || this.shadowRoot.querySelector('iframe')) return;
+    if (!this._session) return;
+    if (this.shadowRoot.querySelector('iframe')) { if (!this._session.modern) super._send(); return; }
     const frame = document.createElement('iframe');
     frame.title = '주행 로그';
     frame.allow = 'fullscreen';
+    if (!this._session.modern) {
+      // HA still runs the code from before this page (it needs a restart): keep the previous one working.
+      frame.src = '/carrot_ha_static/carrot_logs/logs.html';
+      this._ready = false;
+      this.shadowRoot.getElementById('page').append(frame);
+      return;
+    }
     frame.carrotHost = {
       theme: this._hass?.themes?.darkMode !== false ? 'dark' : 'light',
       locale: /^en/.test(this._hass?.locale?.language || this._hass?.language || 'ko') ? 'en' : 'ko',

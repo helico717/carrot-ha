@@ -82,15 +82,15 @@ class ModernTests(unittest.IsolatedAsyncioTestCase):
             return await response.json() if response.content_type == 'application/json' else (dict(response.headers), await response.read())
 
     async def test_needs_a_session_that_only_an_administrator_gets(self):
-        await self.get('routes', 401)
+        await self.get('routes', 403)
         async with self.client.post(self.server.make_url('/api/carrot_ha/v1/driving_logs/entry/session')) as response:
             self.assertIn(response.status, (401, 403))
-        await self.get('routes', 401)
+        await self.get('routes', 403)
         await self.open()
         await self.get('routes')
         for key in self.runtime['driving_log_sessions']:
             self.runtime['driving_log_sessions'][key] = time.monotonic() - 1
-        await self.get('routes', 401)
+        await self.get('routes', 403)
 
     async def test_lists_in_the_page_format(self):
         await self.open()

@@ -60,9 +60,10 @@ lazyCard('carrot-dashboard-en','./carrot-dashboard-en.js');
 lazyCard('carrot-dashboard-debug-card','./carrot-dashboard-debug.js');
 lazyCard('carrot-dashboard-debug','./carrot-dashboard-debug.js');
 lazyCard('carrot-debug-dashboard','./carrot-dashboard-debug.js');
-lazyCard('carrot-parameter-tuning-card','./carrot-parameter-tuning-card.js');
-lazyCard('carrot-params-card','./carrot-params-card.js');
-lazyCard('carrot-logs-card','./carrot-logs-card.js');
+// Modern Carrot Web pages. The files they replace hold the shared logic they extend.
+lazyCard('carrot-parameter-tuning-card','./carrot-web-settings-card.js');
+lazyCard('carrot-params-card','./carrot-web-settings-card.js');
+lazyCard('carrot-logs-card','./carrot-web-logs-card.js');
 class LocalizedDashboard extends HTMLElement {
   constructor(){super();}
   connectedCallback(){this.style.display='block';}

@@ -57,7 +57,7 @@ class SessionView(HomeAssistantView):
         base = '/api/carrot_ha/v1/driving_logs/' + entry_id
         response = web.json_response({'base': base,
             'enabled': bool(runtime['entry'].options.get('terminal_enabled')),
-            'expires_in': 3600})
+            'modern': True, 'expires_in': 3600})
         response.set_cookie('carrot_logs', key, path=base, httponly=True,
                             secure=request.secure or request.headers.get('X-Forwarded-Proto') == 'https',
                             samesite='Strict', max_age=3600)
@@ -452,7 +452,8 @@ class ModernView(HomeAssistantView):
             if (isinstance(runtime, dict) and 'entry' in runtime
                     and runtime.get('driving_log_sessions', {}).get(key, 0) > time.monotonic()):
                 return runtime
-        raise web.HTTPUnauthorized()
+        # Not 401: HA counts that as a failed login, and an expired page would then warn or block the user.
+        raise web.HTTPForbidden()
 
     async def get(self, request, tail):
         runtime = self.runtime(request)
