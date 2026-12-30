@@ -477,12 +477,7 @@ class CarrotDashboard extends HTMLElement {
     themeControl.innerHTML='화면 테마 <select aria-label="화면 테마"><option value="auto">자동 · HA 테마</option><option value="light">라이트</option><option value="dark">다크</option></select>';
     const select=themeControl.querySelector('select');select.value=this.themeMode||'auto';
     select.onchange=()=>{this.themeMode=select.value;try{localStorage.setItem('carrot-theme-'+(this.config?.device_id||'default'),this.themeMode);}catch{}this.applyTheme();};
-    const designControl=document.createElement('label');designControl.className='theme-control design-control';
-    designControl.innerHTML='대시보드 디자인 <select aria-label="대시보드 디자인"><option value="flow">개편</option><option value="classic">기존</option></select>';
-    {const ds=designControl.querySelector('select'),fixed=['flow','classic'].includes(this.config?.design);ds.value=fixed?this.config.design:'flow';
-     if(fixed){ds.disabled=true;designControl.title='카드 설정(design)으로 고정되어 있습니다.';}
-     ds.onchange=()=>{try{localStorage.setItem('carrot-dashboard-design-'+(this.config?.device_id||'default'),ds.value);}catch{}this.dispatchEvent(new CustomEvent('carrot-design-change',{bubbles:true,composed:true,detail:{design:ds.value}}));};}
-    const displayControls=document.createElement('div');displayControls.className='display-controls';if(this.config?.vehicle_3d!==false)displayControls.append(this.vehicleColorControl());displayControls.append(themeControl);displayControls.append(designControl);displayControls.append(this._kakaoCtl||=this.kakaoKeyControl());(this.shadowRoot.querySelector('.o-settings-pop')||this.shadowRoot.querySelector('main')).append(displayControls);
+    const displayControls=document.createElement('div');displayControls.className='display-controls';if(this.config?.vehicle_3d!==false)displayControls.append(this.vehicleColorControl());displayControls.append(themeControl);displayControls.append(this._kakaoCtl||=this.kakaoKeyControl());(this.shadowRoot.querySelector('.o-settings-pop')||this.shadowRoot.querySelector('main')).append(displayControls);
     const refreshBtn=this.shadowRoot.querySelector('.refresh');if(refreshBtn)refreshBtn.onclick=()=>this.load();
     this.shadowRoot.querySelectorAll('[data-trip-day]').forEach(b=>b.onclick=(e)=>{if(e){e.preventDefault();e.stopPropagation();}this.tripDay=b.dataset.tripDay;this.selected=null;this._tripPage=1;this._tripsOpen=false;this.render();});
     const mergeBtn=this.shadowRoot.querySelector('#btnToggleTripMerge');

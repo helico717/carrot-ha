@@ -20,13 +20,14 @@ test('flow keeps every functional hook of the previous design', () => {
   assert.match(css, /\.o-hero-car \.vehicle3d \.v3d-stage\{[^}]*pointer-events:auto/);
 });
 
-test('the design is fixed to flow and the previous design can be chosen in settings', () => {
+test('the design is fixed to flow; the previous design is archived and not offered in settings', () => {
   assert.match(source, /if\(this\.dataset\)this\.dataset\.ov='flow';/);
-  assert.match(source, /대시보드 디자인 <select[^']*<option value="flow">개편<\/option><option value="classic">기존<\/option>/);
-  assert.match(source, /localStorage\.setItem\('carrot-dashboard-design-'/);
-  assert.match(source, /new CustomEvent\('carrot-design-change',\{bubbles:true,composed:true/);
-  const classic = readFileSync(FE + 'carrot-dashboard-ko-classic.js', 'utf8');
-  assert.match(classic, /<option value="flow">개편<\/option><option value="classic">기존<\/option>/);
+  assert.doesNotMatch(source, /대시보드 디자인 <select/);
+  assert.doesNotMatch(source, /carrot-dashboard-design-/);
+  const runtime = readFileSync(FE + 'carrot-dashboard-runtime.js', 'utf8');
+  assert.match(runtime, /return config\?\.design==='classic'\?CLASSIC\[tag\]:filename;/);
+  assert.doesNotMatch(runtime, /localStorage\.getItem\('carrot-dashboard-design-'/);
+  assert.ok(readFileSync(FE + 'carrot-dashboard-ko-classic.js', 'utf8').length > 0);
 });
 
 test('charging: low-power DC is still fast, completion clocks sit under the SOC ticks, battery temperature gauge', () => {

@@ -12,15 +12,13 @@ function preloadDashboard(filename){
     document.head.appendChild(link);
   }
 }
-// The Korean and English dashboards have two designs: the flow design (default) and the previous one,
-// kept as carrot-dashboard-ko-classic.js and carrot-dashboard-en-classic.js. A card's `design: classic|flow` fixes it; otherwise the choice made
-// in the dashboard settings is remembered per device in this browser.
+// The Korean and English dashboards use the flow design. The previous design is kept in the repository as
+// carrot-dashboard-ko-classic.js and carrot-dashboard-en-classic.js and loads only for a card set to `design: classic`;
+// the settings no longer offer it, so a choice stored in this browser earlier is ignored.
 const CLASSIC={'carrot-dashboard-ko':'./carrot-dashboard-ko-classic.js','carrot-dashboard-en':'./carrot-dashboard-en-classic.js'};
 function designFile(tag,filename,config){
   if(!CLASSIC[tag])return filename;
-  let design=config?.design;
-  if(design!=='classic'&&design!=='flow'){try{design=localStorage.getItem('carrot-dashboard-design-'+(config?.device_id||'default'));}catch{design=null;}}
-  return design==='classic'?CLASSIC[tag]:filename;
+  return config?.design==='classic'?CLASSIC[tag]:filename;
 }
 // Register lightweight shells synchronously; load only cards actually mounted.
 function lazyCard(tag, filename) {
