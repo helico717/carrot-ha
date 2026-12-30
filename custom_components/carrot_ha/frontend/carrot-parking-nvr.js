@@ -544,7 +544,7 @@ export class ParkingNvrController {
       camera_ready: data.camera_ready,
       settings: data.settings,
       clips: (data.clips || []).map(c => [c.id, c.duration_s, c.size_bytes, c.locked, c.end_reason, c.root_path]),
-      move: data.move ? [data.move.state, data.move.done, data.move.done_bytes, data.move.current] : null,
+      move: data.move ? [data.move.state, data.move.current] : null,
       current_root: data.current_root,
     });
   }
@@ -581,6 +581,15 @@ export class ParkingNvrController {
       if (!this.selectedClipId && data.clips?.length) this.selectedClipId = data.clips[0].id;
       else if (this.selectedClipId && !data.clips?.some(c => c.id === this.selectedClipId)) this.selectedClipId = data.clips?.[0]?.id || null;
       if (quiet && prevSig === nextSig && this.host?.childElementCount > 0) {
+        // Move progress updates in place, so the bar slides and the moving chip keeps pulsing.
+        const band = data.move && this.host.querySelector('#nvrMoveBand');
+        if (band) {
+          const [txt, pct] = this._moveBandText(data.move, this.lang !== 'en');
+          const span = band.querySelector('span'), bar = band.querySelector('i');
+          if (span && span.textContent !== txt) span.textContent = txt;
+          if (bar) bar.style.width = `${pct}%`;
+        }
+        if (data.move?.state === 'running' && !this._moveTick) this._moveTick = setTimeout(() => { this._moveTick = null; if (this.rootEl?.isConnected) this.refresh(true); }, 1000);
         const active = data.active_session;
         if (active && data.status === 'recording') {
           const t = this.host.querySelector('#nvrRecTime');
@@ -990,11 +999,7 @@ export class ParkingNvrController {
                 <option value="recovered" ${this.filter === 'recovered' ? 'selected' : ''}>${ko ? '연결 끊김' : 'Dropouts'}</option>
               </select>`}
             </div>
-            ${st?.move ? (() => { const mv = st.move, run = mv.state === 'running', pct = mv.total_bytes ? Math.min(100, Math.round(mv.done_bytes / mv.total_bytes * 100)) : 100;
-              const txt = run ? (ko ? `영상 옮기는 중 · ${mv.done}/${mv.total} · ${pct}%` : `Moving recordings · ${mv.done}/${mv.total} · ${pct}%`)
-                : mv.state === 'done' ? (ko ? `영상 ${mv.done}개를 옮겼습니다` : `Moved ${mv.done}`) + (mv.failed?.length ? (ko ? ` · ${mv.failed.length}개 실패` : ` · ${mv.failed.length} failed`) : '')
-                : mv.state === 'cancelled' ? (ko ? `옮기기를 취소했습니다 · ${mv.done}개 옮김` : `Move cancelled · ${mv.done} moved`) : (ko ? '옮기지 못했습니다. 영상은 원래 위치에 있습니다' : 'Could not move. Recordings stay where they were');
-              return `<div class="nvr-move-band ${mv.state}"><span>${txt}</span><button type="button" data-move-${run ? 'cancel' : 'dismiss'}="1">${run ? (ko ? '취소' : 'Cancel') : (ko ? '닫기' : 'Close')}</button>${run ? `<i style="width:${pct}%"></i>` : ''}</div>`; })() : ''}
+            ${st?.move ? this._moveBandHtml(st.move, ko) : ''}
             <div class="nvr-clip-scroll ${this._listAnim ? 'nvr-list-anim' : ''}">
               ${filtered.length ? this._listHtml(filtered, clip?.id, ko, 'data-nvr-clip') : `<div class="nvr-list-empty">${clips.length ? (ko ? '조건에 맞는 영상이 없습니다.' : 'Nothing matches this filter.') : (ko ? '녹화하면 여기에 쌓입니다.' : 'Recordings will appear here.')}</div>`}
             </div>
@@ -1065,6 +1070,19 @@ export class ParkingNvrController {
           </div>
         </div>
       </div>`;
+  }
+
+  _moveBandText(mv, ko) {
+    const pct = mv.total_bytes ? Math.min(100, Math.round(mv.done_bytes / mv.total_bytes * 100)) : 100;
+    if (mv.state === 'running') return [ko ? `영상 옮기는 중 · ${mv.done}/${mv.total} · ${pct}%` : `Moving recordings · ${mv.done}/${mv.total} · ${pct}%`, pct];
+    if (mv.state === 'done') return [(ko ? `영상 ${mv.done}개를 옮겼습니다` : `Moved ${mv.done}`) + (mv.failed?.length ? (ko ? ` · ${mv.failed.length}개 실패` : ` · ${mv.failed.length} failed`) : ''), pct];
+    if (mv.state === 'cancelled') return [ko ? `옮기기를 취소했습니다 · ${mv.done}개 옮김` : `Move cancelled · ${mv.done} moved`, pct];
+    return [ko ? '옮기지 못했습니다. 영상은 원래 위치에 있습니다' : 'Could not move. Recordings stay where they were', pct];
+  }
+
+  _moveBandHtml(mv, ko) {
+    const run = mv.state === 'running', [txt, pct] = this._moveBandText(mv, ko);
+    return `<div class="nvr-move-band ${mv.state}" id="nvrMoveBand"><span>${txt}</span><button type="button" data-move-${run ? 'cancel' : 'dismiss'}="1">${run ? (ko ? '취소' : 'Cancel') : (ko ? '닫기' : 'Close')}</button>${run ? `<i style="width:${pct}%"></i>` : ''}</div>`;
   }
 
   // Recordings whose folder is not the current save folder.
