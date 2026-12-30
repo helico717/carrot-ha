@@ -8,6 +8,7 @@
   - 직접 수정하지 않은 자동 기록(실제 금액 없음): 아이콘 오른쪽 위 주황 점 + 아이콘 줄 끝 작은 '자동' 표시. 수정해 금액을 저장하면 사라짐.
 - `carrot-charge-payment.js`: 새 디자인 줄(`.o-crow`)을 누르거나 Enter로 수정 창 열기, 메뉴의 수정 누르면 메뉴 닫힘. 예전 디자인 줄에는 적용하지 않음.
 - 테스트: `tests/charge-payment.test.mjs`의 충전 줄 테스트 4건을 새 형태(꼬리표 없음, 자동 표시)에 맞춰 수정. 대시보드 테스트 188건 중 177건 통과(실패 11건은 기존 목록). 프리뷰 모바일·데스크톱에서 긴 장소 이름 줄임, 한 줄 아이콘, 마지막 줄 메뉴 잘림 없음을 확인. 실제 iPhone 화면은 사용자 확인 필요.
+- 배포: `main` 커밋 `658a720` 푸시. HA 서버 4개 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/658a720/before/`에 백업한 뒤 반영. SHA256 일치(carrot-dashboard-ko.js 9ec8a29f, carrot-dashboard-en.js 16a034dc, carrot-flow-css.js 4cd2fbd6, carrot-charge-payment.js 062a71f8). 프런트엔드 버전 0.9.2-303dfaf1c85e. 이 변경만으로는 재시작 불필요(새로고침)하나, 앞선 `e97d95d`(폴더 탐색기) 적용을 위한 HA 재시작은 아직 대기 중.
 
 ## 2026-12-30 — 주차 녹화 폴더 탐색기 켜기, 충전 탭 그래프 설명 문구 삭제
 
