@@ -28,3 +28,8 @@ test('ten second efficiency uses distance and energy and shows regeneration',()=
   const make=kw=>{const r=Object.create(CarrotReplay.prototype),rows=Array.from({length:300},(_,i)=>[i/5,kw]);r.trip={parts:[{name:'a',started_ms:0,duration_s:60,route:Array.from({length:60},(_,t)=>[t,0,0,60])}]};r.minute=0;r.cache=new Map([['a',{pt:{rows}}]]);r.data=()=>r.cache.get('a');return r};
   assert.ok(Math.abs(make(12).efficiency(30)-5)<1e-9);assert.equal(make(-5).efficiency(30),'regen');assert.equal(make(12).efficiency(3),null);
 });
+test('missing minutes break the driven line and are counted',()=>{
+  const r=Object.create(CarrotReplay.prototype),p=n=>({name:'a--'+n,started_ms:n*60000,duration_s:60,route:[[0,37+n,127,30],[59,37.5+n,127,30]]});
+  r.trip={parts:[p(0),p(1),p(9)]};assert.equal(r.missing(),7);assert.deepEqual(r.lines().map(l=>l.length),[4,2]);
+  r.trip={parts:[p(0),p(1),p(2)]};assert.equal(r.missing(),0);assert.equal(r.lines().length,1);
+});

@@ -11,7 +11,7 @@ export const EN={'리플레이':'Replay','주행 기록을 불러오는 중입�
 '설정':'Set','기록 HUD':'Recorded HUD','오픈파일럿 요구 가감속 / 브레이크 / 가속 페달':'openpilot demand / brake / accelerator','주행 로그 기반 HUD 켜기 / 끄기':'Recorded HUD on / off','영상 전체 화면':'Full screen','재생 위치':'Position','−10초':'−10 s','+10초':'+10 s','재생':'Play','일시 정지':'Pause','재생 배속':'Speed','배':'×','속도':'Speed','배터리 출력':'Battery power','배터리 사용':'Battery use','회생 충전':'Regeneration','기어':'Gear','고전압 배터리':'HV battery','주행 속도':'Speed','최고':'Max','속도 그래프에서 재생 위치 선택':'Choose a position on the speed chart','횡 G':'Lateral','종 G':'Longitudinal',
 '배터리 온도':'Battery temperature','눈금 −20 ~ 60°C':'Scale −20 to 60°C','셀 최저':'Cell min','대표':'Pack','셀 최고':'Cell max','전력 사용':'Power use','공조·보조 전력':'Climate and auxiliary','외기 온도':'Outside','전비 · 잔량':'Efficiency · charge','최근 10초 전비':'Last 10 s','셀 전압 차':'Cell spread','회생':'Regen','페달':'Pedals','가속':'Accel.','브레이크':'Brake','HUD는 영상 프레임에 맞춘 주행 로그입니다. 배터리 출력의 음수는 회생 충전입니다.':'The HUD is the drive log matched to the video frames. Negative battery power is regeneration.',
 '주행 이벤트':'Drive events','닫기':'Close','선택하면 2초 전부터 재생합니다.':'Plays from 2 seconds before the event.','전체':'All','오픈파일럿':'openpilot','차선':'Lane','알림':'Alerts','이벤트':'Events','개':'','오픈파일럿 켜짐':'openpilot on','오픈파일럿 꺼짐':'openpilot off','조향 보조 켜짐':'Steering assist on','수동 주행':'Manual','기록 없음':'No record','차선 변경 왼쪽':'Lane change left','차선 변경 오른쪽':'Lane change right','차선 변경':'Lane change',
-'위치 기록이 없습니다.':'No location record.','두 손가락으로 지도를 움직이세요':'Use two fingers to move the map','영상을 불러오지 못했습니다.':'Could not load the video.','주행 카메라':'Road camera','구간':'Zone','분':'min','이 주행의 리플레이가 아직 없습니다.':'No replay for this drive yet.','아직 도착한 리플레이가 없습니다.':'No replay has arrived yet.','콤마가 HA에 연결되면 자동으로 전송됩니다.':'It is sent automatically when the comma is connected to HA.','자동 전송이 꺼져 있습니다. HA에서 ‘주행 리플레이 자동 전송’을 켜 주세요.':'Automatic transfer is off. Turn on the replay transfer switch in HA.','콤마 원본':'On the comma','HA 도착':'received','과거 주행은 데이터 제한이 없는 Wi-Fi에서 전송합니다.':'Older drives are sent on unmetered Wi-Fi.','일부만 도착':'partly received','일월화수목금토':'SMTWTFS'};
+'위치 기록이 없습니다.':'No location record.','두 손가락으로 지도를 움직이세요':'Use two fingers to move the map','영상을 불러오지 못했습니다.':'Could not load the video.','주행 카메라':'Road camera','구간':'Zone','분':'min','이 주행의 리플레이가 아직 없습니다.':'No replay for this drive yet.','아직 도착한 리플레이가 없습니다.':'No replay has arrived yet.','콤마가 HA에 연결되면 자동으로 전송됩니다.':'It is sent automatically when the comma is connected to HA.','자동 전송이 꺼져 있습니다. HA에서 ‘주행 리플레이 자동 전송’을 켜 주세요.':'Automatic transfer is off. Turn on the replay transfer switch in HA.','콤마 원본':'On the comma','HA 도착':'received','이 주행은 {n}분이 아직 도착하지 않아 건너뜁니다.':'{n} min of this drive have not arrived yet and are skipped.','영상 불러오는 중':'Loading video','과거 주행은 데이터 제한이 없는 Wi-Fi에서 전송합니다.':'Older drives are sent on unmetered Wi-Fi.','일부만 도착':'partly received','일월화수목금토':'SMTWTFS'};
 const I={left:'<path d="M20 12H5m6-6-6 6 6 6"/>',right:'<path d="M4 12h15m-6-6 6 6-6 6"/>',prev:'<path d="m14.5 6-6 6 6 6"/>',next:'<path d="m9.5 6 6 6-6 6"/>',cal:'<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',full:'<path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/>',list:'<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',x:'<path d="m6.5 6.5 11 11m0-11-11 11"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 
@@ -38,7 +38,7 @@ select{appearance:none;padding-right:34px;max-width:100%;background-image:url("d
 .pill{position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:rgba(18,20,24,.6);backdrop-filter:blur(12px);font-size:12.5px;font-weight:600}.pill i{width:7px;height:7px;border-radius:50%;background:#8b919a}.pill.on i{background:#2f7bff;box-shadow:0 0 0 4px rgba(47,123,255,.3)}
 .ped{position:absolute;right:12px;bottom:12px;display:flex;gap:9px;padding:9px 11px;border-radius:var(--o-r-sm);background:rgba(18,20,24,.6);backdrop-filter:blur(12px)}.ped div{display:grid;justify-items:center;gap:4px;font-size:10px;font-weight:650}.ped span{position:relative;width:8px;height:46px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}.ped i{position:absolute;left:0;right:0;bottom:0}
 .alert{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);max-width:52%;padding:9px 16px;border-radius:var(--o-r-sm);background:rgba(18,20,24,.8);text-align:center;font-size:14px;font-weight:650;display:none;pointer-events:none}.alert.on{display:block}.alert small{display:block;font-size:12px;font-weight:500;opacity:.75}
-.load{position:absolute;inset:auto 0 0;height:3px;background:var(--o-accent);opacity:0;transition:opacity .2s .25s}.load.on{opacity:.9}
+.load{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .2s}.load.on{opacity:1;transition-delay:.35s}.load::before{content:attr(data-text);padding:8px 14px;border-radius:999px;background:rgba(18,20,24,.8);font-size:12.5px;font-weight:600;white-space:nowrap}.load::after{content:'';position:absolute;inset:auto 0 0;height:3px;background:var(--o-accent)}
 .map{position:relative;isolation:isolate;border-radius:var(--o-r);overflow:hidden;min-height:180px;background:color-mix(in srgb,var(--o-ink) 4%,var(--o-bg)) linear-gradient(var(--o-line) 1px,transparent 1px) 0 0/44px 44px;font:inherit}.map .leaflet-tile-pane{filter:var(--o-map-filter)}.hint{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.45);color:#fff;font-size:14px;font-weight:650;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}.hint.show{opacity:1}.map .leaflet-control-attribution{background:color-mix(in srgb,var(--o-surface-2) 80%,transparent);color:var(--o-muted);font-size:10px;margin:0 12px 6px 0!important;border-radius:6px}.map .leaflet-control-attribution a{color:inherit}.map .leaflet-container{position:absolute;inset:0;background:none;font:inherit}.map .none{position:absolute;inset:0;display:grid;place-items:center;z-index:500}.map small{position:absolute;right:12px;bottom:10px;z-index:500;font-size:11px;color:var(--o-faint);pointer-events:none}.map .leaflet-bar{border:0;box-shadow:none}.map .leaflet-bar a{background:var(--o-surface-2);color:var(--o-ink);border-color:var(--o-line)}
 .ctl{margin-top:14px;display:grid;gap:8px}#now{font-size:17px;font-weight:700;letter-spacing:-.01em}#clip{font-size:12.5px;color:var(--o-muted)}
 #seek{appearance:none;width:100%;height:22px;margin:0;background:none;cursor:pointer;--p:0%}#seek::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--o-accent) var(--p),color-mix(in srgb,var(--o-ink) 10%,transparent) var(--p))}#seek::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-5px;border-radius:50%;background:var(--o-ink);border:3px solid var(--o-bg);box-shadow:0 0 0 1px var(--o-line-2)}#seek::-moz-range-track{height:8px;border-radius:8px;background:color-mix(in srgb,var(--o-ink) 10%,transparent)}#seek::-moz-range-progress{height:8px;border-radius:8px;background:var(--o-accent)}
@@ -134,11 +134,13 @@ export class CarrotReplay extends HTMLElement{
     this.drives=[...by.values()].sort((a,b)=>a.start-b.start);this.drives.forEach(d=>d.day=dayOf(d.start,this.zone));this.days=[...new Set(this.drives.map(d=>d.day))].sort();this.status();
   }
   status(){
-    const d=this.index?.device,n=d?.total,e=this.$('.st');e.hidden=!(this.index?.enabled&&n&&n.sent<n.recorded-n.failed);
-    if(!e.hidden)e.textContent=`${this.t('콤마 원본')} ${f(n.recorded-n.failed)}${this.t('분')} · ${this.t('HA 도착')} ${f(n.sent)}${this.t('분')}${d.limited?' · '+this.t('과거 주행은 데이터 제한이 없는 Wi-Fi에서 전송합니다.'):''}`;
+    const d=this.index?.device,n=d?.total,e=this.$('.st'),here=this.index?.segments.length||0,gap=this.trip?this.missing():0,T=[];
+    if(gap)T.push(this.t('이 주행은 {n}분이 아직 도착하지 않아 건너뜁니다.').replace('{n}',f(gap)));
+    if(this.index?.enabled&&n&&here<n.recorded-n.failed)T.push(`${this.t('콤마 원본')} ${f(n.recorded-n.failed)}${this.t('분')} · ${this.t('HA 도착')} ${f(here)}${this.t('분')}${d.limited?' · '+this.t('과거 주행은 데이터 제한이 없는 Wi-Fi에서 전송합니다.'):''}`);
+    e.hidden=!T.length;e.textContent=T.join(' ');
   }
   reason(text){return text+' '+this.t(this.index?.enabled?'콤마가 HA에 연결되면 자동으로 전송됩니다.':'자동 전송이 꺼져 있습니다. HA에서 ‘주행 리플레이 자동 전송’을 켜 주세요.')}
-  empty(text){this.pause();this.trip=null;this.$('#body').hidden=true;const e=this.$('#none');e.hidden=false;e.textContent=text;this.picker()}
+  empty(text){this.pause();this.trip=null;this.status();this.$('#body').hidden=true;const e=this.$('#none');e.hidden=false;e.textContent=text;this.picker()}
   async poll(){
     if(!this.hass||!this.index||this.playing)return;
     try{const x=await this.get('index'),before=this.stamp;this.receive(x);if(this.stamp===before){return}}catch{return}
@@ -158,7 +160,18 @@ export class CarrotReplay extends HTMLElement{
     this.trip={window:w,parts,duration_s:off,start:parts[0].started_ms,end:parts.at(-1).started_ms+parts.at(-1).duration_s*1000,max:Math.max(...parts.map(p=>p.max_kph)),
       speed:parts.flatMap(p=>p.speed.map((v,i)=>[p.off+Math.min(p.duration_s,i*5+2.5),v])),route:parts.flatMap(p=>p.route.map(([t,a,b,k])=>[p.off+t,a,b,k])),
       events:x.events.map(([i,t,type,text])=>({sec:parts[i].off+t,type:type==='lane'||type==='alert'?type:'engage',label:type==='alert'?text:this.t(type==='lane'?lane[text]||'차선 변경':label[type])}))};
-    this.cache.clear();this.$('#none').hidden=true;this.$('#body').hidden=false;this.picker(w);this.showTrip();
+    this.cache.clear();this.$('#none').hidden=true;this.$('#body').hidden=false;this.picker(w);this.status();this.showTrip();
+  }
+  // Minutes of these recordings between the first and last received one that are not here (yet).
+  missing(){
+    const by=new Map();for(const p of this.trip.parts){const i=p.name.lastIndexOf('--'),k=p.name.slice(0,i),n=+p.name.slice(i+2),d=by.get(k)||[n,n,0];d[0]=Math.min(d[0],n);d[1]=Math.max(d[1],n);d[2]++;by.set(k,d)}
+    return [...by.values()].reduce((sum,[a,b,n])=>sum+b-a+1-n,0);
+  }
+  // The driven line, broken where minutes are missing: a straight join there was never driven.
+  lines(){
+    const L=[];this.trip.parts.forEach((p,i,P)=>{const q=P[i-1],pts=p.route.filter(x=>Math.abs(x[1])<=90&&Math.abs(x[2])<=180).map(x=>[x[1],x[2]]);
+      if(!L.length||p.started_ms-q.started_ms-q.duration_s*1000>5000)L.push([]);L.at(-1).push(...pts)});
+    return L.filter(l=>l.length);
   }
   part(s){const P=this.trip.parts;let a=0,b=P.length-1;while(a<b){const m=(a+b+1)>>1;P[m].off<=s?a=m:b=m-1}return a}
   wall(){const p=this.trip.parts[this.minute];return p.started_ms+(this.sec-p.off)*1000}
@@ -168,7 +181,7 @@ export class CarrotReplay extends HTMLElement{
     <div class="cols"><div class="view" id="view"><div class="pic"><video muted playsinline preload="auto"></video><video muted playsinline preload="auto"></video><canvas aria-label="${this.t('기록 HUD')}"></canvas></div>
       <div class="hud"><div class="shade"></div><div class="set" id="set"><small>${this.t('설정')}</small><b>—</b></div><div class="spd"><b id="hs">—</b><span>km/h</span></div><div class="turn">${svg('left')}${svg('right')}</div><div class="sign" id="sign"><b></b><span></span></div><div class="pill" id="pill"><i></i><span></span></div>
       <div class="ped" title="${this.t('오픈파일럿 요구 가감속 / 브레이크 / 가속 페달')}"><div><span><i id="opB"></i></span>OP</div><div><span><i id="hbB" style="background:#ff4d4f"></i></span>B</div><div><span><i id="hgB" style="background:#1fcf78"></i></span>A</div></div></div>
-      <div class="alert" id="alert"></div><div class="load" id="load"></div></div>
+      <div class="alert" id="alert"></div><div class="load" id="load" data-text="${this.t('영상 불러오는 중')}"></div></div>
       <div class="map" id="map"></div></div>
     <div class="ctl"><div class="sb"><b id="now"></b><span id="clip"></span><div class="r"><button class="b on" id="hud" aria-pressed="true" title="${this.t('주행 로그 기반 HUD 켜기 / 끄기')}">HUD</button><button class="b ic" id="full" aria-label="${this.t('영상 전체 화면')}">${svg('full')}</button></div></div>
       <input id="seek" type="range" min="0" step=".1" aria-label="${this.t('재생 위치')}">
@@ -188,7 +201,7 @@ export class CarrotReplay extends HTMLElement{
     this.v.forEach((v,i)=>{
       v.addEventListener('ended',()=>i===this.active&&this.next());
       v.addEventListener('waiting',()=>i===this.active&&this.$('#load').classList.add('on'));
-      for(const e of ['playing','seeked','canplay','loadedmetadata'])v.addEventListener(e,()=>{if(i===this.active){this.$('#load').classList.remove('on');this.dirty=true}});
+      for(const e of ['playing','seeked','canplay','loadeddata'])v.addEventListener(e,()=>{if(i===this.active){this.$('#load').classList.remove('on');this.dirty=true}});
       v.addEventListener('error',()=>{if(i===this.active&&v.getAttribute('src')){this.pause();this.$('#alert').textContent=this.t('영상을 불러오지 못했습니다.');this.$('#alert').classList.add('on')}});
     });
     const on=(s,fn)=>this.$(s).onclick=fn,step=i=>this.pickDay(this.near?.[i]);
@@ -235,7 +248,7 @@ export class CarrotReplay extends HTMLElement{
       el.addEventListener('touchmove',e=>{if(e.touches.length!==1)return;h.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>h.classList.remove('show'),1400)},{passive:true});
     }
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(m);
-    const line=L.polyline(ll,{color:'#2f7bff',weight:4.5}).addTo(m),end=(p,c)=>L.circleMarker(p,{radius:5,color:'#fff',weight:2,fillColor:c,fillOpacity:1}).addTo(m);end(ll[0],'#1fcf78');end(ll.at(-1),'#ff4d4f');
+    const line=L.polyline(this.lines(),{color:'#2f7bff',weight:4.5}).addTo(m),end=(p,c)=>L.circleMarker(p,{radius:5,color:'#fff',weight:2,fillColor:c,fillOpacity:1}).addTo(m);end(ll[0],'#1fcf78');end(ll.at(-1),'#ff4d4f');
     this.dot=L.circleMarker(ll[0],{radius:9,color:'#fff',weight:3,fillColor:'#2f7bff',fillOpacity:1}).addTo(m);let W=0;
     const fit=()=>{if(this.map!==m||!box.clientWidth||box.clientWidth===W)return;W=box.clientWidth;m.invalidateSize();m.fitBounds(line.getBounds(),{padding:[24,24],maxZoom:16,animate:false})};m.fitBounds(line.getBounds(),{padding:[24,24],maxZoom:16,animate:false});
     this.ro=new ResizeObserver(fit);this.ro.observe(box);this.dirty=true;
@@ -263,7 +276,7 @@ export class CarrotReplay extends HTMLElement{
   show(i,at){
     this.minute=i;this.data(i);this.data(i+1);const other=1-this.active,want=this.src(i),cur=this.v[this.active];
     this.ready=!!want;if(!want){cur.pause();this.$('#load').classList.add('on');return cur}
-    if(cur.getAttribute('src')!==want){if(this.v[other].getAttribute('src')===want){cur.pause();this.active=other}else cur.src=want}
+    if(cur.getAttribute('src')!==want){if(this.v[other].getAttribute('src')===want){cur.pause();this.active=other}else cur.src=want;this.$('#load').classList.toggle('on',this.v[this.active].readyState<2)}
     const v=this.v[this.active];this.v.forEach((x,j)=>x.classList.toggle('on',j===this.active));
     if(Math.abs(v.currentTime-at)>.02)v.currentTime=at;v.playbackRate=this.rate;if(i+1<this.trip.parts.length)this.spare(i+1);
     return v;
