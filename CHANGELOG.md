@@ -14,6 +14,7 @@
 - 충전 메모 저장(HA): `charge_payment/save`에 `memo`(4000자) 추가, 차계부의 그 충전 기록 메모에 저장(`Journal.set_payment_memo`), 읽기 `carrot_ha/journal/charge_memo`. 차계부와 같은 메모를 씀.
 - 수신기 표시: 'ok'와 시각을 빼고 '수신기'만(오류 등은 상태 표시), 표시등을 글자 가운데에 맞춤(1px).
 - 테스트: 대시보드 188건 중 177건 통과(실패 11건은 기존 목록, 이번에 1건 줄어듦). Python `tests` 548건 중 실패·오류 16건은 기존과 같음. 차계부 162건 중 오류 4건은 Windows 임시 파일 잠금. 충전 메모 테스트 1건 추가. iPhone 실기기 키보드는 미확인.
+- 배포: `main` 커밋 `34c2832` 푸시(직전 미반영 커밋 `d815424`의 범례 한 줄 정리도 함께 반영됨). HA 서버 11개 파일이 마지막 반영 상태와 같음을 확인하고 `/config/carrot_ha/deployment-backups/34c2832/before/`에 백업한 뒤 반영. SHA256 일치(charge_ws.py e233593c, carrot-camera-360.js a8d7231f, carrot-charge-payment.js 2e1a4f36, carrot-dashboard-en.js e239cefd, carrot-dashboard-ko.js 623cde0a, carrot-flow-base-css.js 430cbb34, carrot-flow-css.js c38a2a51, carrot-parking-nvr.js baca4570, carrot-vehicle-journal.js 624a2e46, vehicle_journal/api.py fd46cca3, vehicle_journal/store.py 89343e4b). 프런트엔드 버전 0.9.2-dce12a6538c5. Python 파일이 바뀌어 HA 재시작 필요(사용자 실행 대기).
 
 ## 2026-12-30 — 지도 아래 추정 구간 안내를 범례 한 줄로 합침
 
