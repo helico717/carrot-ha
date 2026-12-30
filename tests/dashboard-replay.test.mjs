@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const F=new URL('../custom_components/carrot_ha/frontend/',import.meta.url),read=n=>readFileSync(new URL(n,F),'utf8');
 globalThis.HTMLElement=class{};globalThis.customElements={get(){},define(){}};
-const {EN,CarrotReplay,alerts}=await import(new URL('carrot-replay.js',F));
+const {EN,CarrotReplay,alerts,sideCars}=await import(new URL('carrot-replay.js',F));
 
 test('each drive has a play button that opens its own replay page, with no menu entry',()=>{
   for(const lang of ['ko','en']){
@@ -44,4 +44,16 @@ test('missing minutes break the driven line and are counted',()=>{
   const r=Object.create(CarrotReplay.prototype),p=n=>({name:'a--'+n,started_ms:n*60000,duration_s:60,route:[[0,37+n,127,30],[59,37.5+n,127,30]]});
   r.trip={parts:[p(0),p(1),p(9)]};assert.equal(r.missing(),7);assert.deepEqual(r.lines().map(l=>l.length),[4,2]);
   r.trip={parts:[p(0),p(1),p(2)]};assert.equal(r.missing(),0);assert.equal(r.lines().length,1);
+});
+
+test('vehicles beside us: steady tracks only, standing and far ones left out',()=>{
+  const at=(t,side,kph=36)=>{const r=Array(18).fill(null);r[0]=t;r[1]=kph;r[17]=side?{side}:{};return r},T=(a,b)=>Array.from({length:Math.round((b-a)*20)+1},(_,i)=>+(a+i*.05).toFixed(2));
+  assert.deepEqual(sideCars(T(0,2).map(t=>at(t))),[]); // recorded before the lanes were kept
+  const run=(from,to,row)=>sideCars(T(0,4).map(t=>at(t,t>=from&&t<=to?[row]:[])));
+  const [a]=run(1,3,[-1,5,20,3,2]);assert.deepEqual([a[0][0],a.at(-1)[0],Math.round(a[0][3])],[1,3,43]);
+  assert.equal(run(1,1.3,[-1,5,20,3,2]).length,0);   // too brief
+  assert.equal(run(1,3,[1,5,20,-3,-10]).length,0);   // standing
+  assert.equal(run(1,3,[1,5,75,-3,0]).length,0);     // too far to tell the lane
+  const gap=lost=>sideCars(T(0,4).map(t=>at(t,t>2&&t<2+lost?[]:[[1,5,20,-3,0]]))).length;
+  assert.deepEqual([gap(.5),gap(1.5)],[1,2]);
 });
