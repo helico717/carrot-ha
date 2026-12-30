@@ -72,3 +72,18 @@ test('path colour: blue unless openpilot plans to brake, at the place where it d
   assert.equal(at(0,plan),null);assert.equal(at(1,[0,0,.4]),null);assert.equal(at(1,[]),null);
   const a=at(1,plan);assert.equal(a.length,33);assert.equal(a[0],0);assert.ok(Math.abs(a[8]+.2)<1e-9,a[8]);assert.ok(Math.abs(a[12]+.8)<1e-9,a[12]);assert.equal(a[32],-1);
 });
+test('dragging over a long drive cancels the passed minutes and loads only the chosen one',async()=>{
+  const make=()=>{const r=Object.create(CarrotReplay.prototype);r.cache=new Map();r.entry='e';r.trip={parts:Array.from({length:60},(_,i)=>({name:'m'+i}))};return r},wait=ms=>new Promise(f=>setTimeout(f,ms));
+  const r=make(),asked=[];let open=0;
+  Object.defineProperty(r,'hass',{value:{fetchWithAuth:(path,o)=>{asked.push(path);open++;return new Promise((ok,no)=>{let done;const t=setTimeout(()=>{done=true;open--;ok({ok:true,json:async()=>({rows:[]})})},30);o.signal.addEventListener('abort',()=>{if(done)return;clearTimeout(t);open--;no(new Error('aborted'))})})}}});
+  r.drag=true;for(let i=0;i<50;i++){r.minute=i;r.data(i);r.data(i+1)}r.drag=false;
+  await wait(170);assert.deepEqual([...new Set(asked.map(p=>p.match(/m\d+/)[0]))].sort(),['m48','m49','m50']);
+  await wait(60);assert.equal(open,0);assert.ok(r.data(49).hud&&r.data(49).pt);
+  r.minute=10;r.data(10);await wait(1);assert.equal(open,2);r.minute=30;r.data(30);await wait(1);assert.equal(open,2);assert.ok(!r.cache.has('m10'));
+  r.forget();await wait(1);assert.equal(open,0);
+});
+test('a failed download is tried again after a pause, not on every frame',async()=>{
+  const r=Object.create(CarrotReplay.prototype);r.cache=new Map();r.entry='e';r.minute=0;r.trip={parts:[{name:'a'}]};let calls=0;Object.defineProperty(r,'hass',{value:{fetchWithAuth:async()=>{calls++;return {ok:false,status:503}}}});
+  for(let i=0;i<20;i++){r.data(0);await new Promise(f=>setTimeout(f,5))}assert.equal(calls,2);
+  await new Promise(f=>setTimeout(f,2050));r.data(0);await 0;assert.equal(calls,4);r.forget();
+});

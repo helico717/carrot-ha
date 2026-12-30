@@ -11,7 +11,7 @@ export const EN={'리플레이':'Replay','주행 기록을 불러오는 중입�
 '설정':'Set','기록 HUD':'Recorded HUD','오픈파일럿 요구 가감속 / 브레이크 / 가속 페달':'openpilot demand / brake / accelerator','주행 로그 기반 HUD 켜기 / 끄기':'Recorded HUD on / off','영상 전체 화면':'Full screen','재생 위치':'Position','−10초':'−10 s','+10초':'+10 s','재생':'Play','일시 정지':'Pause','재생 배속':'Speed','배':'×','속도':'Speed','배터리 출력':'Battery power','배터리 사용':'Battery use','회생 충전':'Regeneration','기어':'Gear','고전압 배터리':'HV battery','주행 속도':'Speed','최고':'Max','속도 그래프에서 재생 위치 선택':'Choose a position on the speed chart','횡 G':'Lateral','종 G':'Longitudinal',
 '배터리 온도':'Battery temperature','셀 최저':'Cell min','대표':'Pack','셀 최고':'Cell max','전력 사용':'Power use','공조·보조 전력':'Climate and auxiliary','외기 온도':'Outside','전비 · 잔량':'Efficiency · charge','남은 배터리':'Battery left','셀 전압 차':'Cell spread','회생':'Regen','페달':'Pedals','가속':'Accel.','브레이크':'Brake',
 '주행 기록으로 돌아가기':'Back to trips','주행 이벤트':'Drive events','닫기':'Close','선택하면 2초 전부터 재생합니다.':'Plays from 2 seconds before the event.','전체':'All','오픈파일럿':'openpilot','차선':'Lane','알림':'Alerts','배터리 잔량':'Charge','공조·보조':'Climate','이벤트':'Events','개':'','오픈파일럿 켜짐':'openpilot on','오픈파일럿 꺼짐':'openpilot off','차선 변경 왼쪽':'Lane change left','차선 변경 오른쪽':'Lane change right','차선 변경':'Lane change',
-'위치 기록이 없습니다.':'No location record.','두 손가락으로 지도를 움직이세요':'Use two fingers to move the map','영상을 불러오지 못했습니다.':'Could not load the video.','주행 카메라':'Road camera','구간':'Zone','분':'min','이 주행의 리플레이가 아직 없습니다.':'No replay for this drive yet.','콤마가 HA에 연결되면 자동으로 전송됩니다.':'It is sent automatically when the comma is connected to HA.','자동 전송이 꺼져 있습니다. HA에서 ‘주행 리플레이 자동 전송’을 켜 주세요.':'Automatic transfer is off. Turn on the replay transfer switch in HA.','이 주행은 {n}분이 아직 도착하지 않아 건너뜁니다.':'{n} min of this drive have not arrived yet and are skipped.','영상 불러오는 중':'Loading video',};
+'위치 기록이 없습니다.':'No location record.','두 손가락으로 지도를 움직이세요':'Use two fingers to move the map','영상을 불러오지 못했습니다.':'Could not load the video.','주행 카메라':'Road camera','구간':'Zone','분':'min','이 주행의 리플레이가 아직 없습니다.':'No replay for this drive yet.','콤마가 HA에 연결되면 자동으로 전송됩니다.':'It is sent automatically when the comma is connected to HA.','자동 전송이 꺼져 있습니다. HA에서 ‘주행 리플레이 자동 전송’을 켜 주세요.':'Automatic transfer is off. Turn on the replay transfer switch in HA.','이 주행은 {n}분이 아직 도착하지 않아 건너뜁니다.':'{n} min of this drive have not arrived yet and are skipped.','영상 불러오는 중':'Loading video','주행 데이터 불러오는 중':'Loading drive data',};
 const I={prev:'<path d="m14.5 6-6 6 6 6"/>',next:'<path d="m9.5 6 6 6-6 6"/>',cal:'<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',full:'<path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/>',list:'<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',x:'<path d="m6.5 6.5 11 11m0-11-11 11"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 
@@ -42,7 +42,7 @@ select{appearance:none;padding-right:34px;max-width:100%;background-image:url("d
 .sign{position:absolute;right:16px;top:14px;display:none;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:650;text-shadow:0 1px 4px #000}.sign.on{display:flex}.sign b{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#111;border:5px solid #e5383b;font-size:19px;font-weight:750;text-shadow:none}
 .ped{position:absolute;right:12px;bottom:12px;display:flex;gap:9px;padding:9px 11px;border-radius:var(--o-r-sm);background:rgba(18,20,24,.6);backdrop-filter:blur(12px)}.ped div{display:grid;justify-items:center;gap:4px;font-size:10px;font-weight:650}.ped span{position:relative;width:8px;height:46px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}.ped i{position:absolute;left:0;right:0;bottom:0}
 .view .alert{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);max-width:52%;padding:9px 16px;border-radius:var(--o-r-sm);background:rgba(18,20,24,.8);text-align:center;font-size:14px;font-weight:650;display:none;pointer-events:none}.view .alert.on{display:block}.view .alert small{display:block;font-size:12px;font-weight:500;opacity:.75}
-.load{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .2s}.load.on{opacity:1;transition-delay:.35s}.load::before{content:attr(data-text);padding:8px 14px;border-radius:999px;background:rgba(18,20,24,.8);font-size:12.5px;font-weight:600;white-space:nowrap}.load::after{content:'';position:absolute;inset:auto 0 0;height:3px;background:var(--o-accent)}
+.load{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .2s}.load.on,.load.data{opacity:1;transition-delay:.35s}.load::before{content:attr(data-text);padding:8px 14px;border-radius:999px;background:rgba(18,20,24,.8);font-size:12.5px;font-weight:600;white-space:nowrap}.load::after{content:'';position:absolute;inset:auto 0 0;height:3px;background:var(--o-accent)}
 .map{position:relative;isolation:isolate;border-radius:var(--o-r);overflow:hidden;min-height:180px;background:color-mix(in srgb,var(--o-ink) 4%,var(--o-bg)) linear-gradient(var(--o-line) 1px,transparent 1px) 0 0/44px 44px;font:inherit}.map .leaflet-tile-pane{filter:var(--o-map-filter)}.hint{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.45);color:#fff;font-size:14px;font-weight:650;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}.hint.show{opacity:1}.map .leaflet-control-attribution{background:color-mix(in srgb,var(--o-surface-2) 80%,transparent);color:var(--o-muted);font-size:10px;margin:0 12px 6px 0!important;border-radius:6px}.map .leaflet-control-attribution a{color:inherit}.map .leaflet-container{position:absolute;inset:0;background:none;font:inherit}.map .none{position:absolute;inset:0;display:grid;place-items:center;z-index:500}.map small{position:absolute;right:12px;bottom:10px;z-index:500;font-size:11px;color:var(--o-faint);pointer-events:none}.map .leaflet-bar{border:0;box-shadow:none}.map .leaflet-bar a{background:var(--o-surface-2);color:var(--o-ink);border-color:var(--o-line)}
 .ctl{margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}#seek{min-width:0}#now{font-size:17px;font-weight:700;letter-spacing:-.01em}#clip{font-size:12.5px;color:var(--o-muted)}#clip::before{content:attr(data-l)}
 #seek{appearance:none;width:100%;height:22px;margin:0;background:none;cursor:pointer;--p:0%}#seek::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--o-accent) var(--p),color-mix(in srgb,var(--o-ink) 10%,transparent) var(--p))}#seek::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-5px;border-radius:50%;background:var(--o-ink);border:3px solid var(--o-bg);box-shadow:0 0 0 1px var(--o-line-2)}#seek::-moz-range-track{height:8px;border-radius:8px;background:color-mix(in srgb,var(--o-ink) 10%,transparent)}#seek::-moz-range-progress{height:8px;border-radius:8px;background:var(--o-accent)}
@@ -142,8 +142,8 @@ export class CarrotReplay extends HTMLElement{
   setup(card,lang,entry,drive){this.card=card;this.lang=lang;this.entry=entry;this.wanted=drive;this.build();this.$('.top h2').textContent=drive.title;this.$('.top p').textContent=drive.detail}
   connectedCallback(){this.live=true;this.timer=setInterval(()=>{if(!document.hidden)this.poll()},POLL_MS);this.loop();this.start()}
   disconnectedCallback(){this.live=false;this.pause();cancelAnimationFrame(this.raf);clearInterval(this.timer)}
-  destroy(){this.pause();this.v?.forEach(v=>{v.removeAttribute('src');v.load()});this.map?.remove();this.map=null;this.ro?.disconnect();this.cache.clear();this.remove()}
-  async get(path){const r=await this.hass.fetchWithAuth(API+encodeURIComponent(this.entry)+'/'+path);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+  destroy(){this.pause();this.v?.forEach(v=>{v.removeAttribute('src');v.load()});this.map?.remove();this.map=null;this.ro?.disconnect();this.forget();this.remove()}
+  async get(path,signal){const r=await this.hass.fetchWithAuth(API+encodeURIComponent(this.entry)+'/'+path,signal&&{signal});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
   async start(){
     try{this.receive(await this.get('index'))}catch{this.empty(this.t('주행 기록을 불러오지 못했습니다.'));return}
     await this.open(this.wanted);if(this.live&&this.trip&&!this.playing)this.toggle();
@@ -170,7 +170,7 @@ export class CarrotReplay extends HTMLElement{
     this.trip={window:w,parts,duration_s:off,start:parts[0].started_ms,end:parts.at(-1).started_ms+parts.at(-1).duration_s*1000,max:Math.max(...parts.map(p=>p.max_kph)),
       speed:parts.flatMap(p=>p.speed.map((v,i)=>[p.off+Math.min(p.duration_s,i*5+2.5),v])),route:parts.flatMap(p=>p.route.map(([t,a,b,k])=>[p.off+t,a,b,k])),
       events:x.events.map(([i,t,type,text])=>({sec:parts[i].off+t,type:type==='lane'||type==='alert'?type:'engage',label:type==='alert'?text:this.t(type==='lane'?lane[text]||'차선 변경':label[type])})).filter((e,_,E)=>e.type!=='alert'||!E.some(l=>l.type==='lane'&&Math.abs(l.sec-e.sec)<.5))};
-    this.cache.clear();this.$('#none').hidden=true;this.$('#body').hidden=false;this.status();this.showTrip();
+    this.forget();this.$('#none').hidden=true;this.$('#body').hidden=false;this.status();this.showTrip();
   }
   // Minutes of these recordings between the first and last received one that are not here (yet).
   missing(){
@@ -255,10 +255,18 @@ export class CarrotReplay extends HTMLElement{
   }
   data(i){
     const p=this.trip.parts[i];if(!p)return null;let c=this.cache.get(p.name);
-    if(!c){c={};this.cache.set(p.name,c);const get=async n=>{try{c[n]=await this.get(`file/${encodeURIComponent(p.name)}/${n}.json.gz`);this.dirty=true}catch{this.cache.delete(p.name)}};get('hud');get('pt');
-      const near=new Set(this.trip.parts.slice(Math.max(0,this.minute-1),this.minute+2).map(x=>x.name));near.add(p.name);for(const x of this.cache.keys())if(!near.has(x))this.cache.delete(x)}
+    if(!c){
+      // Dragging passes many minutes: what is no longer near is cancelled, so the chosen minute does not wait behind it.
+      const stop=new AbortController();c={stop};this.cache.set(p.name,c);
+      const get=async n=>{c[n]=await this.get(`file/${encodeURIComponent(p.name)}/${n}.json.gz`,stop.signal);if(!stop.signal.aborted)this.dirty=true};
+      (async()=>{if(this.drag)await new Promise(done=>setTimeout(done,150));if(!stop.signal.aborted)await Promise.all([get('hud'),get('pt')])})()
+        .catch(()=>{if(!stop.signal.aborted)setTimeout(()=>{if(this.cache.get(p.name)===c){this.cache.delete(p.name);this.dirty=true}},2000)});
+      const near=new Set(this.trip.parts.slice(Math.max(0,this.minute-1),this.minute+2).map(x=>x.name));near.add(p.name);
+      for(const [k,x] of this.cache)if(!near.has(k)){x.stop?.abort();this.cache.delete(k)}
+    }
     return c;
   }
+  forget(){for(const c of this.cache.values())c.stop?.abort();this.cache.clear()}
   // A video tag cannot send the login header, so HA signs the address of that one file for a day.
   src(i){
     const p=this.trip.parts[i];if(!p)return null;if(p.url)return p.url;
@@ -307,7 +315,7 @@ export class CarrotReplay extends HTMLElement{
     const set=(id,x)=>{const e=this.$('#'+id);if(e.textContent!==x)e.textContent=x},A=(id,d)=>this.$('#'+id+'A').setAttribute('d',d),B=(id,x,k='width')=>{this.$('#'+id+'B').style[k]=E(id+'B',Math.min(100,Math.max(0,x||0))/100)*100+'%'},signed=(id,x,d)=>{const y=x==null?null:+x.toFixed(d);set(id,f(y==null?null:Math.abs(y),d));this.$('#'+id).classList.toggle('neg',y<0)},p=this.sec/D*100;
     this.$('#tr i').style.left=p+'%';this.$('#tr').setAttribute('aria-valuenow',Math.round(this.sec));this.$('#tr').setAttribute('aria-valuetext',clock(this.sec));const s=this.$('#seek');s.value=this.sec;s.style.setProperty('--p',p+'%');
     set('now',`${clock(this.sec)} / ${clock(D)}`);set('clip',new Date(this.wall()).toLocaleTimeString('en-GB',{timeZone:this.zone}));
-    const c=this.data(this.minute)||{},H=c.hud;let r=null;if(H){let a=0,b=H.length-1;while(a<b){const m=(a+b+1)>>1;H[m][0]<=t+.026?a=m:b=m-1}r=Math.abs(H[a][0]-t)<.3?H[a]:null}
+    const c=this.data(this.minute)||{},H=c.hud,L=this.$('#load'),lack=!(H&&c.pt);if(L.classList.contains('data')!==lack){L.classList.toggle('data',lack);L.dataset.text=this.t(lack?'주행 데이터 불러오는 중':'영상 불러오는 중')}let r=null;if(H){let a=0,b=H.length-1;while(a<b){const m=(a+b+1)>>1;H[m][0]<=t+.026?a=m:b=m-1}r=Math.abs(H[a][0]-t)<.3?H[a]:null}
     if(H)c.side||=sideCars(H);this.draw(r,c.side,t);this.row=r;const m=r?.[17],q=this.values(c.pt?.rows,t),[,kw,gear,hv,gas,brk,soc,temp,lo,hi,lat,lon,cell,aux,out]=q,eff=this.efficiency(t);
     const kph=r?r[1]:gear==='P'?0:null;set('spd',f(kph));set('hs',f(kph));A('spd',full(E('spd',(kph||0)/SMAX)));
     const vs=m&&(m.vCruiseCluster||m.vCruise);this.$('#set b').textContent=m?.enabled&&vs>0&&vs<250?f(vs):'—';this.$('#set').classList.toggle('on',!!m?.enabled);
