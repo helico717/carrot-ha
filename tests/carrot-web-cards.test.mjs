@@ -43,6 +43,20 @@ test('saving reports what the car confirmed, refused or did not answer', async (
   assert.equal((await save(5)).status, 504);
 });
 
+test('the page keeps its HUD choice in the browser, with the HUD on at first', async () => {
+  const saved = new Map(), sent = [];
+  const page = {location: new URL('https://ha.test/x?page=logs'), localStorage: {getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)},
+    fetch: async url => { sent.push(String(url)); return new Response('{}'); }};
+  const run = new Function('window', 'location', 'localStorage', 'history', 'document', 'sessionStorage', readFileSync(new URL('carrot_web_modern/ha-bridge.js', FRONTEND), 'utf8'));
+  page.frameElement = {carrotHost: {theme: 'dark', locale: 'ko'}}; page.parent = {}; page.addEventListener = () => {};
+  run(page, page.location, page.localStorage, {replaceState() {}, state: null}, {documentElement: {dataset: {}, style: {}}, createElement: () => ({}), head: {append() {}}, addEventListener() {}}, page.localStorage);
+  const ask = async init => (await page.fetch('https://ha.test/api/v1/web-settings', init)).json();
+  assert.equal((await ask({method: 'GET'})).replay_hud_visible, true);
+  assert.equal((await ask({method: 'patch', body: '{"replay_hud_visible":false}'})).replay_hud_visible, false);
+  assert.equal((await ask({method: 'GET'})).replay_hud_visible, false);
+  assert.deepEqual(sent, []);
+});
+
 test('the copied page files point at HA and workers send the session', () => {
   const dir = new URL('carrot_web_modern/assets/', FRONTEND), files = readdirSync(dir).filter(f => /\.(js|css)$/.test(f));
   assert.ok(files.length >= 6);
@@ -50,7 +64,7 @@ test('the copied page files point at HA and workers send the session', () => {
     const text = readFileSync(new URL(f, dir), 'utf8');
     assert.doesNotMatch(text, /(?<!carrot_web_modern)\/assets\/|\/api\/v1\/logs\//, f);
     if (f.includes('.worker-')) { assert.match(text, /credentials:`same-origin`/); assert.doesNotMatch(text, /credentials:`omit`/); }
-    for (const [, ref] of text.matchAll(/carrot_web_modern\/assets\/([\w.-]+\.(?:js|css|woff2|svg|wasm))/g))
-      if (!/^(photo|terminal|workspace|jsQR|qrcode|carrot_vision)/.test(ref)) assert.ok(readdirSync(dir).includes(ref), `${f} needs ${ref}`);
+    for (const [, ref] of text.matchAll(/carrot_web_modern\/assets\/([\w.-]+\.(?:js|css|woff2|svg|wasm|ttf))/g))
+      if (!/^(photo|terminal|workspace|jsQR|qrcode)/.test(ref)) assert.ok(readdirSync(dir).includes(ref), `${f} needs ${ref}`);
   }
 });

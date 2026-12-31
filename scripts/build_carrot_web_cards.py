@@ -7,6 +7,7 @@ the asset address, the session cookie on worker requests, the address of the sto
 (a value is confirmed by the car through the receiver, which takes longer than 5 s).
 Run it again after Carrot Web is updated; it stops if one of the changes no longer fits.
 """
+import hashlib
 import json
 import re
 import sys
@@ -25,7 +26,7 @@ def main(checkout):
     entry = re.search(r'src="/assets/(index-[\w-]+\.js)"', html).group(1)
     first = [entry, *re.findall(r'href="/assets/([\w.-]+)"', html)]
     # Follow references from the entry files; leave out what only the hidden pages use.
-    skip = re.compile(r'\.ttf$|carrot_vision|^jsQR|^terminal-|^qrcode|^photo-|^workspace-')
+    skip = re.compile(r'^jsQR|^terminal-|^qrcode|^photo-|^workspace-')
     wanted, queue = {}, list(first)
     while queue:
         name = queue.pop()
@@ -34,7 +35,7 @@ def main(checkout):
         data = (source / 'assets' / name).read_bytes()
         if name.endswith(('.js', '.css')):
             text = data.decode('utf8')
-            queue += [ref for ref in re.findall(r'(?:/assets/|\./)([\w.-]+\.(?:js|css|woff2|svg|wasm))', text)
+            queue += [ref for ref in re.findall(r'(?:/assets/|\./)([\w.-]+\.(?:js|css|woff2|svg|wasm|ttf))', text)
                       if (source / 'assets' / ref).is_file()]
             text = text.replace('/api/v1/logs/', LOGS).replace('/assets/', STATIC + '/assets/')
             wanted[name] = text
@@ -60,7 +61,8 @@ def main(checkout):
         (OUT / 'assets' / name).write_bytes(data.encode('utf8') if isinstance(data, str) else data)
     html = re.sub(r'\s*<script id="carrotAssetManifest".*?</script>', '', html, flags=re.S)
     html = html.replace('/assets/', STATIC + '/assets/')
-    html = html.replace('<script type="module"', f'<script src="{STATIC}/ha-bridge.js"></script>\n    <script type="module"', 1)
+    bridge = hashlib.sha256((OUT / 'ha-bridge.js').read_bytes().replace(b'\r\n', b'\n')).hexdigest()[:8]
+    html = html.replace('<script type="module"', f'<script src="{STATIC}/ha-bridge.js?v={bridge}"></script>\n    <script type="module"', 1)
     (OUT / 'index.html').write_text(html, 'utf8', newline='\n')
     manifest = json.loads((package / 'manifest.json').read_text('utf8'))
     (OUT / 'SOURCE.json').write_text(json.dumps({'source': 'openpilot web_prebuilt/aarch64/package/static',

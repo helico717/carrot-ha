@@ -36,10 +36,10 @@ async def async_setup(hass, config):
     hass.http.register_view(SettingsView(hass))
     hass.http.register_view(ParamSetView(hass))
     hass.http.register_view(ParamStatusView(hass))
-    from .driving_logs.http import register as register_driving_logs
-    register_driving_logs(hass)
     from .replay.http import register as register_replay
     register_replay(hass)
+    from .replay.logs import register as register_log_page
+    register_log_page(hass)
     from .camera_http import CameraDeviceView, CameraLiveView
     hass.http.register_view(CameraDeviceView(hass))
     hass.http.register_view(CameraLiveView(hass))
@@ -142,8 +142,6 @@ async def async_setup_entry(hass, entry):
         aux_battery.seed(runtime, reversed(recent))
     except Exception:
         _LOGGER.debug('12V level seed skipped', exc_info=True)
-    from .driving_logs.runtime import setup as setup_driving_logs
-    setup_driving_logs(hass, entry, runtime)
     from .vehicle_journal.runtime import setup as setup_journal
     try:
         await setup_journal(hass, entry, runtime)
@@ -256,12 +254,6 @@ async def async_setup_entry(hass, entry):
 async def _options_updated(hass, entry):
     from .cloud import sync
     runtime = hass.data[DOMAIN][entry.entry_id]
-    from .driving_logs.runtime import configured_path
-    configured = await hass.async_add_executor_job(configured_path, hass, entry)
-    active_store = runtime.get('driving_log_store')
-    if active_store is not None and getattr(active_store, 'nas_root', '') != configured:
-        await hass.config_entries.async_reload(entry.entry_id)
-        return
     if runtime.get('camera_options') != (entry.options.get('camera_enabled', False), entry.options.get('camera_token', '')):
         await hass.config_entries.async_reload(entry.entry_id)
         return
@@ -280,20 +272,6 @@ async def async_unload_entry(hass, entry):
     if await hass.config_entries.async_unload_platforms(entry, ['sensor','binary_sensor','device_tracker','switch']):
         from .github_actions_runtime import unload as unload_github_actions
         await unload_github_actions(hass.data[DOMAIN][entry.entry_id])
-        if task := hass.data[DOMAIN][entry.entry_id].get('driving_local_task'):
-            task.cancel()
-            await asyncio.gather(task,return_exceptions=True)
-        if local := hass.data[DOMAIN][entry.entry_id].get('driving_local'):
-            await local.close()
-        if ai := hass.data[DOMAIN][entry.entry_id].get('driving_ai'):
-            await ai.close()
-        if jobs := hass.data[DOMAIN][entry.entry_id].get('driving_log_v2_jobs'):
-            await jobs.close()
-        if task := hass.data[DOMAIN][entry.entry_id].get('driving_log_archive_task'):
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
-        if uploads := hass.data[DOMAIN][entry.entry_id].get('driving_log_upload'):
-            await uploads.close()
         if recorder := hass.data[DOMAIN][entry.entry_id].get('parking_recorder'):
             await recorder.close()
         if relay := hass.data[DOMAIN][entry.entry_id].get('camera_relay'):

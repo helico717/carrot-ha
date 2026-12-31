@@ -71,6 +71,7 @@ def migrate_entities(hass, entry):
         if (entity.domain == 'sensor' and key in REMOVED_SENSORS) or (
                 entity.domain == 'button' and key in {'tm01_trial_lock', 'tm01_trial_unlock', 'tm01_trial_control'}) or (
                 entity.domain == 'binary_sensor' and key in {'doors_locked_external', 'doors_locked_internal', 'charge_plug_indication'}) or (
+                entity.domain == 'switch' and key == 'driving_log_transfer') or (
                 entity.domain == 'camera' and key in {'camera_wide', 'camera_driver', 'camera_road'}) or (
                 entity.domain == 'image' and key in {'image_wide', 'image_driver', 'image_road'}):
             registry.async_remove(entity.entity_id)

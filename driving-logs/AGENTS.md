@@ -29,13 +29,13 @@
 ## 경계와 배포
 
 - 관리 문서: `driving-logs/`. 계획서: `docs/driving-log-ha-implementation-plan-2026-10-14.md`.
-- HA 실행 코드: `custom_components/carrot_ha/driving_logs/`, 로그 카드와 `frontend/carrot_logs/`.
+- HA 실행 코드: `custom_components/carrot_ha/replay/`, 로그 카드 `carrot-web-logs-card.js`와 `frontend/carrot_web_modern/`.
   기존 카드·통합 등록부에 연결하는 변경도 이 지침을 따른다.
-- Comma 실행 코드: openpilot `openpilot/selfdrive/carrot/ha/driving_logs.py` 및 연결부.
+- Comma 실행 코드: openpilot `openpilot/selfdrive/carrot/ha/`의 `replay_*.py` 및 연결부(예전 `driving_logs.py`의 전송 부분은 정리 예정).
   Git 커밋·푸시로만 배포하고 SSH/SCP로 기기 파일을 수정하지 않는다.
 - 차계부·텔레메트리 DB를 로그 저장소로 사용하지 않는다. 차량 수신기 polling을
   증폭하지 않는다. 파일 원본은 HA 직접 전송을 기본으로 한다.
-- 2026-10-15 사용자 변경: HA 최신 최대 5GB + 본인 NAS 30일 보관. HA 용량 초과와 NAS 기간 만료는 주행 전체 세그먼트 묶음 단위로 처리한다. NAS 검증 복제 전 유효기간 내 HA 원본을 회수하지 않는다. NAS 파일은 통합 목록에서 직접 조회하고 동일 기기 ID로 최신 캐시를 복구한다.
+- 2026-12-31 사용자 변경: 로그 화면은 리플레이용 1분 단위 기록만 사용한다. 보관은 최근 14일이고 주행 전체 단위로 지운다. 상세 로그 전송, HA 5GB·NAS 30일 보관, HA의 주행 분석·AI 분석은 제거했다.
 - 2026-10-15 최신 지시: 이번 작업은 프리릴리즈/태그 없이 HA 직접 반영하고 전 과정을 CHANGELOG에 기록한다.
 - 2026-10-14 사용자는 이번 단계의 **HA SSH 직접 반영·검증**을 명시적으로 요청했고,
   다듬은 뒤 pre-release를 발행하겠다고 했다. 현재 작업은 버전 상승·태그·Release 없이

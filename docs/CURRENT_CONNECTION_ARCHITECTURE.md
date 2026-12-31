@@ -22,7 +22,7 @@ Comma → 외부 HTTPS 역방향 프록시
 | 터미널 접속 안내 | HA가 수신 앱의 `/api/terminal/bootstrap`에 외부 HA 주소·터미널 인증을 60초마다 게시한다. 정보 유효기간은 180초다. 차량은 이를 읽어 HA에 연결한다. |
 | 터미널 본 통신 | Comma가 HA의 `/api/carrot_ha/v1/terminal/{device_id}`에 역방향 WebSocket을 연결한다. 명령·출력은 브라우저 ↔ HA ↔ Comma로 전달한다. 수신 앱은 본 통신을 중계하지 않는다. |
 | 주차 카메라 | Comma → HA의 `/api/carrot_ha/v1/camera/{device_id}` → 브라우저의 `/live` 연결. HA가 실시간 영상을 중계하며 독립 수신 앱은 영상을 받지 않는다. |
-| 주행 영상·rlog | Comma → HA의 `/api/carrot_ha/v1/driving_logs_upload/{device_id}/…`로 파일·청크·완료 정보를 전송한다. 일반 주행 요약과 별도 저장·보관 경로다. HA/NAS 보관은 주행 로그 정책을 따른다. |
+| 주행 영상·리플레이 | Comma가 1분 단위로 변환해 HA의 `/api/carrot_ha/v1/replay_upload/{device_id}/…`로 보낸다. 리플레이 화면과 당근웹 로그 화면이 같은 기록을 쓴다. 최근 14일 보관. |
 
 ## 주소와 인증
 
@@ -70,4 +70,4 @@ openpilot 경로가 없어 차량 측 최신 소스는 대조하지 못했다. �
 기존 설치 문서에 근거해 설명한다.
 
 코드 근거: `addons/carrot_receiver/receiver.py`, HA 통합의 `cloud.py`, `cloud_live.py`,
-`terminal_bootstrap.py`, `terminal_http.py`, `camera_http.py`, `driving_logs/http.py`, `__init__.py`.
+`terminal_bootstrap.py`, `terminal_http.py`, `camera_http.py`, `replay/http.py`, `replay/logs.py`, `__init__.py`.

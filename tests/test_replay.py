@@ -125,6 +125,13 @@ class StoreTest(unittest.TestCase):
             self.assertEqual(self.store.listing(), [])
         self.assertEqual(store.ReplayStore(self.root).index, {})
 
+    def test_a_drive_across_the_limit_is_kept_whole(self):
+        now, day = time.time() * 1000, 86400e3
+        self.store.index = {name: [now + at, 60, 1, 1, 1] for name, at in {
+            'a--0': -14 * day - 1.8e6, 'a--1': -14 * day + 60e3, 'b--0': -15 * day, 'c--0': -day}.items()}
+        self.store.expire()
+        self.assertEqual(sorted(self.store.index), ['a--0', 'a--1', 'c--0'])
+
     def test_no_space(self):
         self.store.min_free = 1 << 60
         with self.assertRaises(OSError):
@@ -187,6 +194,12 @@ class ViewTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((video.status, await video.read()), (206, b'ftyp'))
         for path in ('/file/r--0/summary.json', '/file/r--9/hud.json.gz', '/other'):
             self.assertEqual((await self.client.get(self.browser + path)).status, 404)
+
+    def test_a_damaged_switch_file_is_no_permission(self):
+        path = Path(self.runtime['replay_root']) / 'policy.json'
+        path.write_text(json.dumps({'enabled': 'false', 'generation': 'old'}))
+        with self.assertRaises(ValueError):
+            http.load(path)
 
     async def test_switch_is_kept(self):
         await http.set_enabled(self.hass, self.runtime, True)

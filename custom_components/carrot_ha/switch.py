@@ -5,32 +5,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from .entity import VehicleEntity
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([CanCaptureSwitch(entry), DrivingLogTransferSwitch(entry), ReplayTransferSwitch(entry)])
-
-
-class DrivingLogTransferSwitch(VehicleEntity, SwitchEntity):
-    def __init__(self, entry):
-        self.configure(entry, 'driving_log_transfer', '주행 영상·상세 로그 자동 전송', 'mdi:file-upload-outline')
-
-    async def async_added_to_hass(self):
-        from .driving_logs.transfer_policy import policy_for
-        await policy_for(self.hass, self.runtime)
-        await super().async_added_to_hass()
-
-    @property
-    def is_on(self):
-        return self.runtime.get('driving_log_transfer_policy', {}).get('enabled', False)
-
-    async def _set(self, enabled):
-        from .driving_logs.transfer_policy import set_enabled
-        await set_enabled(self.hass, self.runtime, enabled)
-        async_dispatcher_send(self.hass, 'carrot_ha' + self.entry.entry_id)
-
-    async def async_turn_on(self, **kwargs):
-        await self._set(True)
-
-    async def async_turn_off(self, **kwargs):
-        await self._set(False)
+    async_add_entities([CanCaptureSwitch(entry), ReplayTransferSwitch(entry)])
 
 
 class ReplayTransferSwitch(VehicleEntity, SwitchEntity):

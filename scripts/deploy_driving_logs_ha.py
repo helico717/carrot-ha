@@ -22,7 +22,7 @@ def git(*arguments):
 
 
 commit = git('rev-parse', 'HEAD').decode().strip()
-names = git('diff', '--name-only', args.base, commit, '--', 'custom_components/carrot_ha').decode().splitlines()
+names = git('diff', '--no-renames', '--diff-filter=d', '--name-only', args.base, commit, '--', 'custom_components/carrot_ha').decode().splitlines()
 files, metadata = {}, {}
 for name in names:
     data = git('show', f'{commit}:{name}')
@@ -31,9 +31,13 @@ for name in names:
     metadata[name] = {'sha': hashlib.sha256(data).hexdigest(),
                       'before': hashlib.sha256(before.stdout).hexdigest() if before.returncode == 0 else None,
                       'before_lf': hashlib.sha256(before.stdout.replace(b'\r\n', b'\n')).hexdigest() if before.returncode == 0 else None}
+removed = {}
+for name in git('diff', '--no-renames', '--diff-filter=D', '--name-only', args.base, commit, '--', 'custom_components/carrot_ha').decode().splitlines():
+    data = git('show', f'{args.base}:{name}')
+    removed[name] = {'before': hashlib.sha256(data).hexdigest(), 'before_lf': hashlib.sha256(data.replace(b'\r\n', b'\n')).hexdigest()}
 payload = io.BytesIO()
 with tarfile.open(fileobj=payload, mode='w:gz') as archive:
-    entries = {'DEPLOYMENT.json': json.dumps({'commit': commit, 'apply': args.apply, 'files': metadata}).encode(), **files}
+    entries = {'DEPLOYMENT.json': json.dumps({'commit': commit, 'apply': args.apply, 'files': metadata, 'removed': removed}).encode(), **files}
     for name, data in entries.items():
         info = tarfile.TarInfo(name); info.size = len(data)
         archive.addfile(info, io.BytesIO(data))
@@ -59,10 +63,21 @@ with tarfile.open(fileobj=io.BytesIO(sys.stdin.buffer.read()),mode='r:gz') as ar
         if current not in (item['before'],sha) and current_lf!=item['before_lf']: conflicts.append(name)
         actual_before[name]=current
         prepared.append((path,name,data,current==sha))
+    gone=[]
+    for name,item in metadata['removed'].items():
+        relative=pathlib.PurePosixPath(name)
+        if relative.is_absolute() or '..' in relative.parts or not name.startswith('custom_components/carrot_ha/'):
+            raise RuntimeError('Invalid deployment path')
+        path=config/name
+        if not path.is_file(): continue
+        data=path.read_bytes()
+        if hashlib.sha256(data).hexdigest()!=item['before'] and hashlib.sha256(data.replace(b'\r\n',b'\n')).hexdigest()!=item['before_lf']: conflicts.append(name)
+        actual_before[name]=hashlib.sha256(data).hexdigest()
+        gone.append((path,name))
     if conflicts:
         print(json.dumps({'conflicts':conflicts}));sys.exit(2)
     if not metadata['apply']:
-        print(json.dumps({'preflight':'ok','files':len(prepared),'commit':metadata['commit']}));sys.exit(0)
+        print(json.dumps({'preflight':'ok','files':len(prepared),'remove':len(gone),'commit':metadata['commit']}));sys.exit(0)
     backup=config/'carrot_ha/deployment-backups'/('driving-logs-hud-'+metadata['commit'][:12])/'before'
     backup.mkdir(parents=True,exist_ok=True)
     receipt=backup.parent/'DEPLOYMENT.json'
@@ -77,10 +92,20 @@ with tarfile.open(fileobj=io.BytesIO(sys.stdin.buffer.read()),mode='r:gz') as ar
         path.parent.mkdir(parents=True,exist_ok=True)
         temp=path.with_name(path.name+'.deploy-tmp')
         temp.write_bytes(data);temp.chmod(0o644);temp.replace(path)
+    # Files that left the repository move to the backup after everything new is in place.
+    for path,name in gone:
+        saved=backup/name;saved.parent.mkdir(parents=True,exist_ok=True)
+        if not saved.exists(): shutil.copy2(path,saved)
+        path.unlink()
+        for parent in path.parents:
+            if parent==config/'custom_components/carrot_ha': break
+            shutil.rmtree(parent/'__pycache__',ignore_errors=True)
+            if any(parent.iterdir()): break
+            parent.rmdir()
     for path,name,data,identical in prepared:
         if hashlib.sha256(path.read_bytes()).hexdigest()!=metadata['files'][name]['sha']:
             raise RuntimeError('Installed hash mismatch: '+name)
-    print(json.dumps({'installed':len(prepared),'sha256':'all matched','commit':metadata['commit'],'backup':str(backup)}))
+    print(json.dumps({'installed':len(prepared),'removed':len(gone),'sha256':'all matched','commit':metadata['commit'],'backup':str(backup)}))
 '''
 encoded = base64.b64encode(remote.encode()).decode()
 command = "sudo python3 -c \"import base64;exec(base64.b64decode('" + encoded + "'))\""

@@ -189,8 +189,11 @@ class ReplayStore:
         self.save()
 
     def expire(self):
-        oldest = (time.time() - KEEP_DAYS * 86400) * 1000
-        names = [name for name, row in self.index.items() if row[0] + row[1] * 1000 < oldest]
+        """Remove whole drives whose last minute is too old, so none loses only its beginning."""
+        oldest, ends = (time.time() - KEEP_DAYS * 86400) * 1000, {}
+        for name, row in self.index.items():
+            ends[route_of(name)] = max(ends.get(route_of(name), 0), row[0] + row[1] * 1000)
+        names = [name for name in self.index if ends[route_of(name)] < oldest]
         for name in names:
             del self.index[name]
             shutil.rmtree(self.segments / name, ignore_errors=True)

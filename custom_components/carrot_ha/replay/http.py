@@ -1,5 +1,6 @@
 """Device upload and signed-in dashboard access for drive replays."""
 import asyncio
+import hashlib
 import hmac
 import logging
 import math
@@ -8,13 +9,23 @@ from pathlib import Path
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 
-from ..driving_logs.http import runtime_for, upload_token
-from ..driving_logs.transfer_policy import load, save
-from .store import CHUNK, ReplayStore
+from .policy import load, save
+from .store import CHUNK, KEEP_DAYS, ReplayStore
 
 _LOGGER = logging.getLogger(__name__)
 ROOT = '/media/carrot_ha/replay'
 NO_STORE = {'Cache-Control': 'no-store'}
+
+
+def upload_token(terminal_token):
+    return hmac.new(terminal_token.encode(), b'carrot-driving-logs-v1', hashlib.sha256).hexdigest()
+
+
+def runtime_for(hass, entry_id):
+    runtime = hass.data.get('carrot_ha', {}).get(entry_id)
+    if not isinstance(runtime, dict) or 'entry' not in runtime:
+        raise web.HTTPNotFound()
+    return runtime
 
 
 def policy_path(hass, runtime):
@@ -49,7 +60,7 @@ class ReplayDeviceView(HomeAssistantView):
     url = '/api/carrot_ha/v1/replay_upload/{device_id}/{action}'
     extra_urls = ['/api/carrot_ha/v1/replay_upload/{device_id}/{action}/{segment}/{filename}']
     name = 'api:carrot_ha:replay_upload'
-    requires_auth = False  # the device credential of the driving log upload
+    requires_auth = False  # a credential made from the terminal key
 
     def __init__(self, hass):
         self.hass = hass
@@ -139,7 +150,8 @@ class ReplayView(HomeAssistantView):
                 store = await store_for(self.hass, runtime)
                 if action == 'index' and segment is None:
                     policy = await policy_for(self.hass, runtime)
-                    return web.json_response({'segments': store.listing(), 'enabled': policy['enabled'], 'device': runtime.get('replay_device')}, headers=NO_STORE)
+                    return web.json_response({'segments': store.listing(), 'enabled': policy['enabled'], 'device': runtime.get('replay_device'),
+                                              'keep_days': KEEP_DAYS, 'bytes': sum(row[4] for row in store.index.values())}, headers=NO_STORE)
                 if action == 'drive' and segment is None:
                     start, end = (float(request.query.get(key, 'nan')) for key in ('from', 'to'))
                     if not (math.isfinite(start) and math.isfinite(end) and 0 < end - start <= 48 * 3600 * 1000):
@@ -159,7 +171,40 @@ class ReplayView(HomeAssistantView):
             _LOGGER.warning('Replay storage failed', exc_info=True)
             raise web.HTTPServiceUnavailable() from None
 
+    async def post(self, request, entry_id, action, segment=None, filename=None):
+        """The transfer switch of the log card; the switch entity shows the same setting."""
+        runtime = runtime_for(self.hass, entry_id)
+        if action != 'policy' or segment is not None:
+            raise web.HTTPNotFound()
+        if not request['hass_user'].is_admin:
+            raise web.HTTPForbidden()
+        if request.content_length is None or request.content_length > 1024:
+            raise web.HTTPBadRequest()
+        try:
+            enabled = (await request.json()).get('enabled')
+        except (ValueError, AttributeError):
+            raise web.HTTPBadRequest() from None
+        if type(enabled) is not bool:
+            raise web.HTTPBadRequest()
+        await set_enabled(self.hass, runtime, enabled)
+        from homeassistant.helpers.dispatcher import async_dispatcher_send
+        async_dispatcher_send(self.hass, 'carrot_ha' + entry_id)
+        return web.json_response({'enabled': enabled}, headers=NO_STORE)
+
+
+class RetiredUploadView(HomeAssistantView):
+    """The detailed log transfer is gone. Device software that still asks for its switch is told it is off, so it stays quiet."""
+    url = '/api/carrot_ha/v1/driving_logs_upload/{device_id}/state'
+    name = 'api:carrot_ha:driving_logs_upload_retired'
+    requires_auth = False  # answers the same to everyone and reads nothing
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def get(self, request, device_id):
+        return web.json_response({'transfer': {'enabled': False, 'generation': 'disabled', 'since': None}, 'floor': 0, 'complete': {}}, headers=NO_STORE)
+
 
 def register(hass):
-    for view in (ReplayDeviceView, ReplayView):
+    for view in (ReplayDeviceView, ReplayView, RetiredUploadView):
         hass.http.register_view(view(hass))

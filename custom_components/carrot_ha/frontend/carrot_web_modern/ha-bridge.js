@@ -7,11 +7,21 @@
   const features = {
     settings: ['health', 'capabilities', 'settings_snapshot', 'update_setting'],
     logs: ['health', 'capabilities', 'read_dashcam_routes', 'read_dashcam_segments', 'read_dashcam_sources',
-      'read_dashcam_file', 'read_dashcam_recent', 'mark_dashcam_recent', 'dashcam_thumbnail', 'dashcam_video'],
+      'read_dashcam_file', 'read_dashcam_recent', 'mark_dashcam_recent', 'dashcam_thumbnail', 'dashcam_video', 'read_preferences', 'update_preferences'],
   }[page];
   const json = (value, status = 200) => new Response(JSON.stringify(value), {status, headers: {'Content-Type': 'application/json'}});
   const problem = (status, title) => json({type: 'about:blank', title, status}, status);
   const realFetch = window.fetch.bind(window);
+
+  // The player's own choices. The page keeps them on its device; here each browser keeps them, with the HUD on at first.
+  const preferences = (change = {}) => {
+    const value = {web_language: '', web_sound_enabled: false, web_sound_volume: '1.00', vision_display_mode: 'normal', replay_hud_visible: true, replay_insights_tab: 'events'};
+    try {
+      Object.assign(value, JSON.parse(localStorage.getItem('carrot-ha-log-player') || '{}'), change);
+      localStorage.setItem('carrot-ha-log-player', JSON.stringify(value));
+    } catch { Object.assign(value, change); }
+    return value;
+  };
 
   window.fetch = async (input, init = {}) => {
     const url = new URL(input instanceof Request ? input.url : input, location.origin);
@@ -19,6 +29,9 @@
     // HA checks a short-lived cookie for this path; the page itself never sends credentials.
     if (page === 'logs' && url.pathname.startsWith(LOGS)) return realFetch(input, {...init, credentials: 'same-origin'});
     if (url.pathname === '/api/v1/capabilities') return json({protocol_version: 1, server_build_id: 'home-assistant', supported_features: features});
+    if (page === 'logs' && url.pathname === '/api/v1/web-settings') {
+      return json(preferences(String(init.method).toUpperCase() === 'PATCH' ? JSON.parse(init.body) : undefined));
+    }
     if (page === 'settings' && host) {
       if (url.pathname === '/api/v1/settings/snapshot') {
         try { return json(await host.snapshot()); } catch (error) { return problem(503, String(error?.message || error)); }
@@ -30,10 +43,6 @@
     }
     return problem(404, 'Not available in Home Assistant');
   };
-  // The card's own settings window asks for the storage status through the page.
-  window.addEventListener('message', event => {
-    if (event.origin === location.origin && event.source === window.parent && event.data?.type === 'carrot:logs_storage_request') host?.storage?.();
-  });
   // No live device streams here; a socket to HA would only fail.
   window.WebSocket = class extends EventTarget {
     constructor() { super(); this.readyState = 3; setTimeout(() => { const e = new CloseEvent('close', {code: 1000}); this.onclose?.(e); this.dispatchEvent(e); }); }
