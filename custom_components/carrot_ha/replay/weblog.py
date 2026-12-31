@@ -1,7 +1,7 @@
 """A drive log for Modern Carrot Web's own player, written from the stored replay of one minute.
 
 The page draws its HUD, speed and events from an openpilot log. HA keeps no raw logs, so this writes a small one
-(Cap'n Proto, uncompressed) with the values the replay has. Values it lacks stay at the schema's default.
+(Cap'n Proto, packed with zstd where Python has it) with the values the replay has. Values it lacks stay at the schema's default.
 Field positions come from openpilot's log schema, which only ever appends fields.
 """
 from array import array
@@ -9,6 +9,11 @@ import gzip
 import json
 import struct
 import sys
+
+try:
+    from compression import zstd  # Python 3.14
+except ImportError:
+    zstd = None
 
 BASE_NS = 10 ** 12  # the log's clock; only differences matter
 FRAME_NS = 50_000_000
@@ -235,8 +240,14 @@ def model(at, frame, row):
     m.set('<Q', p, 2, at)
 
     def line(pointers, points):
+        # The same as m.floats for each axis, written in one go: a minute holds about 8,000 of these lines.
+        values = array('f', [value / 100 for value in points])
+        if sys.byteorder == 'big':
+            values.byteswap()
         for axis in range(3):
-            m.floats(pointers + axis, [value / 100 for value in points[axis::3]])
+            raw = values[axis::3].tobytes()
+            struct.pack_into('<II', m.data, (pointers + axis) * 8, (len(m.data) // 8 - pointers - axis - 1) << 2 | 1, 4 | len(raw) << 1)
+            m.data += raw + bytes(-len(raw) % 8)
 
     line(m.struct(p + 6, 0, 7), row[13])
     outer = meta.get('outer') or [[], []]
@@ -283,6 +294,7 @@ def write(folder, segment, target):
     """Write the log of a stored minute. info.json.gz and the others are the replay's own files."""
     hud, vehicle, info = (json.loads(gzip.decompress((folder / f'{name}.json.gz').read_bytes())) for name in ('hud', 'pt', 'info'))
     partial = target.with_name(target.name + '.tmp')
-    partial.write_bytes(build(hud, vehicle, info, segment))
+    data = build(hud, vehicle, info, segment)
+    partial.write_bytes(zstd.compress(data, 1) if zstd else data)  # 4 MB becomes 0.7 MB
     partial.replace(target)
     return target

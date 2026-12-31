@@ -57,17 +57,18 @@ def sources(store, segment, root):
     path, index = store.file(segment, 'qcamera.mp4'), int(segment.rsplit('--', 1)[1])
     files = [{'kind': 'video', 'format': 'mp4', 'name': 'qcamera.mp4', 'size': path.stat().st_size}]
     try:
-        files.append({'kind': 'qlog', 'format': 'raw', 'name': 'qlog', 'size': drive_log(store, segment, root).stat().st_size})
+        files.append({'kind': 'qlog', 'format': 'zstd' if weblog.zstd else 'raw', 'name': 'qlog', 'size': drive_log(store, segment, root).stat().st_size})
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         pass  # a damaged record still has its video
     return {'segment': segment, 'index': index, 'files': files}
 
 
-def drive_log(store, segment, root, keep=40):
+def drive_log(store, segment, root, keep=400):
     """The log the page's own player reads, made from the replay when it is asked for."""
     source = store.file(segment, 'hud.json.gz')
     root.mkdir(parents=True, exist_ok=True)
-    target = root / f'{segment}-{max(path.stat().st_mtime_ns for path in (source, store.file(segment, 'pt.json.gz')))}.qlog'
+    form = 'zst' if weblog.zstd else 'raw'
+    target = root / f'{segment}-{max(path.stat().st_mtime_ns for path in (source, store.file(segment, 'pt.json.gz')))}.{form}.qlog'
     if not target.is_file():
         weblog.write(source.parent, int(segment.rsplit('--', 1)[1]), target)
         for old in sorted(root.glob('*.qlog'), key=lambda p: p.stat().st_mtime, reverse=True)[keep:]:

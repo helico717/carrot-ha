@@ -166,7 +166,8 @@ class PageTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sorted(sources), ['qlog', 'video'])
         headers, data = await self.get(f'segments/{ROUTE}--1/sources/qlog')
         self.assertEqual((headers['Content-Type'], int(headers['Content-Length'])), ('application/octet-stream', sources['qlog']['size']))
-        self.assertEqual(events(data)[0][1], 0)
+        self.assertEqual(sources['qlog']['format'], 'zstd' if weblog.zstd else 'raw')
+        self.assertEqual(events(weblog.zstd.decompress(data) if weblog.zstd else data)[0][1], 0)
         _, data = await self.get(f'segments/{ROUTE}--0/sources/video', 206, headers={'Range': 'bytes=4-7'})
         self.assertEqual(data, b'ftyp')
         for path in ('segments/other--0/sources', 'segments/other--0/sources/qlog', 'routes/11111111--1111111111/segments',
