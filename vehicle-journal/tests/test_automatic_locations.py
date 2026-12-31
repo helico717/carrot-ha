@@ -307,6 +307,14 @@ class AddressFallbackTests(unittest.IsolatedAsyncioTestCase):
     async def test_geocoded_address_far_from_gps_is_rejected(self):
         station=self.station()
         self.assertIsNone(await station.address_location(37.5,127.0))
+        # The dashboard shows only the text, so the same address is still available there.
+        self.assertEqual(await station.reverse_address(37.5,127.0),('충남 솔빛군 해안읍 솔길 1',''))
+    async def test_lot_address_is_used_without_a_road_address(self):
+        station=Stations(None)
+        async def cached(key,service,path,params,ttl=900):
+            self.assertEqual(path,'geo/coord2address.json');return {'documents':[{'road_address':None,'address':{'address_name':'경기 가상시 시험동 1'}}]}
+        station.cached=cached
+        self.assertEqual(await station.reverse_address(37.5,127.0),('경기 가상시 시험동 1',''))
     async def test_ambiguous_and_far_reasons(self):
         station=Stations(None)
         def doc(key,lat):return {'id':key,'place_name':key,'category_name':'교통 > 전기차 충전소','x':'127','y':lat}

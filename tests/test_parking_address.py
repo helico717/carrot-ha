@@ -24,7 +24,7 @@ class Stations:
     def __init__(self, answer=None, error=None):
         self.answer, self.error, self.calls = answer, error, []
 
-    async def address_lookup(self, lat, lon):
+    async def reverse_address(self, lat, lon):
         self.calls.append((lat, lon))
         if self.error:
             raise self.error
@@ -39,7 +39,7 @@ class ParkingAddressTest(unittest.TestCase):
         return asyncio.run(self.ns['resolve'](data, manager, ProviderError))
 
     def test_returns_road_address_from_vehicle_parking_position(self):
-        stations = Stations(({'address': '서울특별시 중구 세종대로 110'}, None, {}))
+        stations = Stations(('서울특별시 중구 세종대로 110', ''))
         manager = SimpleNamespace(kakao_rest_key='a' * 32, stations=stations)
         result = self.run_resolve({'parking_latitude': 37.566535, 'parking_longitude': 126.977969}, manager)
         self.assertEqual(result['address'], '서울특별시 중구 세종대로 110')
@@ -62,8 +62,8 @@ class ParkingAddressTest(unittest.TestCase):
 
     def test_lookup_failures_keep_coordinates_and_explain(self):
         data = {'parking_latitude': 37.3, 'parking_longitude': 126.9}
-        far = SimpleNamespace(kakao_rest_key='a' * 32, stations=Stations((None, 'geocode_far', {'geocode_distance_m': 900})))
-        self.assertEqual(self.run_resolve(data, far)['reason'], 'geocode_far')
+        nothing = SimpleNamespace(kakao_rest_key='a' * 32, stations=Stations(None))
+        self.assertEqual(self.run_resolve(data, nothing)['reason'], 'no_result')
         down = SimpleNamespace(kakao_rest_key='a' * 32, stations=Stations(error=ProviderError('x')))
         result = self.run_resolve(data, down)
         self.assertEqual((result['reason'], result['address'], result['latitude']), ('provider_error', None, 37.3))

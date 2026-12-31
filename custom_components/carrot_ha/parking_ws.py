@@ -3,6 +3,8 @@
 Reuses the vehicle journal's Kakao reverse geocoding (same REST key, same 24 h cache).
 The coordinate is read here from the vehicle's own parking position, never taken from the
 browser, so the endpoint cannot be used to geocode arbitrary places with the stored key.
+Only the address text is shown and the map pin stays on the GPS fix, so the journal's 300 m
+check on the geocoded coordinate does not apply: a large lot's own point can be farther away.
 """
 import math
 
@@ -29,14 +31,14 @@ async def resolve(data, manager, provider_error):
     if manager is None or not getattr(manager, 'kakao_rest_key', None):
         return {**result, 'reason': 'not_configured'}
     try:
-        place, reason, _evidence = await manager.stations.address_lookup(lat, lon)
+        found = await manager.stations.reverse_address(lat, lon)
     except provider_error:
         return {**result, 'reason': 'provider_error'}
     except ValueError:
         return {**result, 'reason': 'provider_error' if manager.kakao_rest_key else 'not_configured'}
-    if not place:
-        return {**result, 'reason': reason or 'no_result'}
-    return {**result, 'address': place['address'], 'reason': None, 'provider': 'kakao'}
+    if not found:
+        return {**result, 'reason': 'no_result'}
+    return {**result, 'address': found[0], 'reason': None, 'provider': 'kakao'}
 
 
 @websocket_api.websocket_command({vol.Required('type'): 'carrot_ha/vehicle/parking_address',

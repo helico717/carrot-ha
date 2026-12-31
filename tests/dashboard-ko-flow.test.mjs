@@ -51,6 +51,35 @@ test('parking address comes from HA without sending coordinates', () => {
   assert.match(source, /callWS\(\{type:'carrot_ha\/vehicle\/parking_address',entry_id:this\.device\.entry_id\}\)/);
 });
 
+for (const lang of ['ko', 'en']) test(`parking address is asked again only after a temporary failure (${lang})`, async () => {
+  const text = readFileSync(FE + `carrot-dashboard-${lang}.js`, 'utf8').replace(/\r\n/g, '\n');
+  const start = text.indexOf('  parkingKey(v){'), end = text.indexOf('  scheduleMiniMaps(v){', start);
+  const removed = text.match(/  disconnectedCallback\(\)\{this\._disposed=true;(if\(this\._parkAddrTimer\)\{[^}]*\})/)[1];
+  const timers = new Map(), page = { hidden: false }; let id = 0;
+  const Card = Function('document', 'setTimeout', 'clearTimeout', `return class{${text.slice(start, end)}\nremove(){this._disposed=true;${removed}}}`)(
+    page, (fn, ms) => { timers.set(++id, { fn, ms }); return id; }, t => timers.delete(t));
+  const settle = () => new Promise(r => setImmediate(r));
+  const fire = async () => { assert.equal(timers.size, 1); const [[t, { fn, ms }]] = timers; timers.delete(t); fn(); await settle(); return ms; };
+  const make = answers => { const c = new Card(); Object.assign(c, { v: { parking_latitude: 37.3, parking_longitude: 126.9 }, device: { entry_id: 'e' }, calls: 0, render() {},
+    _hass: { callWS: async () => { const a = answers[Math.min(c.calls++, answers.length - 1)]; if (a instanceof Error) throw a; return a; } } }); return c; };
+
+  let card = make([new Error('not_found'), { reason: 'provider_error' }, { address: 'A' }]);
+  card.ensureParkingAddress(card.v); await settle();
+  card.ensureParkingAddress(card.v); await settle(); assert.equal(card.calls, 1, 'a render does not ask again');
+  assert.equal(await fire(), 10000);
+  page.hidden = true; assert.equal(await fire(), 30000); assert.equal(card.calls, 2, 'a hidden page does not ask');
+  page.hidden = false; assert.equal(await fire(), 30000);
+  assert.equal(card.parkingAddress(card.v), 'A'); assert.equal(timers.size, 0);
+
+  for (const reason of ['no_result', 'not_configured']) { card = make([{ reason }]); card.ensureParkingAddress(card.v); await settle(); assert.equal(timers.size, 0, reason); }
+
+  card = make([new Error('down')]); card.ensureParkingAddress(card.v); await settle();
+  const waits = []; for (let i = 0; i < 6; i++) waits.push(await fire() / 1000);
+  assert.deepEqual(waits, [10, 30, 60, 120, 300, 300]);
+  card.remove(); assert.equal(timers.size, 0, 'a removed card stops asking');
+  const before = card.calls; card._disposed = false; card.ensureParkingAddress(card.v); await settle(); assert.equal(card.calls, before + 1, 'and asks when shown again');
+});
+
 test('no emoji in the flow design', () => {
   assert.doesNotMatch(source + css, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 });

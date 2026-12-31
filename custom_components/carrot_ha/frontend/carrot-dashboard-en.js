@@ -249,7 +249,7 @@ class CarrotDashboard extends HTMLElement {
       d.classList.add('is-closing');setTimeout(()=>{d.open=false;d.classList.remove('is-closing');},170);
     });}
   }
-  disconnectedCallback(){this._disposed=true;if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}if(this._parkingNvr){try{this._parkingNvr.destroy();}catch(e){}this._parkingNvr=null;}this._closeReplay?.();}
+  disconnectedCallback(){this._disposed=true;if(this._parkAddrTimer){clearTimeout(this._parkAddrTimer);this._parkAddrTimer=null;this._parkAddrReq='';}if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}if(this._parkingNvr){try{this._parkingNvr.destroy();}catch(e){}this._parkingNvr=null;}this._closeReplay?.();}
   // Panel view: fill the screen height. config.fill_height true/false overrides the detection.
   updateFill(){const f=this.config?.fill_height;let on=f===true;if(f==null){let n=this;for(let i=0;i<60&&n;i++){if(n.tagName==='HUI-PANEL-VIEW'){on=true;break;}n=n.assignedSlot||n.parentNode||n.host;}}if(this.toggleAttribute&&this.hasAttribute?.('data-fill')!==on)this.toggleAttribute('data-fill',on);}
   setupTabsObserver(){
@@ -1354,10 +1354,24 @@ class CarrotDashboard extends HTMLElement {
   // with the journal's REST key, cached for a day. The browser never sends coordinates.
   ensureParkingAddress(v,force=false){
     const key=this.parkingKey(v);if(!key||!this._hass?.callWS||!this.device?.entry_id)return;
-    if(!force&&this._parkAddrReq===key)return;this._parkAddrReq=key;
+    if(!force&&this._parkAddrReq===key)return;
+    if(force||this._parkAddrTryKey!==key){this._parkAddrTryKey=key;this._parkAddrTries=0;}
+    clearTimeout(this._parkAddrTimer);this._parkAddrTimer=null;this._parkAddrReq=key;
     this._hass.callWS({type:'carrot_ha/vehicle/parking_address',entry_id:this.device.entry_id})
-      .then(res=>{if(this._parkAddrReq!==key)return;const next={key,address:res?.address||'',reason:res?.reason||''};if(JSON.stringify(next)!==JSON.stringify(this._parkAddr)){this._parkAddr=next;this.render();}})
-      .catch(()=>{if(this._parkAddrReq===key)this._parkAddr={key,address:'',reason:'failed'};});
+      .then(res=>{if(this._parkAddrReq!==key)return;const next={key,address:res?.address||'',reason:res?.reason||''};if(JSON.stringify(next)!==JSON.stringify(this._parkAddr)){this._parkAddr=next;this.render();}if(['provider_error','no_location'].includes(next.reason))this.retryParkingAddress(key);})
+      .catch(()=>{if(this._parkAddrReq!==key)return;this._parkAddr={key,address:'',reason:'failed'};this.retryParkingAddress(key);});
+  }
+  // Only temporary failures are asked again (HA still starting, Kakao unreachable), less and less often.
+  // A hidden page waits without asking; a removed card asks again when it is shown again.
+  retryParkingAddress(key){
+    clearTimeout(this._parkAddrTimer);this._parkAddrTimer=null;
+    if(this._disposed){this._parkAddrReq='';return;}
+    const wait=[10,30,60,120,300][Math.min(this._parkAddrTries||0,4)]*1000;
+    this._parkAddrTimer=setTimeout(()=>{
+      if(this._parkAddrReq!==key)return;
+      if(document.hidden){this.retryParkingAddress(key);return;}
+      this._parkAddrTries=(this._parkAddrTries||0)+1;this._parkAddrReq='';this.ensureParkingAddress(this.v);
+    },wait);
   }
   scheduleMiniMaps(v){
     this.ensureParkingAddress(v);
