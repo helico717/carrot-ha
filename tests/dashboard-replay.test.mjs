@@ -109,3 +109,8 @@ test('power gauge limits: the recorded ones of this moment, none for older recor
   assert.equal(bars[0].style.width,'25%');assert.equal(bars[1].style.width,'0%');assert.equal(parts['#kwL'].d.match(/M/g).length,1);assert.match(parts['#pw'].title,/회생 56 kW · 배터리 사용 155 kW/);
   pt={cols:['t'],rows:[[0]]};r.limit(0);assert.equal(parts['#kwL'].d,'');assert.equal(parts['#pw'].title,'');
 });
+test('both layouts keep clear of the phone clock and the home bar',()=>{
+  const s=read('carrot-replay.js'),nerd=s.slice(s.indexOf('const NERD_CSS'));
+  for(const css of [s.slice(0,s.indexOf('const NERD_CSS')),nerd])assert.match(css,/\.top\{[^}]*padding:calc\([^}]*env\(safe-area-inset-top\)/);
+  assert.match(nerd,/\.wrap\.lab\{[^}]*env\(safe-area-inset-bottom\)/);assert.match(nerd,/\.left\{position:sticky;top:calc\(64px \+ env\(safe-area-inset-top\)\)/);
+});

@@ -395,11 +395,11 @@ const NERD=[
 ].map(([id,key,label,unit,d,kind,lo,hi,note,tone])=>({id:String(id),key,label,unit,d,kind,lo,hi,note,tone}));
 const BY=Object.fromEntries(NERD.map(i=>[i.id,i])),NERD_KEY='carrot-replay-nerd',num=(v,d)=>f(v,d).replace('-','−');
 const NERD_CSS=`
-.wrap.lab{max-width:none;padding:0 clamp(16px,1.3vw,44px) 28px}.lab .top{margin:0;padding:8px 0}.lab .inst,.lab .four,.lab .m,.lab .cols{display:none!important}
+.wrap.lab{--i:clamp(16px,1.3vw,44px);max-width:none;padding:0 max(var(--i),env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(var(--i),env(safe-area-inset-left))}.lab .top{margin:0;padding:calc(8px + env(safe-area-inset-top)/var(--z,1)) 0 8px}.lab .inst,.lab .four,.lab .m,.lab .cols{display:none!important}
 .split{display:grid;grid-template-columns:minmax(0,29fr) minmax(0,71fr);gap:clamp(18px,1.5vw,44px);align-items:start}
 .nm{display:inline-flex;align-items:center;gap:9px;height:38px;padding:0 6px 0 4px;border:0;background:none;font-size:13.5px;font-weight:600;color:var(--o-muted);cursor:pointer;white-space:nowrap}.nm i{position:relative;width:38px;height:22px;border-radius:99px;background:color-mix(in srgb,var(--o-ink) 16%,transparent);transition:background .2s}.nm i::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}.nm[aria-checked=true]{color:var(--o-ink)}.nm[aria-checked=true] i{background:var(--o-accent)}.nm[aria-checked=true] i::after{transform:translateX(16px)}
 .old{margin:0 0 10px;font-size:13px;color:var(--o-muted)}
-.left{position:sticky;top:64px;display:grid;gap:14px}.left .map{height:clamp(200px,25vh,620px)}.left .ctl{margin:0}.left .tb{position:relative}
+.left{position:sticky;top:calc(64px + env(safe-area-inset-top));display:grid;gap:14px}.left .map{height:clamp(200px,25vh,620px)}.left .ctl{margin:0}.left .tb{position:relative}
 .data{zoom:var(--z,1);display:grid;gap:0;min-width:0}
 .sec{border-top:1px solid var(--o-line);padding:13px 0 15px;min-width:0}.sec>h3{margin-bottom:9px}.duo{display:grid;grid-template-columns:minmax(0,.62fr) minmax(0,1fr);gap:0 34px}.duo.one{grid-template-columns:minmax(0,1fr)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(168px,calc((100% - (var(--n,5) - 1)*26px)/var(--n,5))),1fr));gap:14px 26px;min-width:0;flex:1;align-content:center}.row{display:flex;gap:30px;align-items:center}.dials{display:flex;gap:26px;flex:none}
@@ -454,7 +454,7 @@ export class NerdReplay extends CarrotReplay{
     this.moves=[[$('#view'),L],[$('.ctl'),L],[$('#map'),L],[$('.tb'),L],[$('#spdA').closest('.dial'),box('A')],[$('#pw'),box('B')],[$('.g:not(svg)'),box('F')]].map(([n,to])=>{const mark=document.createComment('');n.before(mark);return [n,to,mark]});
     const b=document.createElement('button');b.className='nm';b.id='nerd';b.setAttribute('role','switch');b.innerHTML=this.t('너드 모드')+'<i></i>';$('#hud').before(b);b.onclick=()=>this.setNerd(!this.nerd,true);
     this.el={};for(const i of NERD)this.el[i.id]=Object.fromEntries('vbs'.split('').map(k=>[k,s.querySelector(`#${k}${i.id}`)]));
-    this.fit=()=>{$('.wrap').style.setProperty('--z',this.nerd?(innerWidth<1100?1:Math.min(1.6,Math.max(.82,Math.min(innerWidth/2560,innerHeight/1270)))).toFixed(3):1);s.firstChild.style.position='';if(this.nerd&&s.firstChild.offsetHeight>innerHeight-64)s.firstChild.style.position='static';this.sn=null;this.dirty=true};addEventListener('resize',this.fit);
+    this.fit=()=>{$('.wrap').style.setProperty('--z',this.nerd?(innerWidth<1100?1:Math.min(1.6,Math.max(.82,Math.min(innerWidth/2560,innerHeight/1270)))).toFixed(3):1);s.firstChild.style.position='';if(this.nerd&&s.firstChild.offsetHeight>innerHeight-(parseFloat(getComputedStyle(s.firstChild).top)||64))s.firstChild.style.position='static';this.sn=null;this.dirty=true};addEventListener('resize',this.fit);
     let on=false;try{on=localStorage.getItem(NERD_KEY)==='1'}catch{}this.setNerd(on);
   }
   destroy(){removeEventListener('resize',this.fit);super.destroy()}
