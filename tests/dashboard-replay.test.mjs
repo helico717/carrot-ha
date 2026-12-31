@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const F=new URL('../custom_components/carrot_ha/frontend/',import.meta.url),read=n=>readFileSync(new URL(n,F),'utf8');
 globalThis.HTMLElement=class{};globalThis.customElements={get(){},define(){}};
-const {EN,CarrotReplay,alerts,demand,brakeTint,brakeAhead,sideCars}=await import(new URL('carrot-replay.js',F));
+const {EN,CarrotReplay,NerdReplay,alerts,demand,brakeTint,brakeAhead,sideCars}=await import(new URL('carrot-replay.js',F));
 
 test('each drive has a play button that opens its own replay page, with no menu entry',()=>{
   for(const lang of ['ko','en']){
@@ -86,4 +86,26 @@ test('a failed download is tried again after a pause, not on every frame',async(
   const r=Object.create(CarrotReplay.prototype);r.cache=new Map();r.entry='e';r.minute=0;r.trip={parts:[{name:'a'}]};let calls=0;Object.defineProperty(r,'hass',{value:{fetchWithAuth:async()=>{calls++;return {ok:false,status:503}}}});
   for(let i=0;i<20;i++){r.data(0);await new Promise(f=>setTimeout(f,5))}assert.equal(calls,2);
   await new Promise(f=>setTimeout(f,2050));r.data(0);await 0;assert.equal(calls,4);r.forget();
+});
+
+test('nerd mode: English for every text, and only columns the converter writes',()=>{
+  const s=read('carrot-replay.js'),table=s.slice(s.indexOf('const NERD=['),s.indexOf('const BY=')),rows=[...table.matchAll(/\['?(\w+)'?,'(\w+)','([^']+)'(?:,[^,\]]+){3}(?:,-?\d+,-?\d+(?:,'([^']*)')?)?/g)];
+  assert.equal(rows.length,42);assert.equal(new Set(rows.map(x=>x[1])).size,42);
+  for(const x of rows)for(const text of [x[3],x[4]])if(text&&!/^[\w ]+$/.test(text))assert.ok(text in EN,text);
+  for(const [,x] of s.matchAll(/sec\('([^']+)'/g))assert.ok(x in EN,x);
+  for(const x of ['작동','대기','코드'])assert.ok(x in EN,x);
+});
+test('nerd mode values: read by column name, the strongest wheel brake, a dash for older recordings',()=>{
+  const r=Object.create(NerdReplay.prototype),cols=['t','soc','outside_c','torque_nm','brake_rl','brake_rr','brake_fl','brake_fr'],c={pt:{cols,rows:[[0,70,5,26,1,null,12,3],[.2,70,5,0,null,null,null,null]]}},v=(key,n,x=c)=>r.cellAt({key},x,n);
+  assert.deepEqual([v('torque_nm',0),v('torque_nm',1),v('brake',0),v('brake',1),v('soc',0),v('torque_nm',5)],[26,0,12,null,70,null]);
+  const old={pt:{cols:cols.slice(0,3),rows:[[0,70,5]]}};assert.deepEqual([v('torque_nm',0,old),v('brake',0,old),v('soc',0,old),v('soc',0,null)],[null,null,70,null]);
+});
+test('power gauge limits: the recorded ones of this moment, none for older recordings',()=>{
+  const r=Object.create(CarrotReplay.prototype);r.minute=0;let pt={cols:['t','discharge_limit_kw','charge_limit_kw'],rows:[[0,200,100],[.2,150,22]]};r.data=()=>({pt});
+  assert.deepEqual([r.limits(0),r.limits(.2),r.limits(59)],[[200,100],[150,22],[150,22]]);pt={cols:['t'],rows:[[0]]};assert.deepEqual(r.limits(0),[]);pt=undefined;assert.deepEqual(r.limits(0),[]);
+  const parts={},el=id=>parts[id]||={style:{},setAttribute(k,v){this[k]=v}},bars=[{style:{}},{style:{}}];
+  r.shown={};r.still=true;r.lang='ko';r.$=el;Object.defineProperty(r,'shadowRoot',{value:{querySelectorAll:s=>[bars[s.endsWith('lo')?0:1]]}});
+  pt={cols:['t','discharge_limit_kw','charge_limit_kw'],rows:[[0,240,55.5]]};r.limit(0);
+  assert.equal(bars[0].style.width,'25%');assert.equal(bars[1].style.width,'0%');assert.equal(parts['#kwL'].d.match(/M/g).length,1);assert.match(parts['#pw'].title,/회생 56 kW · 배터리 사용 155 kW/);
+  pt={cols:['t'],rows:[[0]]};r.limit(0);assert.equal(parts['#kwL'].d,'');assert.equal(parts['#pw'].title,'');
 });

@@ -44,7 +44,7 @@ TOKEN = 't' * 40
 def files(minute, on=True, started=True, alert=''):
     meta = {'enabled': on, 'alertText1': alert, 'alertSize': int(bool(alert)), 'laneChangeState': 'off', 'laneChangeDirection': 'none'}
     hud = [[i / 20, 50 + i / 100, *[0] * 15, meta] for i in range(1200)]
-    pt = {'hz': 5, 'cols': [], 'rows': [[i / 5] for i in range(300)]}
+    pt = {'hz': 5, 'cols': ['t', 'torque_nm', 'charge_limit_kw'], 'rows': [[i / 5, -i, None] for i in range(300)]}
     info = {'format': 1, 'started_ms': START + minute * 60000 if started else None, 'route': [[t, 37 + t / 1e4, 127, 40.] for t in range(60)]}
     pack = lambda value: gzip.compress(json.dumps(value).encode())
     return {'hud.json.gz': pack(hud), 'pt.json.gz': pack(pt), 'info.json.gz': pack(info), 'qcamera.mp4': b'\0\0\0\x18ftypisom' + b'v' * 300_000}
@@ -181,6 +181,8 @@ class ViewTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(drive['parts']), 1)
         self.assertEqual((await self.client.get(self.browser + '/drive?from=nan&to=1')).status, 400)
         self.assertEqual(len(await (await self.client.get(self.browser + '/file/r--0/hud.json.gz')).json()), 1200)
+        # The page finds the car's values by column name, so columns added by a newer converter must arrive unchanged.
+        self.assertEqual(await (await self.client.get(self.browser + '/file/r--0/pt.json.gz')).json(), json.loads(gzip.decompress(content['pt.json.gz'])))
         video = await self.client.get(self.browser + '/file/r--0/qcamera.mp4', headers={'Range': 'bytes=4-7'})
         self.assertEqual((video.status, await video.read()), (206, b'ftyp'))
         for path in ('/file/r--0/summary.json', '/file/r--9/hud.json.gz', '/other'):

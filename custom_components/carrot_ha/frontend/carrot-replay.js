@@ -1,6 +1,7 @@
 // Drive replay: a full page of its own that plays the one drive whose play button was pressed in the trip list.
 // The order follows the Arteon replay screen (video + map, transport, instruments); colours, font and radii come
 // from the dashboard's --o-* tokens. Phones get a short list of values instead of dials.
+// Nerd mode (a switch, remembered in this browser) shows every recorded value instead.
 // Written for this project; contains no code from the Arteon or sunnypilot screens.
 const API='/api/carrot_ha/v1/replay/',POLL_MS=60000;
 const f=(v,d=0)=>v==null||!Number.isFinite(v)?'—':(+v.toFixed(d)||0).toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -11,7 +12,8 @@ export const EN={'리플레이':'Replay','주행 기록을 불러오는 중입�
 '설정':'Set','기록 HUD':'Recorded HUD','오픈파일럿 요구 가감속 / 브레이크 / 가속 페달':'openpilot demand / brake / accelerator','주행 로그 기반 HUD 켜기 / 끄기':'Recorded HUD on / off','영상 전체 화면':'Full screen','재생 위치':'Position','−10초':'−10 s','+10초':'+10 s','재생':'Play','일시 정지':'Pause','재생 배속':'Speed','배':'×','속도':'Speed','배터리 출력':'Battery power','배터리 사용':'Battery use','회생 충전':'Regeneration','기어':'Gear','고전압 배터리':'HV battery','주행 속도':'Speed','최고':'Max','속도 그래프에서 재생 위치 선택':'Choose a position on the speed chart','횡 G':'Lateral','종 G':'Longitudinal',
 '배터리 온도':'Battery temperature','셀 최저':'Cell min','대표':'Pack','셀 최고':'Cell max','전력 사용':'Power use','공조·보조 전력':'Climate and auxiliary','외기 온도':'Outside','전비 · 잔량':'Efficiency · charge','남은 배터리':'Battery left','셀 전압 차':'Cell spread','회생':'Regen','페달':'Pedals','가속':'Accel.','브레이크':'Brake',
 '주행 기록으로 돌아가기':'Back to trips','주행 이벤트':'Drive events','닫기':'Close','선택하면 2초 전부터 재생합니다.':'Plays from 2 seconds before the event.','전체':'All','오픈파일럿':'openpilot','차선':'Lane','알림':'Alerts','배터리 잔량':'Charge','공조·보조':'Climate','이벤트':'Events','개':'','오픈파일럿 켜짐':'openpilot on','오픈파일럿 꺼짐':'openpilot off','차선 변경 왼쪽':'Lane change left','차선 변경 오른쪽':'Lane change right','차선 변경':'Lane change',
-'위치 기록이 없습니다.':'No location record.','두 손가락으로 지도를 움직이세요':'Use two fingers to move the map','영상을 불러오지 못했습니다.':'Could not load the video.','주행 카메라':'Road camera','구간':'Zone','분':'min','이 주행의 리플레이가 아직 없습니다.':'No replay for this drive yet.','콤마가 HA에 연결되면 자동으로 전송됩니다.':'It is sent automatically when the comma is connected to HA.','자동 전송이 꺼져 있습니다. HA에서 ‘주행 리플레이 자동 전송’을 켜 주세요.':'Automatic transfer is off. Turn on the replay transfer switch in HA.','이 주행은 {n}분이 아직 도착하지 않아 건너뜁니다.':'{n} min of this drive have not arrived yet and are skipped.','영상 불러오는 중':'Loading video','주행 데이터 불러오는 중':'Loading drive data',};
+'위치 기록이 없습니다.':'No location record.','두 손가락으로 지도를 움직이세요':'Use two fingers to move the map','영상을 불러오지 못했습니다.':'Could not load the video.','주행 카메라':'Road camera','구간':'Zone','분':'min','이 주행의 리플레이가 아직 없습니다.':'No replay for this drive yet.','콤마가 HA에 연결되면 자동으로 전송됩니다.':'It is sent automatically when the comma is connected to HA.','자동 전송이 꺼져 있습니다. HA에서 ‘주행 리플레이 자동 전송’을 켜 주세요.':'Automatic transfer is off. Turn on the replay transfer switch in HA.','이 주행은 {n}분이 아직 도착하지 않아 건너뜁니다.':'{n} min of this drive have not arrived yet and are skipped.','지금 쓸 수 있는 범위':'Available now','영상 불러오는 중':'Loading video','주행 데이터 불러오는 중':'Loading drive data',
+'너드 모드':'Nerd mode','이 구간에는 상세 신호 기록이 없습니다.':'No detailed signals were recorded for this part.','모터 토크':'Motor torque','횡 G · 종 G':'Lateral · longitudinal G','가속 페달':'Accelerator','브레이크 페달':'Brake pedal','바퀴 속도':'Wheel speed','앞 왼쪽 속도':'Front left','앞 오른쪽 속도':'Front right','뒤 왼쪽 속도':'Rear left','뒤 오른쪽 속도':'Rear right','조향 · 차체':'Steering · body','핸들 회전 속도':'Steering rate','운전자 조향 토크':'Driver torque','회전율 (yaw)':'Yaw rate','횡가속도 (차체)':'Lateral accel.','종가속도':'Forward accel.','경사 포함':'with slope','추정 차량 무게':'Estimated mass','도로 경사':'Road slope','작동':'Active','대기':'Ready','배터리 · 전력':'Battery · power','BMS 내부 SOC':'BMS SOC','BMS 잔여 에너지':'BMS energy','BMS 최대 에너지':'BMS max energy','배터리 전류':'Battery current','방전 한계':'Discharge limit','충전 한계':'Charge limit','전비 (10초)':'Efficiency (10 s)','온도 · 냉각 · 절연':'Temperature · cooling · insulation','배터리 대표 온도':'Pack temperature','셀 최고 온도':'Cell max','셀 최저 온도':'Cell min','냉각수 목표 온도':'Coolant target','냉각수 리턴 온도':'Coolant return','확인 전':'unverified','냉각 펌프 1':'Coolant pump 1','냉각 펌프 2':'Coolant pump 2','절연 저항':'Insulation','셀 밸런싱':'Cell balancing','코드':'Code'};
 const I={prev:'<path d="m14.5 6-6 6 6 6"/>',next:'<path d="m9.5 6 6 6-6 6"/>',cal:'<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',full:'<path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/>',list:'<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',x:'<path d="m6.5 6.5 11 11m0-11-11 11"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 
@@ -48,7 +50,7 @@ select{appearance:none;padding-right:34px;max-width:100%;background-image:url("d
 #seek{appearance:none;width:100%;height:22px;margin:0;background:none;cursor:pointer;--p:0%}#seek::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--o-accent) var(--p),color-mix(in srgb,var(--o-ink) 10%,transparent) var(--p))}#seek::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-5px;border-radius:50%;background:var(--o-ink);border:3px solid var(--o-bg);box-shadow:0 0 0 1px var(--o-line-2)}#seek::-moz-range-track{height:8px;border-radius:8px;background:color-mix(in srgb,var(--o-ink) 10%,transparent)}#seek::-moz-range-progress{height:8px;border-radius:8px;background:var(--o-accent)}
 .inst{display:grid;grid-template-columns:1.5fr 1.18fr .8fr;align-items:center;gap:30px;margin-top:24px;padding:24px 0;border-top:1px solid var(--o-line)}
 .meters{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.dial{position:relative;width:158px;height:174px;flex:none}.dial svg{position:absolute;inset:0;width:158px;height:158px;stroke-width:12}.dial path{fill:none}.rail{stroke:color-mix(in srgb,var(--o-ink) 9%,transparent)}path.val{fill:var(--o-accent)!important;stroke:none}path.val.back{fill:var(--o-green)!important}circle.val{stroke:var(--o-accent);transition:stroke .3s}circle.low{stroke:var(--o-amber)}circle.crit{stroke:var(--o-red)}.zero{stroke:var(--o-ink);stroke-width:2.4;stroke-linecap:butt}.dial text{font-size:11px;font-weight:600;fill:var(--o-faint);stroke:none;text-anchor:middle}
+.dial{position:relative;width:158px;height:174px;flex:none}.dial svg{position:absolute;inset:0;width:158px;height:158px;stroke-width:12}.dial path{fill:none}.rail{stroke:color-mix(in srgb,var(--o-ink) 9%,transparent)}path.val{fill:var(--o-accent)!important;stroke:none}path.val.back{fill:var(--o-green)!important}circle.val{stroke:var(--o-accent);transition:stroke .3s}circle.low{stroke:var(--o-amber)}circle.crit{stroke:var(--o-red)}.dial .lim{stroke:color-mix(in srgb,var(--o-ink) 42%,transparent);stroke-width:2;stroke-linecap:butt;stroke-dasharray:3.5 4.5}.mid u{position:absolute;top:0;height:100%;width:0;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--o-ink) 42%,transparent) 0 4px,transparent 4px 8px) center/100% 1.5px no-repeat var(--o-bg)}.mid .lo{left:0}.mid .hi{right:0}.zero{stroke:var(--o-ink);stroke-width:2.4;stroke-linecap:butt}.dial text{font-size:11px;font-weight:600;fill:var(--o-faint);stroke:none;text-anchor:middle}
 .dial .n{font-size:35px;font-weight:700;fill:var(--o-ink)}.regen .n{fill:var(--o-green)}.dial .u{font-size:13.5px;fill:var(--o-muted)}.dial label{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:12px;font-weight:600;color:var(--o-muted)}
 .dt small{display:block;font-size:12.5px;font-weight:600;color:var(--o-muted);margin-bottom:3px;white-space:nowrap}.dt strong{font-size:23px;font-weight:650;letter-spacing:-.03em;white-space:nowrap}.dt strong em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--o-muted);letter-spacing:0;margin-left:2px}.dt+.dt{margin-top:14px}.dt strong{font-variant-numeric:tabular-nums}.dt span{position:relative}.dt .neg::before{content:'−';position:absolute;right:100%}
 h3{margin:0;font-size:14px;font-weight:700}.mut{font-size:12px;color:var(--o-muted)}
@@ -71,7 +73,8 @@ ${PHONE('@container (max-width:620px)')}${PHONE('@media (max-height:500px) and (
 `;
 
 // Gauges. The power gauge has 0 at 12 o'clock: use fills to the right, regeneration to the left.
-const GMAX=150,SMAX=170,GA=135; // the car stops at 160 km/h (164 on the cluster)
+// Power gauge ends = 100% of the 150 kW (204 PS) car, as battery power: full pedal stops at 155 kW and the hardest regeneration at 111 kW while the battery allowed more.
+const PMAX=155,RMAX=111,SMAX=170,GA=135; // the car stops at 160 km/h (164 on the cluster)
 const arc=(a,b)=>{const p=d=>{const t=(d-90)*Math.PI/180;return (88+73*Math.cos(t)).toFixed(2)+' '+(88+73*Math.sin(t)).toFixed(2)};return `M${p(a)}A73 73 0 ${Math.abs(b-a)>180?1:0} ${b>a?1:0} ${p(b)}`};
 const CAP=4.7; // degrees covered by the rounded tip
 const fill=(from,deg,round)=>{const n=Math.abs(deg),s=Math.sign(deg);if(n<.05)return '';
@@ -197,14 +200,14 @@ export class CarrotReplay extends HTMLElement{
     <div class="ctl"><div class="sb"><b id="now"></b><span id="clip" data-l="${this.t('주행 카메라')} · "></span><div class="r"><button class="b on" id="hud" aria-pressed="true" title="${this.t('주행 로그 기반 HUD 켜기 / 끄기')}">HUD</button><button class="b ic" id="full" aria-label="${this.t('영상 전체 화면')}">${svg('full')}</button></div></div>
       <input id="seek" type="range" min="0" step=".1" aria-label="${this.t('재생 위치')}">
       <div class="sb"><div class="r"><button class="b" data-j="-10">${this.t('−10초')}</button><button class="b main" id="play">${this.t('재생')}</button><button class="b" data-j="10">${this.t('+10초')}</button><select id="rate" aria-label="${this.t('재생 배속')}">${[.5,1,2,4,8,16].map(v=>`<option value="${v}" ${v===1?'selected':''}>${v}${this.t('배')}</option>`).join('')}</select></div><button class="b" id="ev"><span></span>${svg('list')}</button></div></div>
-    <div class="m m1"><div>${dt(this.t('속도'),'mSpd','km/h')}<div class="bar"><i id="mSpdB"></i></div></div><div><div class="dt"><small id="mKwL">${this.t('배터리 사용')}</small><strong><span id="mKw">—</span> <em>kW</em></strong></div><div class="bar mid"><i id="mKwB"></i></div></div></div>
+    <div class="m m1"><div>${dt(this.t('속도'),'mSpd','km/h')}<div class="bar"><i id="mSpdB"></i></div></div><div><div class="dt"><small id="mKwL">${this.t('배터리 사용')}</small><strong><span id="mKw">—</span> <em>kW</em></strong></div><div class="bar mid"><u class="lo"></u><u class="hi"></u><i id="mKwB"></i></div></div></div>
     <div class="inst"><div class="meters"><div class="dial"><svg viewBox="0 0 176 176"><path class="rail" d="${arc(-GA,GA)}"/><path class="val" id="spdA"/><text x="36" y="162">0</text><text x="140" y="162">${SMAX}</text><text class="n" id="spd" x="88" y="90.3">—</text><text class="u" x="88" y="111.3">km/h</text></svg><label>${this.t('속도')}</label></div>
-      <div class="dial" id="pw" role="img"><svg viewBox="0 0 176 176"><path class="rail" d="${arc(-GA,GA)}"/><path class="val" id="kwA"/><path class="zero" d="M88 9V21"/><text x="36" y="162">−${GMAX}</text><text x="140" y="162">+${GMAX}</text><text class="n" id="kw" x="88" y="90.3">—</text><text class="u" x="88" y="111.3">kW</text></svg><label id="kwS">${this.t('배터리 출력')}</label></div>
+      <div class="dial" id="pw" role="img"><svg viewBox="0 0 176 176"><path class="rail" id="kwR" d="${arc(-GA,GA)}"/><path class="lim" id="kwL"/><path class="val" id="kwA"/><path class="zero" d="M88 9V21"/><text x="36" y="162">−${RMAX}</text><text x="140" y="162">+${PMAX}</text><text class="n" id="kw" x="88" y="90.3">—</text><text class="u" x="88" y="111.3">kW</text></svg><label id="kwS">${this.t('배터리 출력')}</label></div>
       <div class="rd">${dt(this.t('기어'),'gear','')}${dt(this.t('고전압 배터리'),'hv','V')}</div></div>
       <div class="tb"><div class="sb"><h3>${this.t('주행 속도')}</h3><span class="mut" id="mx"></span></div><div id="tr" tabindex="0" role="slider" aria-label="${this.t('속도 그래프에서 재생 위치 선택')}" aria-valuemin="0"></div><div class="sb mut"><span id="t0"></span><span id="t1"></span></div></div>
       <div class="g"><div class="scope"><i></i></div><div>${dt(this.t('횡 G'),'lat','g')}${dt(this.t('종 G'),'lon','g')}</div></div></div>
     <div class="four"><div class="c"><div class="sb"><h3>${this.t('배터리 온도')}</h3></div><div class="tp">${mini(this.t('대표'),'temp')}<div>${dt(this.t('셀 최고'),'hi','°C')}${dt(this.t('셀 최저'),'lo','°C')}</div></div></div>
-      <div class="c"><h3>${this.t('전력 사용')}</h3><div class="mr"><div class="sb"><span id="flL">${this.t('배터리 사용')}</span><b id="fl">—</b></div><div class="bar mid"><i id="flB"></i></div></div><div class="mr"><div class="sb"><span>${this.t('공조·보조 전력')}</span><b id="aux">—</b></div><div class="bar"><i id="auxB"></i></div></div><div class="mr"><div class="sb"><span>${this.t('외기 온도')}</span><b id="out">—</b></div></div></div>
+      <div class="c"><h3>${this.t('전력 사용')}</h3><div class="mr"><div class="sb"><span id="flL">${this.t('배터리 사용')}</span><b id="fl">—</b></div><div class="bar mid"><u class="lo"></u><u class="hi"></u><i id="flB"></i></div></div><div class="mr"><div class="sb"><span>${this.t('공조·보조 전력')}</span><b id="aux">—</b></div><div class="bar"><i id="auxB"></i></div></div><div class="mr"><div class="sb"><span>${this.t('외기 온도')}</span><b id="out">—</b></div></div></div>
       <div class="c"><h3>${this.t('전비 · 잔량')}</h3><div class="es"><div>${dt('','eff','km/kWh')}<div class="bar" style="margin-top:10px"><i id="effB" style="background:var(--o-green)"></i></div></div><div class="ring"><small>${this.t('남은 배터리')}</small><div><svg viewBox="0 0 70 70"><circle class="rail" cx="35" cy="35" r="30"/><circle class="val" id="socA" cx="35" cy="35" r="30" pathLength="100" transform="rotate(-90 35 35)"/><text id="soc" x="35" y="40">—</text></svg></div><span>${this.t('셀 전압 차')} <b id="cell">—</b></span></div></div></div>
       <div class="c"><h3>${this.t('페달')}</h3><div class="pc"><div>${this.t('가속')}<span><i id="gasB"></i></span><b id="gas">—</b></div><div>${this.t('브레이크')}<span><i id="brkB"></i></span><b id="brk">—</b></div></div></div></div>
     <div class="m m2">${dt(this.t('배터리 잔량'),'mSoc','%')}${dt(sh('배터리 온도','Battery'),'mTemp','°C')}${dt(this.t('공조·보조'),'mAux','kW')}${dt(this.t('외기 온도'),'mOut','°C')}</div></div></div>
@@ -324,7 +327,7 @@ export class CarrotReplay extends HTMLElement{
     const g=this.$('#sign');g.classList.toggle('on',!!m?.cam);if(m?.cam){g.firstElementChild.textContent=f(m.cam.rawLimitKph);g.lastElementChild.textContent=(m.cam.isSection?this.t('구간')+' ':'')+(m.cam.distM>=1000?f(m.cam.distM/1000,1)+' km':f(m.cam.distM)+' m')}
     const al=this.$('#alert');if(H&&!this.failed){const a=this.hud&&(c.alerts||=alerts(H)).find(a=>t>=a.from&&t<a.to);al.classList.toggle('on',!!a);if(a&&al.dataset.k!==a.key){al.dataset.k=a.key;al.textContent=a.text;if(a.more){const x=document.createElement('small');x.textContent=a.more;al.append(x)}}}
     const op=E('op',demand(r)),oh=Math.abs(op)*50,ob=this.$('#opB').style;ob.height=oh+'%';ob.bottom=(op<0?50-oh:50)+'%';ob.background=op<0?'#ffad1f':'#2f7bff';B('hg',gas,'height');B('hb',brk,'height');
-    const regen=kw<-.05;const nu=(id,v)=>{const e=this.$('#'+id);e.setAttribute('y',v==null?86.5:90.3);e.nextElementSibling.style.display=v==null?'none':''};nu('spd',kph);nu('kw',kw);set('kw',kw==null?'—':(regen?'−':kw>.05?'+':'')+f(Math.abs(kw),1));this.$('#pw').classList.toggle('regen',regen);const w=this.t(kw==null?'배터리 출력':regen?'회생 충전':'배터리 사용');set('kwS',w);const pw=E('kw',Math.max(-1,Math.min(1,(kw||0)/GMAX)));A('kw',fill(0,pw*GA));this.$('#kwA').classList.toggle('back',pw<0);this.$('#pw').setAttribute('aria-label',`${w} ${f(kw,1)} kW`);
+    const regen=kw<-.05;const nu=(id,v)=>{const e=this.$('#'+id);e.setAttribute('y',v==null?86.5:90.3);e.nextElementSibling.style.display=v==null?'none':''};nu('spd',kph);nu('kw',kw);set('kw',kw==null?'—':(regen?'−':kw>.05?'+':'')+f(Math.abs(kw),1));this.$('#pw').classList.toggle('regen',regen);const w=this.t(kw==null?'배터리 출력':regen?'회생 충전':'배터리 사용');set('kwS',w);const pw=E('kw',Math.max(-1,Math.min(1,(kw||0)/(kw<0?RMAX:PMAX))));A('kw',fill(0,pw*GA));this.limit(t);this.$('#kwA').classList.toggle('back',pw<0);this.$('#pw').setAttribute('aria-label',`${w} ${f(kw,1)} kW`);
     set('flL',kw==null?this.t('배터리 사용'):w);set('fl',f(kw==null?null:Math.abs(kw),1)+' kW');const fb=this.$('#flB');fb.style.width=Math.abs(pw)*50+'%';fb.style.left=(pw<0?50+pw*50:50)+'%';fb.classList.toggle('back',pw<0);
     set('gear',gear||'—');set('hv',f(hv));signed('lat',lat,2);signed('lon',lon,2);const z=(id,x)=>E(id,Math.max(-1,Math.min(1,(x||0)*80/44)))*44;this.$('.scope i').style.transform=`translate(${z('lat',lat)}px,${-z('lon',lon)}px)`;
     set('temp',temp==null?'—':f(temp,1)+'°');A('temp',full(E('temp',temp==null?0:Math.min(1,Math.max(0,(temp+20)/80)))));this.$('#tempA').style.setProperty('--c',temp>45?'var(--o-amber)':temp>=15?'var(--o-green)':'var(--o-accent)');signed('hi',hi,1);signed('lo',lo,1);
@@ -334,6 +337,15 @@ export class CarrotReplay extends HTMLElement{
     set('mSoc',f(soc,1));const ms=this.$('#mSoc').parentNode;ms.classList.toggle('low',soc!=null&&soc<30);ms.classList.toggle('crit',soc!=null&&soc<15);signed('mTemp',temp,1);set('mAux',f(aux,1));signed('mOut',out,1);
     if(this.map&&this.dot){const P=this.trip.route;let a=0,b=P.length-1;while(a<b){const y=(a+b+1)>>1;P[y][0]<=this.sec?a=y:b=y-1}const n=P[Math.min(P.length-1,a+1)],k=Math.min(1,Math.max(0,(this.sec-P[a][0])/(n[0]-P[a][0]||1))),at=[P[a][1]+(n[1]-P[a][1])*k,P[a][2]+(n[2]-P[a][2])*k];this.dot.setLatLng(at);if(!this.map.getBounds().contains(at))this.map.panTo(at,{animate:false})}
   }
+  // The ends of the power gauge stay. What the battery does not allow now (cold, full or nearly empty) is a thin dashed line.
+  limit(t){
+    const [use,regen]=this.limits(t),G=this.shown,part=(id,v,max)=>{const x=v==null?1:Math.min(1,Math.max(0,v/max));G[id]??=x;const y=this.ease(id,x);return y>.985?1:y},hi=part('limP',use,PMAX),lo=part('limR',regen,RMAX);
+    const gap=9,L=[lo<1&&GA*(1-lo)>gap+2?arc(-GA,-GA*lo-gap):'',hi<1&&GA*(1-hi)>gap+2?arc(GA*hi+gap,GA):''].join(''),key=lo.toFixed(4)+hi.toFixed(4);if(this.lim===key)return;this.lim=key;
+    this.$('#kwR').setAttribute('d',arc(-GA*lo,GA*hi));this.$('#kwL').setAttribute('d',L);
+    for(const [k,x] of [['lo',lo],['hi',hi]])this.shadowRoot.querySelectorAll('.mid u.'+k).forEach(e=>{e.style.width=(1-x)*50+'%'});
+    this.$('#pw').title=lo<1||hi<1?`${this.t('지금 쓸 수 있는 범위')}: ${this.t('회생')} ${f(Math.min(RMAX,lo*RMAX))} kW · ${this.t('배터리 사용')} ${f(Math.min(PMAX,hi*PMAX))} kW`:'';
+  }
+  limits(t){const c=this.data(this.minute)?.pt,R=c?.rows,k=c?.cols?.indexOf('discharge_limit_kw')??-1,r=k<0?null:R[Math.min(R.length-1,Math.max(0,Math.floor(t*5+1e-6)))];return r?[r[k],r[c.cols.indexOf('charge_limit_kw')]]:[]}
   draw(r,side,t){
     const c=this.cv,q=Math.min(2,devicePixelRatio||1),W=Math.round(c.clientWidth*q),H=Math.round(c.clientHeight*q);if(!W)return;if(c.width!==W||c.height!==H){c.width=W;c.height=H}
     const x=c.getContext('2d');x.clearRect(0,0,W,H);if(!r||!r[12]||!this.hud)return;
@@ -362,7 +374,147 @@ export class CarrotReplay extends HTMLElement{
     x.restore();
   }
 }
-if(!customElements.get('carrot-replay'))customElements.define('carrot-replay',CarrotReplay);
+// Nerd mode: every recorded value on one page. id, key (column of pt.json), label, unit, decimals, drawing, scale from, scale to, note, colour.
+// Recordings made before the columns after 'outside_c' existed show a dash for them.
+const NERD=[
+ ['A','kph','속도','km/h',0,'own'],['B','power_kw','배터리 출력','kW',1,'own'],
+ [1,'torque_nm','모터 토크','Nm',0,'dial',-200,200],
+ ['F','lat_g','횡 G · 종 G','g',2,'own'],
+ ['C','gear','기어','',0,'text'],['D','pedal_pct','가속 페달','%',0,'bar',0,100],['E','brake_pct','브레이크 페달','%',0,'bar',0,100,'','red'],
+ [3,'wheel_fl_kph','앞 왼쪽 속도','km/h',1,'bar',0,170],[4,'wheel_fr_kph','앞 오른쪽 속도','km/h',1,'bar',0,170],[5,'wheel_rl_kph','뒤 왼쪽 속도','km/h',1,'bar',0,170],[6,'wheel_rr_kph','뒤 오른쪽 속도','km/h',1,'bar',0,170],
+ [7,'brake','브레이크','',0,'bar',0,100,'','red'],
+ [11,'steer_rate','핸들 회전 속도','°/s',0,'mid',-750,750],[12,'steer_torque_nm','운전자 조향 토크','Nm',2,'mid',-6,6],[13,'yaw_dps','회전율 (yaw)','°/s',1,'mid',-50,50],
+ [14,'lat_ms2','횡가속도 (차체)','m/s²',2,'mid',-6,6],[15,'lon_ms2','종가속도','m/s²',2,'mid',-6,6,'경사 포함'],
+ [17,'mass_kg','추정 차량 무게','kg',0,'bar',1800,3000],[18,'slope_pct','도로 경사','%',1,'slope',-16,16],[19,'abs','ABS','',0,'lamp'],[20,'asr','ASR','',0,'lamp'],
+ ['I','soc','남은 배터리','%',1,'ring',0,100],[26,'bms_soc','BMS 내부 SOC','%',1,'ring',0,100],
+ [24,'bms_kwh','BMS 잔여 에너지','kWh',2,'bar',0,80],[25,'bms_max_kwh','BMS 최대 에너지','kWh',2,'bar',0,80],[21,'current_a','배터리 전류','A',1,'mid',-400,400],['H','hv_voltage','고전압 배터리','V',0,'bar',300,420],['M','cell_mv','셀 전압 차','mV',0,'bar',0,50],
+ [22,'discharge_limit_kw','방전 한계','kW',1,'bar',0,300],[23,'charge_limit_kw','충전 한계','kW',1,'bar',0,200],['P','eff','전비 (10초)','km/kWh',1,'bar',0,12,'','green'],['N','aux_kw','공조·보조 전력','kW',2,'bar',0,8],
+ ['J','batt_c','배터리 대표 온도','°C',1,'temp',-20,60],
+ ['K','batt_max_c','셀 최고 온도','°C',1,'bar',-20,60],['L','batt_min_c','셀 최저 온도','°C',1,'bar',-20,60],[27,'coolant_target_c','냉각수 목표 온도','°C',1,'bar',-20,60,'확인 전'],[28,'coolant_return_c','냉각수 리턴 온도','°C',1,'bar',-20,60,'확인 전'],['O','outside_c','외기 온도','°C',1,'bar',-20,40],
+ [29,'pump1_pct','냉각 펌프 1','%',0,'bar',0,100],[30,'pump2_pct','냉각 펌프 2','%',0,'bar',0,100],[31,'insulation_kohm','절연 저항','kΩ',0,'bar',0,10000,'확인 전'],[32,'balancing','셀 밸런싱','',0,'code'],
+].map(([id,key,label,unit,d,kind,lo,hi,note,tone])=>({id:String(id),key,label,unit,d,kind,lo,hi,note,tone}));
+const BY=Object.fromEntries(NERD.map(i=>[i.id,i])),NERD_KEY='carrot-replay-nerd',num=(v,d)=>f(v,d).replace('-','−');
+const NERD_CSS=`
+.wrap.lab{max-width:none;padding:0 clamp(16px,1.3vw,44px) 28px}.lab .top{margin:0;padding:8px 0}.lab .inst,.lab .four,.lab .m,.lab .cols{display:none!important}
+.split{display:grid;grid-template-columns:minmax(0,29fr) minmax(0,71fr);gap:clamp(18px,1.5vw,44px);align-items:start}
+.nm{display:inline-flex;align-items:center;gap:9px;height:38px;padding:0 6px 0 4px;border:0;background:none;font-size:13.5px;font-weight:600;color:var(--o-muted);cursor:pointer;white-space:nowrap}.nm i{position:relative;width:38px;height:22px;border-radius:99px;background:color-mix(in srgb,var(--o-ink) 16%,transparent);transition:background .2s}.nm i::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}.nm[aria-checked=true]{color:var(--o-ink)}.nm[aria-checked=true] i{background:var(--o-accent)}.nm[aria-checked=true] i::after{transform:translateX(16px)}
+.old{margin:0 0 10px;font-size:13px;color:var(--o-muted)}
+.left{position:sticky;top:64px;display:grid;gap:14px}.left .map{height:clamp(200px,25vh,620px)}.left .ctl{margin:0}.left .tb{position:relative}
+.data{zoom:var(--z,1);display:grid;gap:0;min-width:0}
+.sec{border-top:1px solid var(--o-line);padding:13px 0 15px;min-width:0}.sec>h3{margin-bottom:9px}.duo{display:grid;grid-template-columns:minmax(0,.62fr) minmax(0,1fr);gap:0 34px}.duo.one{grid-template-columns:minmax(0,1fr)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(168px,calc((100% - (var(--n,5) - 1)*26px)/var(--n,5))),1fr));gap:14px 26px;min-width:0;flex:1;align-content:center}.row{display:flex;gap:30px;align-items:center}.dials{display:flex;gap:26px;flex:none}
+.it{position:relative;min-width:0}.it[hidden],.sec[hidden]{display:none!important}
+.hd{display:flex;align-items:center;gap:7px;height:22px;font-size:13.5px;font-weight:600;color:var(--o-muted);white-space:nowrap}.hd span{overflow:hidden;text-overflow:ellipsis}.hd small{flex:none;font-size:10.5px;font-weight:600;color:var(--o-amber)}
+.vl{display:flex;align-items:baseline;gap:4px;height:35px;line-height:35px;white-space:nowrap}.vl b{font-size:28px;font-weight:650;letter-spacing:-.03em}.vl em{font-style:normal;font-size:12px;font-weight:600;color:var(--o-muted)}.vl i{margin-left:auto;font-style:normal;font-size:12px;color:var(--o-muted);letter-spacing:-.01em}
+.it .bar{height:7px;margin-top:3px}.it canvas{display:block;width:100%;height:32px;margin-top:6px}.bar.red i{background:var(--o-red)}.bar.green i{background:var(--o-green)}.lab .mid i{border-radius:0 8px 8px 0}.lab .mid i.back{border-radius:8px 0 0 8px;background:var(--o-accent)}.lab .mid.pw i.back{background:var(--o-green)}
+.lampd{width:10px;height:10px;border-radius:50%;background:color-mix(in srgb,var(--o-ink) 18%,transparent);align-self:center;margin-right:4px}.lampd.on{background:var(--o-amber)}
+.hill{height:7px;margin-top:3px;position:relative}.hill::before{content:'';position:absolute;left:0;right:0;top:3px;height:1px;background:var(--o-line-2)}.hill i{position:absolute;left:32%;right:32%;top:2px;height:3px;border-radius:3px;background:var(--o-accent)}
+.dl{width:158px}.dl .hd{justify-content:flex-start}.dl .dial{margin:2px auto 0;height:148px}.dl .dial label{display:none}.dl .dial svg{height:158px}.rg svg.g{display:block;width:118px;height:118px;margin:4px auto 0;stroke-width:12}.rg{width:158px}.rg text{font-size:27px;font-weight:700;fill:var(--o-ink);stroke:none;text-anchor:middle}.rg text.u{font-size:13px;font-weight:600;fill:var(--o-muted)}.rg circle{fill:none}.rg path{fill:none}.rg path.val{stroke:none;fill:var(--c,var(--o-accent))!important}
+.gx{width:266px;flex:none}.gx .g{gap:22px;margin-top:16px}.gx .g>div:last-child{min-width:70px}
+.wheels{display:grid;grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);gap:16px 18px;align-items:center}.wheels .car{grid-column:2;grid-row:1/3;width:104px;height:212px;stroke-width:1.6}.wheels .w{display:grid;gap:9px}.wheels .vl{height:28px;line-height:28px}.wheels .vl b{font-size:21px}.car .t{stroke:none;fill:color-mix(in srgb,var(--o-ink) 26%,transparent)}.car .h{stroke:none;fill:var(--o-red);opacity:0}.car .body{fill:color-mix(in srgb,var(--o-ink) 5%,transparent);stroke:var(--o-line-2)}
+.left .ctl,.left .tb,.lab .top,.left .hud{zoom:var(--z,1)}.left .edge{zoom:calc(1/var(--z,1))}.left .it .hd{height:24px}
+@container (max-width:1500px){.duo{grid-template-columns:minmax(0,1fr)}.duo .sec+.sec{border-top:1px solid var(--o-line)}.row{flex-wrap:wrap}.row .grid{flex:1 1 380px}.dials{flex-wrap:wrap;flex:0 1 auto}}
+@container (max-width:1500px){.split{grid-template-columns:minmax(0,35fr) minmax(0,65fr)}.lab #clip{display:none}}
+@container (max-width:350px){.dl .dial{zoom:.84}}
+@container (max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}.left{position:static}}
+@media (max-height:500px){@container (min-width:640px) and (max-width:1100px){.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.left .map{height:170px}.lab .top{position:static}}}
+@container (max-width:620px){.ctl #clip{display:none}.nm{gap:7px;padding:0}.ctl .sb:first-child{flex-wrap:wrap}#now{font-size:15.5px;white-space:nowrap}.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.dials{display:contents}.row .grid,.rg:only-child{grid-column:1/-1}.dl,.rg{width:158px;max-width:100%;margin:auto}.gx{width:100%}.gx .g{gap:12px;margin-top:22px}.gx .g>div:last-child{min-width:0}.gx .scope{zoom:.72}.gx .dt strong{font-size:19px}.gx .g>div:last-child{max-width:calc(100% - 87px)}.gx .dt small{overflow:hidden;text-overflow:ellipsis}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}.wheels{grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);gap:14px 12px}.wheels .car{width:64px;height:130px}}
+`;
+const head=(i,t)=>`<div class="hd"><span title="${t(i.label)}">${t(i.label)}</span>${i.note?`<small>${t(i.note)}</small>`:''}</div>`;
+const val=(i,pre='')=>`<div class="vl">${pre}<b id="v${i.id}">—</b><em>${i.unit}</em></div>`;
+const spark=i=>`<canvas id="s${i.id}" aria-hidden="true"></canvas>`;
+const show={
+ bar:i=>val(i)+`<div class="bar ${i.tone||''}"><i id="b${i.id}"></i></div>`+spark(i),
+ mid:i=>val(i)+`<div class="bar mid ${i.key==='current_a'?'pw':''}"><i id="b${i.id}"></i></div>`+spark(i),
+ text:i=>val(i)+spark(i),code:i=>val(i)+spark(i),
+ lamp:i=>val(i,`<span class="lampd" id="b${i.id}"></span>`)+spark(i),
+ slope:i=>val(i)+`<div class="hill"><i id="b${i.id}"></i></div>`+spark(i),
+ dial:i=>`<div class="dial"><svg viewBox="0 0 176 176"><path class="rail" d="${arc(-GA,GA)}"/><path class="val" id="b${i.id}"/><path class="zero" d="M88 9V21"/><text x="36" y="162">−${i.hi}</text><text x="140" y="162">+${i.hi}</text><text class="n" id="v${i.id}" x="88" y="90.3">—</text><text class="u" x="88" y="111.3">${i.unit}</text></svg></div>`,
+ ring:i=>`<svg class="g" viewBox="0 0 118 118"><circle class="rail" cx="59" cy="59" r="50"/><circle class="val" id="b${i.id}" cx="59" cy="59" r="50" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 59 59)"/><text id="v${i.id}" x="59" y="59.9">—</text><text class="u" x="59" y="77.7">%</text></svg>`,
+ temp:i=>`<svg class="g" viewBox="0 0 176 176" style="stroke-width:13"><path class="rail" d="${arc(-GA,GA)}"/><path class="val" id="b${i.id}"/><text id="v${i.id}" x="88" y="89.7" style="font-size:38px">—</text><text class="u" x="88" y="114.3" style="font-size:19px">°C</text></svg>`,
+};
+const WHEELS=['fl','fr','rl','rr'],wheel=(x,y,k)=>`<rect class="t" x="${x}" y="${y}" width="11" height="34" rx="4"/><rect class="h" id="h_${k}" x="${x}" y="${y}" width="11" height="34" rx="4"/>`;
+const CAR=`<svg class="car" viewBox="0 0 104 212" aria-hidden="true">${wheel(9,34,'fl')}${wheel(84,34,'fr')}${wheel(9,146,'rl')}${wheel(84,146,'rr')}<path class="body" d="M35 8h34c10 0 15 7 16 17l2 38v98l-3 28c-1 9-7 15-16 15H36c-9 0-15-6-16-15l-3-28V63l2-38c1-10 6-17 16-17z"/><path class="body" d="M27 74c16-7 34-7 50 0l-5 20c-13-3-27-3-40 0zM31 160c14 3 28 3 42 0l4 18c-16 5-34 5-50 0zM25 84l4 14v56l-4 14zM79 84l-4 14v56l4 14z"/></svg>`;
+
+const nerdPage=t=>{
+  const it=(id,cls='')=>{const i=BY[id];return `<div class="it ${cls}" data-it="${id}">${head(i,t)}${show[i.kind]?.(i)||''}</div>`},its=(...a)=>a.map(x=>it(x)).join(''),sec=(name,body)=>`<section class="sec"><h3>${t(name)}</h3>${body}</section>`;
+  return `<div class="left"></div><div class="data"><p class="old" hidden>${t('이 구간에는 상세 신호 기록이 없습니다.')}</p>
+     ${sec('주행',`<div class="row"><div class="dials">${it('A','dl')}${it('B','dl')}${it(1,'dl')}</div>${it('F','gx')}<div class="grid" style="--n:2">${its('C','D','E',7)}</div></div>`)}
+     <div class="duo">${sec('바퀴 속도',`<div class="wheels">${it(3)}${CAR}${it(4)}${it(5)}${it(6)}</div>`)}${sec('조향 · 차체',`<div class="grid" style="--n:5">${its(11,12,13,14,15,17,18,19,20)}</div>`)}</div>
+     ${sec('배터리 · 전력',`<div class="row"><div class="dials">${it('I','rg')}${it(26,'rg')}</div><div class="grid" style="--n:5">${its(24,25,21,'H','M',22,23,'P','N')}</div></div>`)}
+     ${sec('온도 · 냉각 · 절연',`<div class="row"><div class="dials">${it('J','rg')}</div><div class="grid" style="--n:5">${its('K','L',27,28,'O',29,30,31,32)}</div></div>`)}</div>`;
+};
+
+// The page with its nerd mode switch. Off is the plain replay; on borrows its video, map, controls and dials.
+export class NerdReplay extends CarrotReplay{
+  build(){
+    super.build();const $=s=>this.$(s);this.shadowRoot.querySelector('style').after(Object.assign(document.createElement('style'),{textContent:NERD_CSS}));
+    const s=this.nerdBox=document.createElement('div');s.className='split';s.hidden=true;s.innerHTML=nerdPage(k=>this.t(k));
+    $('#body').prepend(s);const L=s.firstChild,box=id=>s.querySelector(`[data-it="${id}"]`);
+    this.moves=[[$('#view'),L],[$('.ctl'),L],[$('#map'),L],[$('.tb'),L],[$('#spdA').closest('.dial'),box('A')],[$('#pw'),box('B')],[$('.g:not(svg)'),box('F')]].map(([n,to])=>{const mark=document.createComment('');n.before(mark);return [n,to,mark]});
+    const b=document.createElement('button');b.className='nm';b.id='nerd';b.setAttribute('role','switch');b.innerHTML=this.t('너드 모드')+'<i></i>';$('#hud').before(b);b.onclick=()=>this.setNerd(!this.nerd,true);
+    this.el={};for(const i of NERD)this.el[i.id]=Object.fromEntries('vbs'.split('').map(k=>[k,s.querySelector(`#${k}${i.id}`)]));
+    this.fit=()=>{$('.wrap').style.setProperty('--z',this.nerd?(innerWidth<1100?1:Math.min(1.6,Math.max(.82,Math.min(innerWidth/2560,innerHeight/1270)))).toFixed(3):1);s.firstChild.style.position='';if(this.nerd&&s.firstChild.offsetHeight>innerHeight-64)s.firstChild.style.position='static';this.sn=null;this.dirty=true};addEventListener('resize',this.fit);
+    let on=false;try{on=localStorage.getItem(NERD_KEY)==='1'}catch{}this.setNerd(on);
+  }
+  destroy(){removeEventListener('resize',this.fit);super.destroy()}
+  // Borrowed parts glide from the old place to the new one, the rest fades in a little later. Playback goes on.
+  setNerd(on,save){
+    const move=save&&!matchMedia('(prefers-reduced-motion:reduce)').matches,from=move&&this.moves.map(([n])=>n.getBoundingClientRect());this.anims?.forEach(a=>a.cancel());this.anims=[];
+    this.nerd=on;for(const [n,to,mark] of this.moves)on?to.append(n):mark.after(n);
+    this.nerdBox.hidden=!on;this.$('.wrap').classList.toggle('lab',on);this.$('#nerd').setAttribute('aria-checked',on);if(save)try{localStorage.setItem(NERD_KEY,on?'1':'0')}catch{}
+    this.fit();if(this.playing&&this.ready)this.run_(this.v[this.active]); // moving a video pauses it
+    if(this.trip&&this.map)this.map.invalidateSize({animate:false});
+    if(move)this.glide(from,on);
+  }
+  glide(from,on){
+    const ease='cubic-bezier(.22,.8,.24,1)',go=(n,frames,o)=>{const a=n.animate(frames,{duration:460,easing:ease,fill:'backwards',...o});this.anims.push(a);return a},H=innerHeight;
+    this.moves.forEach(([n],i)=>{const a=from[i],b=n.getBoundingClientRect(),box=n.id==='view'||n.classList.contains('dial');if(!b.width)return;
+      if(n.id==='map'||!a.width||(a.bottom<0&&b.bottom<0)||(a.top>H&&b.top>H)){go(n,[{opacity:0},{opacity:1}]);return}
+      const z=n.currentCSSZoom||1,k=box?a.width/b.width:1;go(n,[{transformOrigin:'0 0',transform:`translate(${(a.left-b.left)/z}px,${(a.top-b.top)/z}px) scale(${k})`,...(box?{}:{opacity:.25})},{transformOrigin:'0 0',transform:'none',...(box?{}:{opacity:1})}])});
+    const own=new Set(this.moves.map(m=>m[0])),fresh=on?[...this.nerdBox.querySelectorAll('.sec h3,.it .hd,.it:not([data-it=A],[data-it=B],[data-it=F])>:not(.hd),.car')]:[...this.shadowRoot.querySelectorAll('.inst .rd,.four .c,.m .dt,.m .bar')].filter(e=>e.offsetParent&&!own.has(e));
+    const top=Math.min(...fresh.map(e=>e.getBoundingClientRect().top),1e9);
+    for(const e of fresh){const y=e.getBoundingClientRect().top;if(y<H)go(e,[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:320,delay:110+Math.min(260,(y-top)*.25)})}
+    const w=this.$('.wrap');w.style.overflow='clip';Promise.allSettled(this.anims.map(a=>a.finished)).then(r=>{if(r.every(x=>x.status==='fulfilled'))w.style.overflow=''});
+  }
+  // One value of one item, from the 5 Hz row n of a loaded minute.
+  cellAt(i,c,n){
+    const r=c?.pt?.rows?.[n],at=c?.pt&&(c.at||=Object.fromEntries((c.pt.cols||[]).map((k,x)=>[k,x])));if(!r)return null;
+    if(i.key==='brake'){const w=WHEELS.map(k=>r[at['brake_'+k]]).filter(x=>x!=null);return w.length?Math.max(...w):null}
+    return r[at[i.key]]??null;
+  }
+  paint(){
+    super.paint();if(!this.nerd)return;const i0=this.minute,c=this.data(i0),prev=i0>0?this.data(i0-1):null,v=this.v[this.active],o=this.trip.parts[i0].off,t=Math.max(0,this.sec-o),n=Math.min(299,Math.floor(t*5+1e-6)),P=this.values(c?.pt?.rows,t),eff=this.efficiency(t);
+    for(const i of NERD){
+      const e=this.el[i.id];if(i.kind==='own')continue;
+      let x=i.key==='eff'?(eff==='regen'?null:eff):this.cellAt(i,c,n)??(/\d/.test(i.id)?null:P[c?.at?.[i.key]]??null),s;
+      const hi=i.hi||100,lo=i.lo||0,g=x==null||typeof x!=='number'?0:Math.min(1,Math.max(0,(x-lo)/(hi-lo))),m=x==null||typeof x!=='number'?0:Math.max(-1,Math.min(1,x/hi));
+      if(i.kind==='text')s=x||'—';else if(i.kind==='lamp')s=x==null?'—':this.t(x?'작동':'대기');else if(i.kind==='code')s=x==null?'—':this.t('코드')+' '+x;else if(i.key==='eff'&&eff==='regen')s=this.t('회생');else s=num(x,i.d);
+      if(e.v.textContent!==s)e.v.textContent=s;if(i.key==='eff'){const u=e.v.nextElementSibling;u.style.display=eff==='regen'?'none':''}
+      if(i.kind==='bar')e.b.style.width=this.ease('x'+i.id,i.key==='eff'&&eff==='regen'?1:g)*100+'%';
+      else if(i.kind==='mid'){const w=this.ease('x'+i.id,m);e.b.style.width=Math.abs(w)*50+'%';e.b.style.left=(w<0?50+w*50:50)+'%';e.b.classList.toggle('back',i.key==='current_a'?w>0:w<0)
+        if(i.key==='current_a'){e.b.style.borderRadius=w<0?'8px 0 0 8px':'0 8px 8px 0'}}
+      else if(i.kind==='dial'){const w=this.ease('x'+i.id,m);e.b.setAttribute('d',fill(0,w*GA));e.b.classList.toggle('back',w<0)}
+      else if(i.kind==='ring'){e.b.style.strokeDasharray=this.ease('x'+i.id,g)*100+' 100';e.b.style.opacity=x==null?0:1;if(i.id==='I'){e.b.classList.toggle('low',x!=null&&x<30);e.b.classList.toggle('crit',x!=null&&x<15)}}
+      else if(i.kind==='temp'){e.b.setAttribute('d',fill(-GA,270*this.ease('x'+i.id,g),true));e.b.style.setProperty('--c',x>45?'var(--o-amber)':x>=15?'var(--o-green)':'var(--o-accent)')}
+      else if(i.kind==='lamp')e.b.classList.toggle('on',!!x);
+      else if(i.kind==='slope')e.b.style.opacity=x==null?0:1,e.b.style.transform=`rotate(${-this.ease('x'+i.id,m)*16}deg)`;
+    }
+    this.$('.old').hidden=!c?.pt||'torque_nm' in (c.at||{});for(const k of WHEELS){const x=c?.pt?.rows?.[n]?.[c.at?.['brake_'+k]];this.$('#h_'+k).style.opacity=x?Math.min(1,.25+x/60):0}
+    const key=i0+'/'+n+'/'+!!c?.pt+!!prev?.pt;if(this.sn===key)return;this.sn=key;const cs=getComputedStyle(this);this.tint=['accent','red','green','line-2'].map(k=>cs.getPropertyValue('--o-'+k).trim());
+    const joined=prev&&Math.abs(this.trip.parts[i0-1].started_ms+this.trip.parts[i0-1].duration_s*1000-this.trip.parts[i0].started_ms)<2000;
+    for(const i of NERD)if(this.el[i.id].s)this.spark(i,c,joined?prev:null,n);
+  }
+  // The last 60 seconds, fitted to what is visible but never finer than a tenth of the gauge.
+  spark(i,c,prev,n){
+    const e=this.el[i.id].s;if(!e.clientWidth)return;const q=devicePixelRatio*(+getComputedStyle(this.$('.data')).zoom||1),W=Math.round(e.clientWidth*q),H=Math.round(e.clientHeight*q);if(e.width!==W||e.height!==H){e.width=W;e.height=H}
+    const x=e.getContext('2d'),V=[];x.clearRect(0,0,W,H);if(i.key==='eff'||i.kind==='text')return;for(let k=0;k<300;k++){const m=n-299+k,v=m>=0?this.cellAt(i,c,m):prev?this.cellAt(i,prev,300+m):null;V.push(typeof v==='number'?v:null)}const N=V.filter(v=>v!=null);if(!N.length)return;let a=Math.min(...N),b=Math.max(...N);const gap=Math.max(b-a,((i.hi??1)-(i.lo??0))*.1),mid=(a+b)/2;if(a>=0&&mid-gap/2<0){a=0;b=Math.max(b,gap)}else{a=mid-gap/2;b=mid+gap/2}const pad=2*q,Y=v=>H-pad-(v-a)/(b-a)*(H-2*pad),col=this.tint[i.tone==='red'?1:i.tone==='green'?2:0];
+    if(a<0&&b>0){x.strokeStyle=this.tint[3];x.lineWidth=q;x.beginPath();x.moveTo(0,Y(0));x.lineTo(W,Y(0));x.stroke()}
+    x.strokeStyle=col;x.lineWidth=1.5*q;x.lineJoin='round';x.beginPath();let on=false;
+    for(let k=0;k<300;k++){const v=V[k];if(v==null){on=false;continue}const X=k/299*W,yy=Y(v);on?x.lineTo(X,yy):x.moveTo(X,yy);on=true}x.stroke();
+  }
+}
+if(!customElements.get('carrot-replay'))customElements.define('carrot-replay',NerdReplay);
 
 // Which minutes are in HA, for the play buttons of the trip list. Asked once a minute at most.
 export async function replayIndex(card,entry){
@@ -377,7 +529,7 @@ export function hasReplay(card,trip){const w=span(trip);return !!w&&!!card._repl
 const THEME=['ink','muted','faint','line','line-2','bg','surface','surface-2','accent','green','amber','red','r','r-sm','map-filter'];
 export function themeReplay(card){
   const d=card._replayPage;if(!d)return;const cs=getComputedStyle(card.shadowRoot.querySelector('ha-card')||card);
-  for(const k of THEME)d.style.setProperty('--o-'+k,cs.getPropertyValue('--o-'+k).trim());d.style.fontFamily=cs.fontFamily;d.style.colorScheme=card._hass?.themes?.darkMode?'dark':'light';
+  for(const k of THEME)d.style.setProperty('--o-'+k,cs.getPropertyValue('--o-'+k).trim());d.style.fontFamily=cs.fontFamily;d.style.colorScheme=card._hass?.themes?.darkMode?'dark':'light';const page=d.querySelector('carrot-replay');if(page){page.sn=null;page.dirty=true}
 }
 // A page of its own above the dashboard. The back gesture or button of the phone returns to the list.
 export function openReplay(card,lang,entry,trip){
