@@ -50,6 +50,28 @@ def unpacked(value):
     return json.loads(zlib.decompress(value))
 
 
+def readdressed(body, old, new):
+    """The same record under the other name of the same vehicle."""
+    return {key: new if key in ('deviceId', 'device_id') and value == old else value for key, value in body.items()}
+
+
+def answer_as(result, device, asked):
+    """A caller that still uses the previous name gets its own name back."""
+    if device == asked:
+        return result
+    result = readdressed(result, device, asked)
+    if isinstance(result.get('state'), dict):
+        state = readdressed(result['state'], device, asked)
+        result['state'] = {**state, 'raw_json': readdressed(state['raw_json'], device, asked)}
+    if 'events' in result:
+        result['events'] = [{**readdressed(item, device, asked),
+                             'raw_json': encoded(readdressed(json.loads(item['raw_json']), device, asked))}
+                            for item in result['events']]
+    if 'trips' in result:
+        result['trips'] = [readdressed(item, device, asked) for item in result['trips']]
+    return result
+
+
 def base_url(value, local=False):
     url = urlsplit(value)
     if (url.scheme not in (('http', 'https') if local else ('https',)) or not url.hostname
@@ -286,6 +308,24 @@ class Store:
                 yield db
         finally:
             db.close()
+
+    def rename_device(self, old, new):
+        """Move every record to the new name, all or nothing. Sequences stay, so HA cursors remain valid."""
+        tables = ('telemetry', 'latest', 'trips', 'settings', 'commands', 'activity', 'bootstrap', 'acknowledgements')
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            present = [table for table in tables if db.execute(f'SELECT 1 FROM {table} WHERE device=? LIMIT 1', (old,)).fetchone()]
+            if not present:
+                return 0
+            if any(db.execute(f'SELECT 1 FROM {table} WHERE device=? LIMIT 1', (new,)).fetchone() for table in tables):
+                raise RuntimeError('device_rename_conflict')  # Never mix two vehicles.
+            for table in ('telemetry', 'latest', 'trips'):
+                for rowid, in db.execute(f'SELECT rowid FROM {table} WHERE device=?', (old,)).fetchall():
+                    raw = db.execute(f'SELECT raw FROM {table} WHERE rowid=?', (rowid,)).fetchone()['raw']
+                    db.execute(f'UPDATE {table} SET raw=? WHERE rowid=?', (packed(readdressed(unpacked(raw), old, new)), rowid))
+            total = sum(db.execute(f'UPDATE {table} SET device=? WHERE device=?', (new, old)).rowcount for table in present)
+        self.checkpoint()
+        return total
 
     def checkpoint(self):
         with self.connect() as db:
@@ -569,7 +609,7 @@ class Store:
         return {'ok': True, 'queue': [{k: row[k] for k in ('id', 'param_name', 'param_value', 'status', 'created_at', 'applied_at')}
                                      for row in rows]}
 
-    def discovery(self, device, body=None, credentials=()):
+    def discovery(self, device, body=None, credentials=(), asked=None):
         with self.connect() as db:
             if body is not None:
                 if body.get('enabled') is False:
@@ -581,12 +621,13 @@ class Store:
                         or any(c.isspace() for c in token) or token in credentials or urlsplit(url).path):
                     raise ValueError('invalid_config')
                 expiry = time.time() * 1000 + 180000
-                config = {'ha_url': url, 'terminal_token': token, 'expires_at': expiry}
+                # Comma follows the name HA itself uses, so both sides change without a common moment.
+                config = {'ha_url': url, 'terminal_token': token, 'expires_at': expiry, 'device': asked or device}
                 db.execute('INSERT INTO bootstrap VALUES (?,?,?) ON CONFLICT(device) DO UPDATE SET raw=excluded.raw,until=excluded.until',
                            (device, encoded(config), expiry))
                 return {'ok': True}
             row = db.execute('SELECT raw FROM bootstrap WHERE device=? AND until>?', (device, time.time() * 1000)).fetchone()
-        return {'protocol': 1, 'config': json.loads(row['raw']) if row else None}
+        return {'protocol': 1, 'config': json.loads(row['raw']) if row else None, 'receiver_device': device}
 
 
 def create_app(config, store):
@@ -605,14 +646,21 @@ def create_app(config, store):
         if provision and (not isinstance(provision, str) or not 32 <= len(provision) <= 256
                           or not provision.isascii() or any(c.isspace() for c in provision)):
             raise ValueError('invalid_provision_token')
+    names = [name for item in devices for name in (item['device_id'], item.get('previous_id')) if name]
+    if any(not isinstance(name, str) or len(name) > 128 for name in names) or len(set(names)) != len(names):
+        raise ValueError('invalid_previous_id')
     all_tokens = [item[key] for item in devices for key in ('upload_token', 'view_token')]
     if len(set(all_tokens)) != len(all_tokens):
         raise ValueError('duplicate_credentials')
+    for item in devices:
+        if item.get('previous_id'):
+            moved = store.rename_device(item['previous_id'], item['device_id'])
+            LOG.info('device_renamed records=%d', moved)
 
     async def handler(request):
         path = request.path
         if path == '/health' and request.method == 'GET':
-            return web.json_response({'ok': True, 'schema': 'carrot-receiver-v1', 'version': '0.1.5'})
+            return web.json_response({'ok': True, 'schema': 'carrot-receiver-v1', 'version': '0.1.6'})
         if path == '/api/source' and request.method != 'GET':
             raise web.HTTPMethodNotAllowed(request.method, ['GET'])
         upload = (path in ('/api/telemetry', '/api/trips', '/api/settings/sync', '/api/params/ack') and request.method == 'POST'
@@ -628,17 +676,20 @@ def create_app(config, store):
         if body is not None and not isinstance(body, dict):
             raise ValueError('object_required')
         provided = request.query.get('device_id') if body is None else body.get('deviceId', body.get('device_id', request.query.get('device_id')))
-        if provided != device:
+        if provided != device and (not item.get('previous_id') or provided != item['previous_id']):
             return web.json_response({'error': 'device_mismatch'}, status=403)
+        asked = provided
+        if body is not None:
+            body = readdressed(body, asked, device)  # Records queued under the previous name stay one vehicle.
         q = request.query
         call, args = None, ()
         if path == '/api/provision' and request.method == 'POST':
             public_url = base_url(config.get('public_url', ''))
             LOG.info('connection_provisioned transport=direct')
             return web.json_response({'config': {'transport': 'direct', 'url': public_url,
-                'device': device, 'token': item['upload_token']}}, headers={'Cache-Control': 'no-store'})
+                'device': asked, 'token': item['upload_token']}}, headers={'Cache-Control': 'no-store'})
         if path == '/api/source' and request.method == 'GET':
-            return web.json_response({'schema': 'carrot-receiver-v1', 'source_id': store.identity, 'device_id': device})
+            return web.json_response({'schema': 'carrot-receiver-v1', 'source_id': store.identity, 'device_id': asked})
         if path in ('/api/telemetry', '/api/trips') and request.method == 'POST':
             call, args = store.receive, (path.rsplit('/', 1)[1], device, body)
         elif path == '/api/latest-state' and request.method == 'GET':
@@ -663,11 +714,11 @@ def create_app(config, store):
         elif path == '/api/params/status' and request.method == 'GET':
             call, args = store.command_status, (device, q)
         elif path == '/api/terminal/bootstrap' and request.method in ('GET', 'POST'):
-            call, args = store.discovery, (device, body, all_tokens)
+            call, args = store.discovery, (device, body, all_tokens, asked)
         else:
             return web.json_response({'error': 'not_found'}, status=404)
         result = await asyncio.to_thread(call, *args)
-        return web.json_response(result, headers={'Cache-Control': 'no-store'})
+        return web.json_response(answer_as(result, device, asked), headers={'Cache-Control': 'no-store'})
 
     @web.middleware
     async def errors(request, handler):
@@ -724,7 +775,7 @@ def create_app(config, store):
                     LOG.error('Maintenance deferred (%s)', type(error).__name__)
         task = asyncio.create_task(loop())
         summary_task = asyncio.create_task(summaries())
-        LOG.info('receiver_started version=0.1.5 devices=%d database_limit_mb=%d log_level=%s',
+        LOG.info('receiver_started version=0.1.6 devices=%d database_limit_mb=%d log_level=%s',
                  len(devices), store.max_bytes // 1048576, logging.getLevelName(LOG.level))
         yield
         task.cancel()

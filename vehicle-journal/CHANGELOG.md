@@ -1,3 +1,8 @@
+## 2026-12-31 — vehicle-journal: 디바이스 ID 변경 때 차계부 기록 연결 유지 (브랜치에만 있음, 배포 안 함)
+
+- `scripts/rename_device_id.py`가 주행·충전·결제에서 계산된 차계부 기록 ID를 새 이름으로 다시 계산해 바꿈. 메모 등 사용자가 쓴 글은 바꾸지 않음. 차계부 코드는 바뀌지 않음.
+- 검증: 차계부 DB 사본 2,780행의 행 수·외래 키·무결성 확인. 이미 원본이 만료된 기록 175건은 기존 연결 값을 유지. 실제 화면에서는 미확인. 전체 내용은 저장소 `CHANGELOG.md` 같은 날 항목.
+
 ## 2026-12-30 — vehicle-journal: 대시보드 충전 수정 창 메모 공유, 숫자 칸 키패드
 
 - 변경: 대시보드 충전 기록 수정 창에 메모 칸을 넣고, 그 메모를 차계부의 해당 충전 기록 메모로 저장·조회. `vehicle_journal/store.py`에 `payment_memo()`·`set_payment_memo()` 추가(기록 입력값에 보관해 결제 재투영 뒤에도 유지, 버전 증가, 변경 기록 남김), `vehicle_journal/api.py`에 `carrot_ha/journal/charge_memo`, `charge_ws.py` 저장에 `memo` 인자.
