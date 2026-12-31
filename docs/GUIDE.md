@@ -260,7 +260,6 @@ HA 이력 동기화는 60초 간격이며, 표시 중인 대시보드의 최신 
 | 속성·값 | 설명 |
 |---|---|
 | `last_telemetry_at` | 최신 상태 이벤트 시각 |
-| `telemetry_age_seconds` | 해당 보고의 경과 초. 유효한 시각 없으면 null |
 | `offline_after_seconds` | 현재 300초 |
 | `reason=recent_telemetry` | 최근 보고 확인 |
 | `reason=no_recent_telemetry` | 장치 보고가 300초 이상 오래됨 |
@@ -283,6 +282,8 @@ HA의 `home`, `not_home`, 사용자 정의 구역명은 이 좌표와 HA 구역 
 ## 원본 보기와 진단 속성
 
 일반 센서·플래그의 공통 속성은 `measured_at`, `stale`, `field_measured_at`이다. 단, 연결 엔터티는 위의 전용 속성을 사용한다. `field_measured_at`는 엔터티 키로 찾으므로 `battery_kwh` 같은 변환 필드에는 비어 있을 수 있다. JSON의 원본 `field_measured_at.battery_wh`를 함께 확인한다.
+
+경과 초(`measurement_age_s`, `telemetry_age_seconds`, `hold_age_s`)는 엔터티 속성으로 제공하지 않는다. 쓸 때마다 값이 달라져 HA 기록에 행이 쌓이기 때문이다. 필요하면 `measured_at` 또는 `last_telemetry_at`으로 계산한다. 대시보드가 쓰는 API 값과 `measurement_age_s` 센서는 그대로다.
 
 SOC 엔터티에는 `nominal_net_kwh=78`, `nominal_gross_kwh=82`, `soc_capacity_kwh`, `soc_source=energy_based_calibration`이 추가된다. 앞의 78/82는 ID.4 참조 상수이며 모든 차량의 사양을 실측한 값이 아니다.
 

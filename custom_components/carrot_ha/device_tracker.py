@@ -10,6 +10,10 @@ class Position(VehicleEntity,TrackerEntity):
         self.parked=parked
         self.configure(entry,'parking_position' if parked else 'vehicle_position','주차 위치' if parked else '차량 위치','mdi:parking' if parked else 'mdi:car-connected')
     @property
+    def force_update(self):
+        # TrackerEntity forces a recorder row on every write, even for a parked car.
+        return False
+    @property
     def source_type(self):return SourceType.GPS
     @property
     def latitude(self):return self.data.get('parking_latitude' if self.parked else 'latitude')

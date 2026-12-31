@@ -83,7 +83,10 @@ async def sync(hass, runtime):
                     previous = runtime['latest']
                     if not previous or datetime.fromisoformat(event['observed_at'].replace('Z', '+00:00')) >= datetime.fromisoformat(previous['observed_at'].replace('Z', '+00:00')):
                         runtime['latest'] = event
-            async_dispatcher_send(hass, 'carrot_ha' + entry.entry_id)
+            # One notification rewrites every entity. Show the new state at once; the
+            # charges and trips stored after it are published by the one at the end of sync.
+            if event['kind'] == 'state':
+                async_dispatcher_send(hass, 'carrot_ha' + entry.entry_id)
 
     async def archive_history(feed):
         """Store historical telemetry in DB without updating runtime['latest'].

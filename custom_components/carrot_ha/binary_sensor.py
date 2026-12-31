@@ -58,7 +58,7 @@ class CommaConnection(VehicleEntity, BinarySensorEntity):
     @property
     def extra_state_attributes(self):
         state = connection_status(self.runtime)
-        return {key: value for key, value in state.items() if key != 'online'}
+        return {key: value for key, value in state.items() if key not in ('online', 'telemetry_age_seconds')}
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()

@@ -33,12 +33,13 @@ class VehicleEntity:
             self.async_on_remove(async_track_time_interval(self.hass, refresh, timedelta(seconds=30)))
     @property
     def extra_state_attributes(self):
+        # Never add an elapsed time here: it differs on every write, so the recorder stores
+        # a row although nothing changed. Expose the measurement time instead.
         data=self.data
         attrs = {'measured_at':data.get('measured_at'),'stale':data.get('stale'),'field_measured_at':(data.get('field_measured_at') or {}).get(self.key)}
         if self.key in {'charging', 'charge_mode', 'actual_charge_power_w', 'hv_voltage', 'charging_session', 'time_to_80_s', 'time_to_100_s', 'eta_80', 'eta_100'}:
             evidence = data.get('charge_mode_evidence') or {}
             attrs.update(charge_measured_at=evidence.get('measured_at'),
-                         measurement_age_s=evidence.get('measurement_age_s'),
                          delayed=evidence.get('delayed', False),
                          freshness_limit_s=evidence.get('freshness_limit_s'))
         return attrs

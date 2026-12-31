@@ -107,7 +107,7 @@ def battery_monitor_attributes(key, data):
                        '0x1A5555B2' if key == 'battery_charge_temperature_status' else '0x16A954A6'),
             'measurement_basis': 'vehicle_report_at_can_receipt',
             'validation': 'dbc_and_one_dc_capture; independent_measurement_pending',
-            'measured_at': measured, 'measurement_age_s': round(age, 1) if age is not None else None,
+            'measured_at': measured,
             'stale': age is None or not 0 <= age <= FRESHNESS_SECONDS,
             'freshness_limit_s': FRESHNESS_SECONDS}
     if key == 'battery_temperature_c':

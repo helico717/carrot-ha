@@ -139,13 +139,12 @@ class VehicleSensor(VehicleEntity,SensorEntity):
         if self.key == 'actual_charge_power_w':
             attrs.update(raw_power_w=self.data.get('charge_power_raw_w'),
                          source=self.data.get('charge_power_source'), can_id='0xCF', measurement_basis='battery_voltage_times_current',
-                         hold_age_s=self.data.get('charge_power_hold_age_s'),
                          hold_limit_s=self.data.get('charge_power_hold_limit_s'))
         elif self.key == 'hv_voltage':
             attrs.update(source='can_actual', can_id='0xCF', measurement_basis='battery_terminal_voltage')
         elif self.key in ('time_to_80_s','time_to_100_s','eta_80','eta_100'):
             attrs.update(source=self.data.get('charging_eta_source'),
-                         hold_age_s=self.data.get('charging_eta_hold_age_s'), hold_limit_s=180)
+                         hold_limit_s=180)
         elif self.key in ('month_efficiency_kpl', 'rolling30_efficiency_kpl'):
             period = 'rolling30' if self.key.startswith('rolling30_') else 'month'
             attrs.update(calculation='matched_trip_distance / net_battery_depletion',
@@ -180,7 +179,6 @@ class VehicleSensor(VehicleEntity,SensorEntity):
                          raw_soc_percent=data.get('soc_percent'), display_rounding='truncate',
                          signal='byte19_x0.5_percent', measured_at=data.get('soc_measured_at'),
                          field_measured_at=data.get('soc_measured_at'),
-                         measurement_age_s=data.get('soc_measurement_age_s'),
                          stale=data.get('soc_stale'), freshness_limit_s=180)
         elif self.key == 'month_charge_kwh':
             attrs.update(slow_kwh=self.data.get('month_slow_kwh'),
@@ -389,7 +387,8 @@ class ChargingModeSensor(VehicleEntity, SensorEntity):
     def extra_state_attributes(self):
         from .telemetry import charge_connection_evidence
         raw = self.runtime.get('latest', {}).get('data', {})
-        return {**self.data.get('charge_mode_evidence', {}),
+        signal = self.data.get('charge_mode_evidence', {})
+        return {**{key: value for key, value in signal.items() if key != 'measurement_age_s'},
                 'evidence': charge_connection_evidence(raw, self.data)}
 
 class CanCaptureStorageSensor(VehicleEntity, SensorEntity):
