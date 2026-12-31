@@ -24,7 +24,8 @@ def load(name, path):
 
 
 receiver = load('receiver_rename', 'addons/carrot_receiver/receiver.py')
-tool = load('rename_device_id', 'scripts/rename_device_id.py')
+sys.path.insert(0, str(Path('scripts').resolve()))  # Worker processes import the tool by name.
+import rename_device_id as tool  # noqa: E402
 
 
 class ReceiverRenameTests(unittest.IsolatedAsyncioTestCase):
@@ -91,7 +92,7 @@ class ReceiverRenameTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.history('telemetry', 'new', 0, 10), before)
         self.assertEqual(self.store.history('trips', 'other', 0, 10), self.other)
         self.assertGreater(self.store.rename_device('new', 'old'), 0)
-        self.assertEqual(self.store.latest('old')['state']['raw_json']['deviceId'], 'old')
+        self.assertEqual(self.store.latest('old')['state']['device_id'], 'old')
         for previous in ('new', 'x' * 129, 5):
             with self.assertRaises(ValueError):
                 receiver.create_app({'devices': [{**self.item, 'previous_id': previous}]}, self.store)

@@ -54,7 +54,7 @@ class CarrotTerminalCard extends HTMLElement {
     };
   }
 
-  static getStubConfig() { return {device_id: 'test-id4'}; }
+  static getStubConfig() { return {device_id: 'YOUR_DEVICE_ID'}; }
 
   setConfig(config) {
     if (!config || typeof config.device_id !== 'string' || !config.device_id.trim()) {

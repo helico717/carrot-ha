@@ -9,6 +9,7 @@ The receiver and Comma are renamed by the receiver option `previous_id`, not by 
 import argparse
 import hashlib
 import json
+import multiprocessing
 import os
 import re
 import shutil
@@ -46,24 +47,69 @@ def event_id(device, kind, identity):
     return 'cloud-' + hashlib.sha256(json.dumps([device, kind, identity], separators=(',', ':')).encode()).hexdigest()
 
 
-def derived_ids(archive, journal, old, new, code):
+SHARED = {}
+
+
+def share(config, old, new, ids=None):
+    """Prepare one worker process."""
+    SHARED.update(codec=integration(Path(config))[0], old=old, new=new, ids=ids,
+                  # Only a whole value, never part of a memo or a file name; also inside JSON kept as text.
+                  name=re.compile(r'(?<=")' + re.escape(old) + r'(?=\\*")'))
+
+
+def workers(config, old, new, ids=None):
+    """The server is slow, and all of its processors are free while Home Assistant is stopped."""
+    return multiprocessing.Pool(min(4, os.cpu_count() or 1), share, (str(config), old, new, ids))
+
+
+def new_event_id(row):
+    key, device, kind, body = row
+    if device != SHARED['old']:
+        return 'vehicle', kind
+    event = SHARED['codec'].loads(body)
+    data = event['data']
+    candidates = ([event['observed_at'], (data.get('cloud_raw_state') or {}).get('updated_at')] if kind == 'state'
+                  else [data.get('id'), (data.get('cloud_raw_trip') or {}).get('id')])
+    source = next((value for value in candidates if value and event_id(device, kind, value) == key), None)
+    if source is None:
+        return ('unknown', kind) if key.startswith('cloud-') else None
+    return key, event_id(SHARED['new'], kind, source)
+
+
+def renamed_row(item):
+    """The row with new names, or None when nothing changes. Raises when an old name would remain."""
+    rowid, row = item
+    codec, ids, old, name = (SHARED[key] for key in ('codec', 'ids', 'old', 'name'))
+    result = []
+    for value in row:
+        if isinstance(value, str):
+            compressed = codec.MARKER in value
+            text = codec.unpack(value) if compressed else value
+            changed = SHARED['new'] if text == old else name.sub(SHARED['new'], ID.sub(lambda match: ids.get(match[0], match[0]), text))
+            if name.search(changed):
+                raise ValueError('old name left')
+            if changed != text:
+                value = codec.pack(changed) if compressed else changed
+                if compressed and codec.unpack(value) != changed:
+                    raise ValueError('compression')
+        result.append(value)
+    return rowid, tuple(result), tuple(result) != row
+
+
+def derived_ids(archive, journal, old, new, code, pool):
     """Every stored ID that was calculated from the old name, with its new value."""
-    codec, Archive, payment_id = code
+    _, Archive, payment_id = code
     ids = {}
     db = sqlite3.connect(archive)
-    for key, device, kind, body in db.execute('SELECT id,device,kind,body FROM events'):
-        if device != old:
-            raise SystemExit('The archive holds another vehicle; nothing was changed.')
-        event = codec.loads(body)
-        data = event['data']
-        candidates = ([event['observed_at'], (data.get('cloud_raw_state') or {}).get('updated_at')] if kind == 'state'
-                      else [data.get('id'), (data.get('cloud_raw_trip') or {}).get('id')])
-        source = next((value for value in candidates if value and event_id(old, kind, value) == key), None)
-        if source is None:
-            if key.startswith('cloud-'):
-                raise SystemExit(f'A {kind} record ID cannot be recalculated; nothing was changed.')
-            continue
-        ids[key] = event_id(new, kind, source)
+    events = db.execute('SELECT id,device,kind,body FROM events')
+    while part := events.fetchmany(2000):
+        for found in pool.map(new_event_id, part, 50):
+            if found and found[0] == 'vehicle':
+                raise SystemExit('The archive holds another vehicle; nothing was changed.')
+            if found and found[0] == 'unknown':
+                raise SystemExit(f'A {found[1]} record ID cannot be recalculated; nothing was changed.')
+            if found:
+                ids[found[0]] = found[1]
     for key, body in db.execute('SELECT id,body FROM charge_summaries'):
         source = json.loads(body).get('id')
         if key not in ids and source and event_id(old, 'charge', source) == key:
@@ -101,49 +147,45 @@ def derived_ids(archive, journal, old, new, code):
     return ids
 
 
-def rename_database(path, ids, old, new, codec):
-    # Only a whole value, never part of a memo or a file name; also inside JSON kept as text.
-    name = re.compile(r'(?<=")' + re.escape(old) + r'(?=\\*")')
+def fingerprint(row):
+    return hashlib.sha256(repr(row).encode()).digest()
 
-    def fix(text):
-        return new if text == old else name.sub(new, ID.sub(lambda match: ids.get(match[0], match[0]), text))
 
-    def value(item):
-        if not isinstance(item, str):
-            return item
-        return codec.pack(fix(codec.unpack(item))) if codec.MARKER in item else fix(item)
+def rename_database(path, pool):
     db = sqlite3.connect(path)
     db.execute('PRAGMA foreign_keys=OFF')
     triggers = db.execute("SELECT name,sql FROM sqlite_master WHERE type='trigger'").fetchall()
-    counts = {table: db.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0] for table in tables(db)}
+    expected = {}
     with db:
         db.execute('BEGIN IMMEDIATE')
         for trigger, _ in triggers:
             db.execute(f'DROP TRIGGER "{trigger}"')
-        for table in counts:
+        for table in tables(db):
             columns = [row[1] for row in db.execute(f'PRAGMA table_info("{table}")')]
-            assignment = ','.join(f'"{column}"=?' for column in columns)
-            for rowid, in db.execute(f'SELECT rowid FROM "{table}"').fetchall():
-                row = db.execute(f'SELECT * FROM "{table}" WHERE rowid=?', (rowid,)).fetchone()
-                changed = tuple(value(item) for item in row)
-                if changed != row:
-                    db.execute(f'UPDATE "{table}" SET {assignment} WHERE rowid=?', (*changed, rowid))
+            update = f'UPDATE "{table}" SET ' + ','.join(f'"{column}"=?' for column in columns) + ' WHERE rowid=?'
+            expected[table] = {}
+            last = None
+            while True:  # Read a part, then write it: never write below an open reader.
+                part = db.execute(f'SELECT rowid,* FROM "{table}" WHERE ? IS NULL OR rowid>? ORDER BY rowid LIMIT 2000', (last, last)).fetchall()
+                if not part:
+                    break
+                last = part[-1][0]
+                for rowid, row, changed in pool.map(renamed_row, [(item[0], item[1:]) for item in part], 50):
+                    expected[table][rowid] = fingerprint(row)
+                    if changed:
+                        db.execute(update, (*row, rowid))
         for _, sql in triggers:
             db.execute(sql)
         if db.execute('PRAGMA foreign_key_check').fetchone():
             raise SystemExit('Record links do not match; nothing was changed.')
     if db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
         raise SystemExit('The renamed database is damaged; nothing was changed.')
-    for table, count in counts.items():
-        if db.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0] != count:
-            raise SystemExit('A record is missing after the rename; nothing was changed.')
-        for row in db.execute(f'SELECT * FROM "{table}"'):
-            if any(isinstance(item, str) and old in item and (item == old or name.search(codec.unpack(item) if codec.MARKER in item else item))
-                   for item in row):
-                raise SystemExit(f'The old name is still in {table}; nothing was changed.')
+    for table, rows in expected.items():
+        if {row[0]: fingerprint(row[1:]) for row in db.execute(f'SELECT rowid,* FROM "{table}"')} != rows:
+            raise SystemExit(f'{table} was not stored as calculated; nothing was changed.')
     db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
     db.close()
-    return counts
+    return {table: len(rows) for table, rows in expected.items()}
 
 
 def rename_settings(name, data, entry, old, new):
@@ -309,11 +351,12 @@ def main(arguments=None):
         copy(args.config / relative, before / relative)
         copy(before / relative, after / relative)
     say('copied', len(everything), 'files')
-    ids = derived_ids(after / everything[0], after / everything[1], args.old, args.new, code)
+    with workers(args.config, args.old, args.new) as pool:
+        ids = derived_ids(after / everything[0], after / everything[1], args.old, args.new, code, pool)
     say('recalculated', len(ids), 'record IDs')
-    for relative in everything[:2]:
-        counts = rename_database(after / relative, ids, args.old, args.new, code[0])
-        say('checked', relative.name, sum(counts.values()), 'rows')
+    with workers(args.config, args.old, args.new, ids) as pool:
+        for relative in everything[:2]:
+            say('checked', relative.name, sum(rename_database(after / relative, pool).values()), 'rows')
     changed = list(everything[:2])
     for relative in everything[2:]:
         original = json.loads((before / relative).read_text(encoding='utf-8'))

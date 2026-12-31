@@ -83,11 +83,10 @@ Worker/D1/KV 변경과 배포는 없다. 이동통신 데이터 사용과 주행
 
    ```yaml
    type: custom:carrot-logs-card
-   device_id: test-id4
+   device_id: YOUR_DEVICE_ID
    ```
 
-   스크린샷의 device_id를 유지한 예시다. 실제 카드의 기존 device_id가 다르면 기존 값을
-   그대로 쓴다. 기존 `carrot-params-card`는 이전 설정 호환용으로만 남는다.
+   `YOUR_DEVICE_ID` 자리에는 카드에 이미 있는 device_id를 그대로 쓴다. 기존 `carrot-params-card`는 이전 설정 호환용으로만 남는다.
 5. 브라우저 강력 새로고침 후 로그 수신·목록·영상·시간 이동·다운로드를 확인한다.
    긴 backlog는 즉시 모두 도착하지 않는다. 가장 최근 완성 구간부터 표시된다.
 

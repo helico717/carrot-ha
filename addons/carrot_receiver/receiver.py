@@ -55,21 +55,26 @@ def readdressed(body, old, new):
     return {key: new if key in ('deviceId', 'device_id') and value == old else value for key, value in body.items()}
 
 
-def answer_as(result, device, asked):
-    """A caller that still uses the previous name gets its own name back."""
-    if device == asked:
+def answer_as(result, device, previous, asked):
+    """Answer with the name the caller uses. Stored bodies keep the name they arrived with."""
+    if not previous:
         return result
-    result = readdressed(result, device, asked)
+
+    def named(body):
+        return readdressed(readdressed(body, device, asked), previous, asked)
+    result = named(result)
     if isinstance(result.get('state'), dict):
-        state = readdressed(result['state'], device, asked)
-        result['state'] = {**state, 'raw_json': readdressed(state['raw_json'], device, asked)}
+        result['state'] = {**named(result['state']), 'raw_json': named(result['state']['raw_json'])}
     if 'events' in result:
-        result['events'] = [{**readdressed(item, device, asked),
-                             'raw_json': encoded(readdressed(json.loads(item['raw_json']), device, asked))}
-                            for item in result['events']]
+        result['events'] = [{**named(item), 'raw_json': encoded(named(json.loads(item['raw_json'])))} for item in result['events']]
     if 'trips' in result:
-        result['trips'] = [readdressed(item, device, asked) for item in result['trips']]
+        result['trips'] = [named(item) for item in result['trips']]
     return result
+
+
+def same_vehicle(stored, body):
+    """The stored body as it would be if it arrived today; the row already says whose it is."""
+    return {**stored, 'deviceId': body['deviceId']} if 'deviceId' in stored and 'deviceId' in body else stored
 
 
 def base_url(value, local=False):
@@ -310,7 +315,10 @@ class Store:
             db.close()
 
     def rename_device(self, old, new):
-        """Move every record to the new name, all or nothing. Sequences stay, so HA cursors remain valid."""
+        """Move every record to the new name, all or nothing. Sequences stay, so HA cursors remain valid.
+
+        Bodies are not rewritten: that takes minutes on a small server, and the app must answer its health check.
+        """
         tables = ('telemetry', 'latest', 'trips', 'settings', 'commands', 'activity', 'bootstrap', 'acknowledgements')
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -319,10 +327,6 @@ class Store:
                 return 0
             if any(db.execute(f'SELECT 1 FROM {table} WHERE device=? LIMIT 1', (new,)).fetchone() for table in tables):
                 raise RuntimeError('device_rename_conflict')  # Never mix two vehicles.
-            for table in ('telemetry', 'latest', 'trips'):
-                for rowid, in db.execute(f'SELECT rowid FROM {table} WHERE device=?', (old,)).fetchall():
-                    raw = db.execute(f'SELECT raw FROM {table} WHERE rowid=?', (rowid,)).fetchone()['raw']
-                    db.execute(f'UPDATE {table} SET raw=? WHERE rowid=?', (packed(readdressed(unpacked(raw), old, new)), rowid))
             total = sum(db.execute(f'UPDATE {table} SET device=? WHERE device=?', (new, old)).rowcount for table in present)
         self.checkpoint()
         return total
@@ -380,7 +384,7 @@ class Store:
                     if previous and at == previous['at']:
                         if exists:
                             stored = db.execute('SELECT raw FROM telemetry WHERE device=? AND at=?', (device, at)).fetchone()
-                            if unpacked(stored['raw']) == body:
+                            if same_vehicle(unpacked(stored['raw']), body) == body:
                                 enriched = before
                             elif isinstance(enriched.get('panda'), dict) and isinstance(before.get('panda'), dict):
                                 enriched['panda']['counterHealth'] = before['panda'].get('counterHealth')
@@ -404,7 +408,7 @@ class Store:
         with self.connect() as db:
             previous = db.execute('SELECT raw FROM trips WHERE device=? AND id=?', (device, identity)).fetchone()
             if previous:
-                old = unpacked(previous['raw'])
+                old = same_vehicle(unpacked(previous['raw']), body)
                 # Same COALESCE behavior as the existing trip API.
                 if body.get('tripMeasurements') is None and old.get('tripMeasurements') is not None:
                     body = {**body, 'tripMeasurements': old['tripMeasurements']}
@@ -412,12 +416,13 @@ class Store:
                     body = {**body, 'partial': old['partial']}
                 body = preserve_assist(body, old)
             raw = packed(body)
-            if not previous or previous['raw'] != raw:
+            changed = not previous or previous['raw'] != raw and packed(old) != raw
+            if changed:
                 self.capacity()
                 # New revision on material changes; identical retries do not advance the cursor.
                 db.execute('DELETE FROM trips WHERE device=? AND id=?', (device, identity))
                 db.execute('INSERT INTO trips(device,id,ended,raw) VALUES (?,?,?,?)', (device, identity, ended, raw))
-        LOG.info('trip_committed changed=%s', not previous or previous['raw'] != raw)
+        LOG.info('trip_committed changed=%s', changed)
         return {'ok': True, 'id': identity}
 
     @staticmethod
@@ -718,7 +723,7 @@ def create_app(config, store):
         else:
             return web.json_response({'error': 'not_found'}, status=404)
         result = await asyncio.to_thread(call, *args)
-        return web.json_response(answer_as(result, device, asked), headers={'Cache-Control': 'no-store'})
+        return web.json_response(answer_as(result, device, item.get('previous_id'), asked), headers={'Cache-Control': 'no-store'})
 
     @web.middleware
     async def errors(request, handler):
