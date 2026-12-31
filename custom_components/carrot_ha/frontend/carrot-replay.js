@@ -146,7 +146,7 @@ export class CarrotReplay extends HTMLElement{
   connectedCallback(){this.live=true;this.timer=setInterval(()=>{if(!document.hidden)this.poll()},POLL_MS);this.loop();this.start()}
   disconnectedCallback(){this.live=false;this.pause();cancelAnimationFrame(this.raf);clearInterval(this.timer)}
   destroy(){this.pause();this.v?.forEach(v=>{v.removeAttribute('src');v.load()});this.map?.remove();this.map=null;this.ro?.disconnect();this.forget();this.remove()}
-  async get(path,signal){const r=await this.hass.fetchWithAuth(API+encodeURIComponent(this.entry)+'/'+path,signal&&{signal});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+  async get(path,signal){const r=await this.hass.fetchWithAuth(API+encodeURIComponent(this.entry)+'/'+path,{signal,cache:path.endsWith('/pt.json.gz')?'no-cache':'default'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
   async start(){
     try{this.receive(await this.get('index'))}catch{this.empty(this.t('주행 기록을 불러오지 못했습니다.'));return}
     await this.open(this.wanted);if(this.live&&this.trip&&!this.playing)this.toggle();

@@ -114,3 +114,7 @@ test('both layouts keep clear of the phone clock and the home bar',()=>{
   for(const css of [s.slice(0,s.indexOf('const NERD_CSS')),nerd])assert.match(css,/\.top\{[^}]*padding:calc\([^}]*env\(safe-area-inset-top\)/);
   assert.match(nerd,/\.wrap\.lab\{[^}]*env\(safe-area-inset-bottom\)/);assert.match(nerd,/\.left\{position:sticky;top:calc\(64px \+ env\(safe-area-inset-top\)\)/);
 });
+test('signals converted again on HA are not hidden by a copy the browser kept',async()=>{
+  const r=Object.create(CarrotReplay.prototype),seen={};r.entry='e';Object.defineProperty(r,'hass',{value:{fetchWithAuth:async(p,o)=>{seen[p.split('/').pop()]=o.cache;return {ok:true,json:async()=>({})}}}});
+  await r.get('file/a/pt.json.gz');await r.get('file/a/hud.json.gz');assert.deepEqual(seen,{'pt.json.gz':'no-cache','hud.json.gz':'default'});
+});
