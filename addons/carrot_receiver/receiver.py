@@ -317,7 +317,7 @@ class Store:
     def rename_device(self, old, new):
         """Move every record to the new name, all or nothing. Sequences stay, so HA cursors remain valid.
 
-        Bodies are not rewritten: that takes minutes on a small server, and the app must answer its health check.
+        Bodies follow in small steps while the app runs (`rename_bodies`): together they take minutes on a small server.
         """
         tables = ('telemetry', 'latest', 'trips', 'settings', 'commands', 'activity', 'bootstrap', 'acknowledgements')
         with self.connect() as db:
@@ -328,8 +328,36 @@ class Store:
             if any(db.execute(f'SELECT 1 FROM {table} WHERE device=? LIMIT 1', (new,)).fetchone() for table in tables):
                 raise RuntimeError('device_rename_conflict')  # Never mix two vehicles.
             total = sum(db.execute(f'UPDATE {table} SET device=? WHERE device=?', (new, old)).rowcount for table in present)
+            row = db.execute('SELECT raw FROM latest WHERE device=?', (new,)).fetchone()
+            if row:
+                db.execute('UPDATE latest SET raw=? WHERE device=?', (packed(readdressed(unpacked(row['raw']), old, new)), new))
+            db.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',
+                       ('renaming:' + new, encoded({'old': old, 'telemetry': 0, 'trips': 0})))
         self.checkpoint()
         return total
+
+    def rename_bodies(self, limit=100):
+        """One short step of writing the new name into stored bodies. Survives restarts; False when all are done."""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("SELECT key,value FROM meta WHERE key LIKE 'renaming:%' LIMIT 1").fetchone()
+            if not row:
+                return False
+            device, progress = row['key'].removeprefix('renaming:'), json.loads(row['value'])
+            for table in ('telemetry', 'trips'):
+                rows = db.execute(f'SELECT sequence,raw FROM {table} WHERE device=? AND sequence>? ORDER BY sequence LIMIT ?',
+                                  (device, progress[table], limit)).fetchall()
+                for item in rows:
+                    db.execute(f'UPDATE {table} SET raw=? WHERE sequence=?',
+                               (packed(readdressed(unpacked(item['raw']), progress['old'], device)), item['sequence']))
+                if rows:
+                    progress[table] = rows[-1]['sequence']
+                    db.execute('UPDATE meta SET value=? WHERE key=?', (encoded(progress), row['key']))
+                    return True
+            db.execute('DELETE FROM meta WHERE key=?', (row['key'],))
+        self.checkpoint()
+        LOG.info('device_names_rewritten complete')
+        return True
 
     def checkpoint(self):
         with self.connect() as db:
@@ -662,10 +690,12 @@ def create_app(config, store):
             moved = store.rename_device(item['previous_id'], item['device_id'])
             LOG.info('device_renamed records=%d', moved)
 
+    previous_name = {'requests': 0}
+
     async def handler(request):
         path = request.path
         if path == '/health' and request.method == 'GET':
-            return web.json_response({'ok': True, 'schema': 'carrot-receiver-v1', 'version': '0.1.6'})
+            return web.json_response({'ok': True, 'schema': 'carrot-receiver-v1', 'version': '0.1.7'})
         if path == '/api/source' and request.method != 'GET':
             raise web.HTTPMethodNotAllowed(request.method, ['GET'])
         upload = (path in ('/api/telemetry', '/api/trips', '/api/settings/sync', '/api/params/ack') and request.method == 'POST'
@@ -684,6 +714,8 @@ def create_app(config, store):
         if provided != device and (not item.get('previous_id') or provided != item['previous_id']):
             return web.json_response({'error': 'device_mismatch'}, status=403)
         asked = provided
+        if asked != device:
+            previous_name['requests'] += 1
         if body is not None:
             body = readdressed(body, asked, device)  # Records queued under the previous name stay one vehicle.
         q = request.query
@@ -767,6 +799,10 @@ def create_app(config, store):
             while True:
                 await asyncio.sleep(60)
                 diagnostics.summary()
+                if any(item.get('previous_id') for item in devices):
+                    # Zero, minute after minute, means `previous_id` can be removed.
+                    LOG.info('previous_id_requests_last_minute=%d', previous_name['requests'])
+                    previous_name['requests'] = 0
                 if config.get('log_level') == 'DEBUG' and LOG.level == logging.DEBUG and time.monotonic() >= deadline:
                     LOG.setLevel(logging.INFO)
                     LOG.info('debug_window_expired log_level=INFO')
@@ -778,14 +814,25 @@ def create_app(config, store):
                     LOG.info('Maintenance removed %d acknowledged expired records', removed)
                 except Exception as error:
                     LOG.error('Maintenance deferred (%s)', type(error).__name__)
+        async def names():
+            while True:
+                try:
+                    if not await asyncio.to_thread(store.rename_bodies):
+                        return
+                    await asyncio.sleep(0.2)
+                except Exception as error:
+                    LOG.error('Device name rewrite deferred (%s)', type(error).__name__)
+                    await asyncio.sleep(30)
         task = asyncio.create_task(loop())
+        names_task = asyncio.create_task(names())
         summary_task = asyncio.create_task(summaries())
-        LOG.info('receiver_started version=0.1.6 devices=%d database_limit_mb=%d log_level=%s',
+        LOG.info('receiver_started version=0.1.7 devices=%d database_limit_mb=%d log_level=%s',
                  len(devices), store.max_bytes // 1048576, logging.getLevelName(LOG.level))
         yield
         task.cancel()
         summary_task.cancel()
-        await asyncio.gather(task, summary_task, return_exceptions=True)
+        names_task.cancel()
+        await asyncio.gather(task, summary_task, names_task, return_exceptions=True)
         diagnostics.summary()
         await asyncio.to_thread(store.checkpoint)
         LOG.info('receiver_stopped database_checkpoint=complete')

@@ -84,6 +84,28 @@ class ReceiverRenameTests(unittest.IsolatedAsyncioTestCase):
             found = (await self.ask(path + 'old', token='u' * 32))[1]
             self.assertEqual((found['config']['device'], found['receiver_device']), (name, 'new'))
 
+    async def test_old_name_disappears_and_the_option_can_be_removed(self):
+        self.assertEqual((await self.ask('/api/telemetry', self.telemetry('old', '2026-10-14T10:01:00Z')))[0], 200)
+        while self.store.rename_bodies(1):
+            pass
+        self.assertFalse(self.store.rename_bodies())
+        with self.store.connect() as db:
+            for table in ('telemetry', 'latest', 'trips'):
+                for row in db.execute(f'SELECT device,raw FROM {table}'):
+                    self.assertEqual(receiver.unpacked(row['raw'])['deviceId'], row['device'])
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM meta WHERE value LIKE '%old%' OR key LIKE '%old%'").fetchone()[0], 0)
+        self.assertEqual(self.store.history('trips', 'other', 0, 10), self.other)
+        await self.client.close()
+        item = {key: value for key, value in self.item.items() if key != 'previous_id'}
+        self.client = TestClient(TestServer(receiver.create_app({**self.config, 'devices': [item]}, self.store)))
+        await self.client.start_server()
+        self.assertEqual((await self.ask('/api/telemetry', self.telemetry('new')))[0], 200)
+        self.assertEqual((await self.ask('/api/trips', self.trip('new')))[0], 200)
+        self.assertEqual((await self.ask('/api/telemetry', self.telemetry('old')))[0], 403)
+        self.assertEqual((await self.ask('/api/latest-state?device_id=old'))[0], 403)
+        self.assertEqual([item['sequence'] for item in self.store.history('telemetry', 'new', 0, 10)['events']], [1, 3])
+        self.assertEqual([item['sync_sequence'] for item in self.store.history('trips', 'new', 0, 10)['trips']], [1])
+
     async def test_restart_reversal_and_conflicts(self):
         self.assertEqual(self.store.rename_device('old', 'new'), 0)
         before = self.store.history('telemetry', 'new', 0, 10)
