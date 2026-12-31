@@ -118,3 +118,12 @@ test('signals converted again on HA are not hidden by a copy the browser kept',a
   const r=Object.create(CarrotReplay.prototype),seen={};r.entry='e';Object.defineProperty(r,'hass',{value:{fetchWithAuth:async(p,o)=>{seen[p.split('/').pop()]=o.cache;return {ok:true,json:async()=>({})}}}});
   await r.get('file/a/pt.json.gz');await r.get('file/a/hud.json.gz');assert.deepEqual(seen,{'pt.json.gz':'no-cache','hud.json.gz':'default'});
 });
+test('nerd mode draws at the rate of the video, the plain page at the rate of the screen',()=>{
+  const real=[globalThis.requestAnimationFrame,globalThis.cancelAnimationFrame,performance.now];let now=1000,next;
+  globalThis.requestAnimationFrame=f=>{next=f;return 1};globalThis.cancelAnimationFrame=()=>{};performance.now=()=>now;
+  const second=(hz,nerd)=>{const r=Object.create(NerdReplay.prototype);let n=0;Object.assign(r,{live:true,trip:{},playing:true,nerd});r.paint=()=>{n++;r.at=now};r.loop();for(let i=1;i<hz;i++){now+=1000/hz;next()}return n};
+  try{for(const hz of [60,90,120]){const n=second(hz,true);assert.ok(n>=18&&n<=20,`${hz} Hz: ${n}`);assert.equal(second(hz,false),hz)}
+    const r=Object.create(NerdReplay.prototype);let n=0;Object.assign(r,{live:true,trip:{},playing:false,dirty:true,nerd:true,at:now});r.paint=()=>{n++;r.at=now};
+    r.loop();assert.equal(n,0);assert.ok(r.dirty);now+=50;next();assert.equal(n,1); // a change while paused is late, never lost
+  }finally{[globalThis.requestAnimationFrame,globalThis.cancelAnimationFrame,performance.now]=real}
+});

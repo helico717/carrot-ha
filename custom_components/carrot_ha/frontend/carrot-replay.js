@@ -293,7 +293,8 @@ export class CarrotReplay extends HTMLElement{
   icon(){const b=this.$('#play');if(b)b.textContent=this.t(this.playing?'일시 정지':'재생')}
   onKey(e){if(!this.trip||e.ctrlKey||e.metaKey||e.altKey||this.$('#dlg').open)return;const a=e.composedPath()[0];if(/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName||''))return;
     if(e.key===' '&&a?.tagName!=='BUTTON'){e.preventDefault();this.toggle()}else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();this.seek(this.sec+(e.key==='ArrowLeft'?-10:10))}}
-  loop(){cancelAnimationFrame(this.raf);const step=()=>{if(!this.live)return;this.raf=requestAnimationFrame(step);if(!this.trip||(!this.playing&&!this.dirty))return;this.dirty=false;this.paint()};step()}
+  loop(){cancelAnimationFrame(this.raf);const step=()=>{if(!this.live)return;this.raf=requestAnimationFrame(step);if(!this.trip||(!this.playing&&!this.dirty)||this.early())return;this.dirty=false;this.paint()};step()}
+  early(){return false}
   values(R,t){
     if(!R?.length)return [];const i=Math.min(R.length-1,Math.max(0,Math.floor(t*5+1e-6)));if(t>5||R[i].every(x=>x!=null))return R[i];
     const P=this.minute>0?this.data(this.minute-1)?.pt?.rows?.at(-1):null;
@@ -457,6 +458,8 @@ export class NerdReplay extends CarrotReplay{
     this.fit=()=>{$('.wrap').style.setProperty('--z',this.nerd?(innerWidth<1100?1:Math.min(1.6,Math.max(.82,Math.min(innerWidth/2560,innerHeight/1270)))).toFixed(3):1);s.firstChild.style.position='';if(this.nerd&&s.firstChild.offsetHeight>innerHeight-(parseFloat(getComputedStyle(s.firstChild).top)||64))s.firstChild.style.position='static';this.sn=null;this.dirty=true};addEventListener('resize',this.fit);
     let on=false;try{on=localStorage.getItem(NERD_KEY)==='1'}catch{}this.setNerd(on);
   }
+  // The video has 20 pictures a second. Drawing all these values at the screen's own rate (up to 120) is too much for a phone.
+  early(){return this.nerd&&performance.now()-(this.at??0)<46}
   destroy(){removeEventListener('resize',this.fit);super.destroy()}
   // Borrowed parts glide from the old place to the new one, the rest fades in a little later. Playback goes on.
   setNerd(on,save){
