@@ -63,7 +63,7 @@ def sources(store, segment, root):
     return {'segment': segment, 'index': index, 'files': files}
 
 
-def drive_log(store, segment, root, keep=400):
+def drive_log(store, segment, root, limit=300_000_000):
     """The log the page's own player reads, made from the replay when it is asked for."""
     source = store.file(segment, 'hud.json.gz')
     root.mkdir(parents=True, exist_ok=True)
@@ -71,9 +71,12 @@ def drive_log(store, segment, root, keep=400):
     target = root / f'{segment}-{max(path.stat().st_mtime_ns for path in (source, store.file(segment, 'pt.json.gz')))}.{form}.qlog'
     if not target.is_file():
         weblog.write(source.parent, int(segment.rsplit('--', 1)[1]), target)
-        for old in sorted(root.glob('*.qlog'), key=lambda p: p.stat().st_mtime, reverse=True)[keep:]:
-            with suppress(OSError):
-                old.unlink()
+        used = 0
+        for path in sorted(root.glob('*.qlog'), key=lambda p: p.stat().st_mtime, reverse=True):
+            used += path.stat().st_size
+            if used > limit and path != target:
+                with suppress(OSError):
+                    path.unlink()
     return target
 
 

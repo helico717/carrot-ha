@@ -181,7 +181,7 @@ class PageTest(unittest.IsolatedAsyncioTestCase):
         path = self.store.file(name, 'pt.json.gz')
         path.write_bytes(pack({'hz': 5, 'cols': ['t', 'gear'], 'rows': [[0, 'R']]}))
         __import__('os').utime(path, ns=(time.time_ns() + 10 ** 9,) * 2)
-        second = logs.drive_log(self.store, name, self.root / 'logs', keep=1)
+        second = logs.drive_log(self.store, name, self.root / 'logs', limit=1)
         self.assertNotEqual(first.read_bytes() if first.exists() else b'', second.read_bytes())
         self.assertEqual(len(list((self.root / 'logs').iterdir())), 1)
 
