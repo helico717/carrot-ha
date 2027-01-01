@@ -302,6 +302,7 @@ class CarrotTerminalCard extends HTMLElement {
       terminal.focus();
       this._setMessage('연결 요청 중…');
       this._hasOutputThisSession = false;
+      this._queue = ''; // keys left over from a session that dropped must not run in this one
       await this._hass.connection.sendMessagePromise({
         type: 'carrot_ha/terminal/acquire',
         device_id: this._config.device_id,

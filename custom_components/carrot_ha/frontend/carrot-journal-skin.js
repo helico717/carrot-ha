@@ -3,7 +3,7 @@
 const EASE='cubic-bezier(.2,1,.3,1)',POP='cubic-bezier(.3,1.4,.5,1)';
 export const journalSkin=String.raw`
 /* ===== 색 ===== */
-:host{--o-surface-2:var(--j-raised);--o-muted:var(--j-sub);--o-accent:var(--j-accent)}
+:host{overflow-x:clip;--o-surface-2:var(--j-raised);--o-muted:var(--j-sub);--o-accent:var(--j-accent)}
 :host{color-scheme:dark;--j-bg:#0a0a0b;--j-surface:#141518;--j-raised:#212328;--j-border:#2c2f35;--j-ink:#f3f4f6;--j-sub:#9aa0aa;--j-accent:#3d84ff;--j-on:#fff;--j-good:#27c97c;--j-red:#ff6a66;--j-amber:#f0a31c;--j-gold:#f5b53d;--j-tuning:#a070f0;--j-sky:#2aa3d6;--j-hero:#1246c8;--j-veil:rgba(0,0,0,.62);--sh:.7;
   --j-text:var(--j-ink);--j-line:var(--j-border);--j-mint:var(--j-accent);--j-blue:var(--j-accent);--muted:var(--j-sub);--j-red-bg:color-mix(in srgb,var(--j-red) 15%,transparent);--j-blue-bg:color-mix(in srgb,var(--j-accent) 14%,transparent);
   --cat-charging:#1fb870;--cat-refueling:#1fb870;--cat-maintenance:#d98a00;--cat-washing:#2aa3d6;--cat-tuning:#a070f0;--cat-other:#7f8894;--cat-trip:#3d84ff;--cat-accident:#ff6a66;
@@ -380,7 +380,7 @@ export function installJournalSkin(card){
   function openList(sel,btn){
     const p=pop(btn,'');if(!p)return;p.setAttribute('role','listbox');const fav=sel.id==='entry'?card.getFavoriteVehicle?.():null;
     for(const o of sel.options){const b=mk('button','jx-opt',`<span>${esc(o.textContent)}</span>${fav&&o.value===fav?STAR:''}${CK}`);b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.value===sel.value));b.disabled=o.disabled;
-      b.onclick=()=>{p.hidePopover();if(sel.value!==o.value||add){sel.value=o.value;fire(sel);}btn.focus();};p.append(b);}
+      b.onclick=()=>{p.hidePopover();if(sel.value!==o.value){sel.value=o.value;fire(sel);}btn.focus();};p.append(b);}
     p.style.minWidth=Math.max(200,btn.offsetWidth)+'px';arrows(p);p.open();(p.querySelector('[aria-selected=true]')||p.querySelector('button'))?.focus({focusVisible:false});
   }
   const today=()=>card.currentPeriodDate?.()||new Date().toLocaleDateString('sv-SE');

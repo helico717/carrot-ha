@@ -226,7 +226,7 @@ export class VehicleJournal extends HTMLElement {
     if((view.scope==='year'?/^\d{4}$/:/^\d{4}-\d{2}$/).test(view.month||''))this.$('month').value=view.month;
     if([1,2,3].includes(view.tab))this.selectTab(view.tab);
   }
-  disconnectedCallback(){this._pullOff?.();this._pullOff=null;this._layers?.stop();this._layers=null;this._tabsObserver?.disconnect();this._tabsObserver=null;if(this._onTrendScroll){window.removeEventListener('scroll',this._onTrendScroll,{capture:true});window.removeEventListener('resize',this._onTrendScroll);}if(this._trendScrollRaf){cancelAnimationFrame(this._trendScrollRaf);this._trendScrollRaf=0;}for(const url of this.photoURLs||[])URL.revokeObjectURL(url);for(const url of this.thumbnailCache.values())URL.revokeObjectURL(url);this.thumbnailCache.clear();this.resize?.disconnect();clearInterval(this.timer);document.removeEventListener('visibilitychange',this.visibility);this.request++;}
+  disconnectedCallback(){this._pullOff?.();this._pullOff=null;this._layers?.stop();this._layers=null;this._tabsObserver?.disconnect();this._tabsObserver=null;if(this._boundScrollSync){window.removeEventListener('scroll',this._boundScrollSync);this._boundScrollSync=null;}if(this._onTrendScroll){window.removeEventListener('scroll',this._onTrendScroll,{capture:true});window.removeEventListener('resize',this._onTrendScroll);}if(this._trendScrollRaf){cancelAnimationFrame(this._trendScrollRaf);this._trendScrollRaf=0;}for(const url of this.photoURLs||[])URL.revokeObjectURL(url);for(const url of this.thumbnailCache.values())URL.revokeObjectURL(url);this.thumbnailCache.clear();this.resize?.disconnect();clearInterval(this.timer);document.removeEventListener('visibilitychange',this.visibility);this.request++;}
   setupTabsObserver(){
     this._tabsObserver?.disconnect();
     this._tabsObserver=null;
@@ -702,7 +702,7 @@ export class VehicleJournal extends HTMLElement {
     this.$('spendStatement').innerHTML=observed?`${prevName}에 비해 <span class="domain-tag" style="color:${key?this.categoryColor(key):'var(--j-accent)'}">${esc(key?categories[key]:'전체 지출')}</span>에서<br><span class="amount-highlight">${money(Math.abs(diff))}</span>을 <span style="color:${color}">${diff>0?'더 소비':diff<0?'덜 소비':'동일하게 소비'}</span>했어요.`:`${prevName} 기록이 없어서 아직 비교할 수 없어요.`;
     for(const button of this.$('legendRow').querySelectorAll('[data-cat]')){button.classList.toggle('active',button.dataset.cat===key);button.setAttribute('aria-pressed',String(button.dataset.cat===key));}
     const amounts=data=>Object.fromEntries(Object.entries(data).map(([category,cost])=>[category,cost.effective_krw]));
-    this.$('barChartSvg').setAttribute('aria-label',observed?`${prevName}와 ${this.scope==='year'?'올해':'이번달'}의 지출 비교`:'이전 기간 기록 없음 · 이번달 지출');
+    this.$('barChartSvg').setAttribute('aria-label',observed?`${this.scope==='year'?'지난해와':'지난달과'} ${this.scope==='year'?'올해':'이번달'}의 지출 비교`:'이전 기간 기록 없음 · 이번달 지출');
     const prevLabel=observed?(this.scope==='year'?range.previousFrom.slice(0,4)+'년':Number(range.previousFrom.slice(5,7))+'월'):'기록 없음';
     const currLabel=this.scope==='year'?range.from.slice(0,4)+'년':Number(range.from.slice(5,7))+'월';
     this.drawStackedChart(amounts(previous),amounts(current),sum(previous),sum(current),sum(current)-sum(previous),prevLabel,currLabel);

@@ -10,7 +10,9 @@ for (const language of ['ko','en','debug']) {
     const context={URL};vm.createContext(context);
     vm.runInContext(prefix.replaceAll('import.meta.url',JSON.stringify(`https://ha.test/carrot_ha_static/carrot-dashboard-${language}.js?v=0.8.12-beta.4`))+'\nthis.resolve=dependencyURL;',context);
     const dependencies=[...new Set([...source.matchAll(/import\(dependencyURL\('([^']+)'\)\)/g)].map(m=>m[1]))];
-    assert.equal(dependencies.length,language==='debug'?5:7);
+    assert.ok(dependencies.length>=(language==='debug'?5:13),'the scan must find the real imports');
+    // Nothing may be loaded around dependencyURL.
+    assert.doesNotMatch(source,/import\(\s*['"]\.\//);
     if(language!=='debug') assert.ok(dependencies.includes('./carrot-assist-stats.js'));
     if(language!=='debug') assert.ok(dependencies.includes('./carrot-battery-chart.js'));
     if(language==='debug') assert.ok(dependencies.includes('./carrot-debug-3d.js'));

@@ -482,7 +482,9 @@ export class ParkingNvrController {
     this._dropPrefetch();
     for (const u of this._thumbs.values()) { if (u) { try { URL.revokeObjectURL(u); } catch {} } }
     this._thumbs.clear();
-    this._renderer360 = null;
+    this._menuOff?.();
+    this._menuOff = null;
+    this._drop360();
   }
 
   // keep=true (a re-render while fullscreen): only the old player leaves; the portal stays, so the browser stays fullscreen.
@@ -640,10 +642,13 @@ export class ParkingNvrController {
       const nextSig = this._stateSig(data);
       this.state = data;
       this._lastStateSig = nextSig;
-      this.error = '';
+      // After a failed load the message has to leave the screen too. A failed action keeps its message until something changes.
+      const recovered = this._loadError;
+      this._loadError = false;
+      if (recovered || prevSig !== nextSig) this.error = '';
       if (!this.selectedClipId && data.clips?.length) this.selectedClipId = data.clips[0].id;
       else if (this.selectedClipId && !data.clips?.some(c => c.id === this.selectedClipId)) this.selectedClipId = data.clips?.[0]?.id || null;
-      if (quiet && prevSig === nextSig && this.host?.childElementCount > 0) {
+      if (quiet && !recovered && prevSig === nextSig && this.host?.childElementCount > 0) {
         // Move progress updates in place, so the bar slides and the moving chip keeps pulsing.
         const band = data.move && this.host.querySelector('#nvrMoveBand');
         if (band) {
@@ -664,7 +669,11 @@ export class ParkingNvrController {
         return;
       }
     } catch (err) {
-      this.error = err?.body?.error || err?.message || (this.lang === 'en' ? 'Could not load parking recordings.' : '주차 녹화 상태를 불러오지 못했습니다.');
+      const text = err?.body?.error || err?.message || (this.lang === 'en' ? 'Could not load parking recordings.' : '주차 녹화 상태를 불러오지 못했습니다.');
+      const shown = quiet && this._loadError && this.error === text && this.host?.childElementCount > 0;
+      this._loadError = true;
+      this.error = text;
+      if (shown) return; // the message is already there; a video may be playing
     } finally {
       this.loading = false;
     }
@@ -971,10 +980,23 @@ export class ParkingNvrController {
     if (osd && frameWall) osd.textContent = `${dayKey(frameWall)} ${hhmmss(frameWall)}`;
   }
 
+  // A browser keeps only a few WebGL pictures alive, so the one that is no longer shown gives its place back at once.
+  _drop360() {
+    const old = this._renderer360;
+    this._renderer360 = null;
+    if (!old) return;
+    old.destroy();
+    old.gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+
   async _start360Loop(canvas) {
     if (!canvas) return;
     const { Camera360Renderer } = await import(dependencyURL('./carrot-camera-360.js'));
-    this._renderer360 = new Camera360Renderer(canvas);
+    if (!canvas.isConnected || !this.enable360) return; // drawn again while the code was loading
+    if (this._renderer360?.canvas !== canvas) {
+      this._drop360();
+      this._renderer360 = new Camera360Renderer(canvas);
+    }
     cancelAnimationFrame(this._raf);
     const tick = () => {
       if (!this.host || !this._renderer360 || !this.enable360) return;
@@ -1643,7 +1665,13 @@ export class ParkingNvrController {
     });
     // close export menu when clicking elsewhere in the card
     const menu = h.querySelector('.nvr-menu');
-    if (menu) h.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    this._menuOff?.();
+    this._menuOff = null;
+    if (menu) {
+      const close = e => { if (menu.open && !menu.contains(e.target)) menu.open = false; };
+      h.addEventListener('click', close);
+      this._menuOff = () => h.removeEventListener('click', close);
+    }
 
     if (!clip) return;
     this._wideVideo = h.querySelector('#nvrWideVid');
@@ -1695,14 +1723,20 @@ export class ParkingNvrController {
     const dl = async cam => {
       h.querySelector('.nvr-menu')?.removeAttribute('open');
       const id = encodeURIComponent(this.entryId);
-      const res = await this.card._hass.fetchWithAuth(`/api/carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(clip.id)}/download/${cam}`);
-      if (!res.ok) return;
-      const url = URL.createObjectURL(await res.blob());
+      // A recording can be several GB. A signed address lets the browser write it to the disk instead of holding it in memory.
+      let url;
+      try {
+        const { path } = await this.card._hass.callWS({ type: 'auth/sign_path', path: `/api/carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(clip.id)}/download/${cam}`, expires: 3600 });
+        url = this.card._hass.hassUrl?.(path) || path;
+      } catch {
+        this.error = this.lang === 'en' ? 'Could not start the download.' : '내려받기를 시작하지 못했습니다.';
+        this.render();
+        return;
+      }
       const a = document.createElement('a');
       a.href = url;
       a.download = `${clip.id}_${cam}.${(clip.segments?.length || 1) > 1 ? 'zip' : 'mp4'}`;
       a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
     };
     on('[data-nvr="dl-wide"]', () => dl('wide'));
     on('[data-nvr="dl-driver"]', () => dl('driver'));
@@ -1722,7 +1756,7 @@ export class ParkingNvrController {
         }
         if (drag) this.seekGlobal(ratio * dur(clip), this.isPlaying);
       });
-      rail.addEventListener('pointerup', () => { drag = false; });
+      for (const end of ['pointerup', 'pointercancel']) rail.addEventListener(end, () => { drag = false; });
     }
     function dur(c) { return Number(c.duration_s || 1); }
 
@@ -1736,7 +1770,7 @@ export class ParkingNvrController {
         this._pitch = Math.max(-20 * Math.PI / 180, Math.min(25 * Math.PI / 180, this._pitch + (e.clientY - ly) * 0.005));
         lx = e.clientX; ly = e.clientY;
       });
-      vp.addEventListener('pointerup', () => { drag = false; });
+      for (const end of ['pointerup', 'pointercancel']) vp.addEventListener(end, () => { drag = false; });
       vp.addEventListener('dblclick', () => { this._pitch = 0; });
     }
   }

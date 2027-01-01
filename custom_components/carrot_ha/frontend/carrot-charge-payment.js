@@ -154,7 +154,7 @@ async function searchMapPlaces(maps, map, draftLoc, query, en=false) {
 }
 
 export function openChargePayment(card, charge, en=false) {
-  if(card._chargePaymentEditor)return;
+  if(card._chargePaymentEditor||!card.device?.entry_id)return; // the simulator has no vehicle to save to
   const data=charge.data, entryId=card.device.entry_id;
   const dialog=document.createElement('dialog');card._chargePaymentEditor=dialog;
   if(card.getAttribute('data-theme')==='light')dialog.setAttribute('data-theme','light');

@@ -318,7 +318,7 @@ class CarrotParamsCard extends HTMLElement {
           };
           req.resolve(actual);
           this._pending.delete(String(item.id));
-          this._showToast(`✓ ${req.name} 차량 적용 확인: ${actual}`);
+          this._showToast(`${req.name} 차량 적용 확인: ${actual}`);
         } else if (item.status !== 'pending') {
           req.reject(new Error(`차량이 요청을 적용하지 못했습니다: ${item.status}`));
           this._pending.delete(String(item.id));
@@ -581,10 +581,9 @@ class CarrotParamsCard extends HTMLElement {
           .btn { background: #ff7a29; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; }
         </style>
         <ha-card>
-          <div class="icon">📡</div>
           <div class="title">차량 동기화 대기 중</div>
           <div class="desc">
-            차량(Comma 4)에서 CarrotPilot 파라미터가 아직 클라우드로 동기화되지 않았습니다.<br>
+            차량(Comma 4)에서 CarrotPilot 파라미터가 아직 HA로 전송되지 않았습니다.<br>
             차량 전원이 켜지고 네트워크가 연결되면 자동으로 업로드됩니다.
           </div>
           <button class="btn" id="btnRetrySync">다시 확인</button>
@@ -613,7 +612,6 @@ class CarrotParamsCard extends HTMLElement {
           .btn { background: #ff7a29; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; }
         </style>
         <ha-card>
-          <div class="icon">⚠️</div>
           <div class="title">설정 조회 오류</div>
           <div class="desc">${this._escapeHtml(this._error)}</div>
           <button class="btn" id="btnRetryError">다시 시도</button>

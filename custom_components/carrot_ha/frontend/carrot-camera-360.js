@@ -442,7 +442,7 @@ export class MockFeedGenerator {
     // Info overlay
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillText('🚗 전방 광각 카메라 (FRONT WIDE · 0°)', 20, 32);
+    ctx.fillText('전방 광각 카메라 (FRONT WIDE · 0°)', 20, 32);
 
     ctx.font = '12px monospace';
     ctx.fillStyle = '#38bdf8';
@@ -450,7 +450,7 @@ export class MockFeedGenerator {
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '11px sans-serif';
-    ctx.fillText('⚠️ [모의 시뮬레이션 모드] 실제 차량 촬영 영상이 아닙니다', 20, h - 18);
+    ctx.fillText('[모의 시뮬레이션 모드] 실제 차량 촬영 영상이 아닙니다', 20, h - 18);
   }
 
   _drawRear(ctx, w, h, pts, frame) {
@@ -498,7 +498,7 @@ export class MockFeedGenerator {
     // Info overlay
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillText('👤 실내 광각 카메라 (CABIN WIDE · 180°)', 20, 32);
+    ctx.fillText('실내 광각 카메라 (CABIN WIDE · 180°)', 20, 32);
 
     ctx.font = '12px monospace';
     ctx.fillStyle = '#a78bfa';
@@ -506,7 +506,7 @@ export class MockFeedGenerator {
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '11px sans-serif';
-    ctx.fillText('⚠️ [모의 시뮬레이션 모드] 실제 차량 촬영 영상이 아닙니다', 20, h - 18);
+    ctx.fillText('[모의 시뮬레이션 모드] 실제 차량 촬영 영상이 아닙니다', 20, h - 18);
   }
 }
 
@@ -1508,10 +1508,10 @@ export class CarrotCamera360Modal {
     if (this.modePill) {
       if (this.mode === 'mock') {
         this.modePill.className = 'camera360-pill pill-mode-mock';
-        this.modePill.textContent = `🧪 ${isEn ? 'Mock Simulation' : '모의 시뮬레이션'}`;
+        this.modePill.textContent = isEn ? 'Mock Simulation' : '모의 시뮬레이션';
       } else {
         this.modePill.className = 'camera360-pill pill-mode-real';
-        this.modePill.textContent = `🚗 ${isEn ? 'Live Vehicle' : '실기기 연결'}`;
+        this.modePill.textContent = isEn ? 'Live Vehicle' : '실기기 연결';
       }
     }
 

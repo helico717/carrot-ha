@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-import tempfile
 import zipfile
 
 from aiohttp import web
@@ -202,23 +201,50 @@ class ParkingRecordingDownloadView(HomeAssistantView):
                 },
             )
 
-        def build_zip(file_list: list[Path]) -> bytes:
-            with tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024) as buf:
-                with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_STORED) as zf:
-                    for p in file_list:
-                        zf.write(p, arcname=p.name)
-                buf.seek(0)
-                return buf.read()
+        # Hours of video are several GB: they pass through in small pieces and are never held in memory.
+        response = web.StreamResponse(headers={
+            "Content-Type": "application/zip",
+            "Content-Disposition": f'attachment; filename="{clip_id}_{camera}.zip"',
+        })
+        await response.prepare(request)
+        chunks = _zip_chunks(files)
+        try:
+            while chunk := await self.hass.async_add_executor_job(next, chunks, None):
+                await response.write(chunk)
+        finally:
+            await self.hass.async_add_executor_job(chunks.close)
+        await response.write_eof()
+        return response
 
-        archive = await self.hass.async_add_executor_job(build_zip, files)
-        filename = f"{clip_id}_{camera}.zip"
-        return web.Response(
-            body=archive,
-            headers={
-                "Content-Type": "application/zip",
-                "Content-Disposition": f'attachment; filename="{filename}"',
-            },
-        )
+
+class _ZipSink:
+    """What zipfile has written and nobody has taken yet."""
+
+    def __init__(self):
+        self.data = bytearray()
+
+    def write(self, data):
+        self.data += data
+        return len(data)
+
+    def flush(self):
+        pass
+
+    def take(self):
+        data, self.data = bytes(self.data), bytearray()
+        return data
+
+
+def _zip_chunks(files: list[Path], size: int = 1024 * 1024):
+    """An uncompressed ZIP of the files, a piece at a time."""
+    sink = _ZipSink()
+    with zipfile.ZipFile(sink, mode="w", compression=zipfile.ZIP_STORED) as archive:
+        for path in files:
+            with path.open("rb") as source, archive.open(zipfile.ZipInfo.from_file(path, path.name), "w", force_zip64=True) as target:
+                while data := source.read(size):
+                    target.write(data)
+                    yield sink.take()
+    yield sink.take()
 
 
 def _require_admin(request) -> None:

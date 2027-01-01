@@ -7,8 +7,9 @@ for (const lang of ['ko','en']) {
   const state=new Function('v',body).bind(context);
   assert.equal(state({onroad:true,driving:false,charging:true}).key,'charging');
   assert.equal(state({onroad:true,driving:false,charging:true}).label,lang==='ko'?'충전중':'Charging');
-  assert.equal(state({onroad:true,charging:true}).key,'charging');
-  assert.equal(state({onroad:true,charging:true}).label,lang==='ko'?'충전중':'Charging');
+  // Without a driving value, onroad counts as driving, and a driving car is not charging (same rule as charging_mode.py).
+  assert.equal(state({onroad:true,charging:true}).key,'driving');
+  assert.equal(state({onroad:true,charging:true}).label,lang==='ko'?'주행 중':'Driving');
   assert.equal(state({onroad:true,driving:null,charging:null}).key,'unknown');
   assert.equal(state({onroad:true,driving:true,charging:false}).key,'driving');
   assert.equal(state({onroad:true}).key,'driving');
@@ -29,7 +30,9 @@ for (const lang of ['ko','en']) {
   assert.equal(state({driving:false,charging:true,stale:true}).key,'offline');
   assert.equal(state({driving:false,charging:true,stale:true}).label,lang==='ko'?'오프라인':'Offline');
   context._hass.states.online.state='unavailable';
-  assert.equal(state({driving:false}).key,'unknown');
-  assert.equal(state({driving:false}).label,lang==='ko'?'연결 확인 중':'Checking connection');
+  // A known driving value is shown even while the online sensor is not ready (the card draws its first data right away).
+  assert.equal(state({driving:false}).key,'parked');
+  assert.equal(state({driving:false}).label,lang==='ko'?'주차중':'Parked');
+  assert.equal(state({}).label,lang==='ko'?'연결 확인 중':'Checking connection');
 }
 console.log('PASS: motion classification and simplified vehicleStatus in both languages');
