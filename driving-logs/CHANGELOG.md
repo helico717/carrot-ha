@@ -1,3 +1,12 @@
+## 2027-01-01 — 콤마의 예전 상세 로그 전송 코드 제거 (openpilot `07cbcca22`)
+
+- 이유: HA에서 상세 로그 전송을 없앤 뒤에도 콤마가 연결 중 15초마다 전송 여부를 묻고 있었음. 사용자가 푸시까지 진행하도록 승인.
+- 변경(openpilot `selfdrive/carrot/ha/`): `driving_logs.py`에서 전송·활성화 추적을 제거하고 리플레이가 함께 쓰는 완료 구간 찾기·인증·영상 변환만 남김. `terminal.py`는 연결 시 리플레이 전송만 시작. `test_log_activation.py` 제거, 연결 중 리플레이 전송만 돌고 끊기면 멈추는지 보는 `test_terminal_transfers.py` 추가.
+- 검증: Windows에서 수정 전후 실패 4건 동일. WSL에서 `driving_logs`·`replay_service`·`replay_extract`·`camera_probe` 통과. `camera_upgrade`·`sync_workflows`의 실패는 수정 전 코드에서도 동일.
+- 배포: openpilot `carrot-wip-model_selector-ha`에 푸시. 콤마 설치 전(사용자가 나중에 깃풀·재부팅). HA 변경·릴리즈 없음.
+- 호환: HA는 예전 콤마의 물음에 계속 "꺼짐"으로 답함. 이 응답은 콤마 업데이트를 확인한 뒤 제거 가능.
+- 미확인: 실제 콤마에서 터미널 연결과 리플레이 전송. 기기의 `/data/carrot_ha/driving_logs/`에 남은 예전 전송 상태 파일은 건드리지 않음.
+
 ## 2027-01-01 — HA의 ID.4 기존 상세 로그 영구 삭제 (코드 변경 없음)
 
 - 이유: 새 로그 화면과 리플레이가 쓰지 않는 데이터. 사용자가 기간·용량·복구 불가를 안내받고 삭제를 승인.

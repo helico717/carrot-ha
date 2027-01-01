@@ -31,7 +31,7 @@
 - 관리 문서: `driving-logs/`. 계획서: `docs/driving-log-ha-implementation-plan-2026-10-14.md`.
 - HA 실행 코드: `custom_components/carrot_ha/replay/`, 로그 카드 `carrot-web-logs-card.js`와 `frontend/carrot_web_modern/`.
   기존 카드·통합 등록부에 연결하는 변경도 이 지침을 따른다.
-- Comma 실행 코드: openpilot `openpilot/selfdrive/carrot/ha/`의 `replay_*.py` 및 연결부(예전 `driving_logs.py`의 전송 부분은 정리 예정).
+- Comma 실행 코드: openpilot `openpilot/selfdrive/carrot/ha/`의 `replay_*.py` 및 연결부(`driving_logs.py`에는 리플레이가 함께 쓰는 함수만 있음).
   Git 커밋·푸시로만 배포하고 SSH/SCP로 기기 파일을 수정하지 않는다.
 - 차계부·텔레메트리 DB를 로그 저장소로 사용하지 않는다. 차량 수신기 polling을
   증폭하지 않는다. 파일 원본은 HA 직접 전송을 기본으로 한다.
