@@ -25,7 +25,7 @@ card.hass={locale:{language:'ko'}};
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(imports.length,1);assert.match(imports[0],/carrot-dashboard-ko.js\?v=0.8.6$/);
 assert.equal(card.card.card._hass.locale.language,'ko');
-assert.equal(preloads.length,7,'Korean flow design also preloads its two stylesheets and the pull to refresh');
+assert.equal(preloads.length,8,'Korean flow design also preloads its two stylesheets, the pull to refresh and the back button handling');
 assert(preloads.some(link=>/carrot-flow-css\.js/.test(link.href)));
 assert(preloads.every(link=>link.rel==='modulepreload'&&link.href.endsWith('?v=0.8.6')));
 assert(!preloads.some(link=>/camera|3d|debug/.test(link.href)));

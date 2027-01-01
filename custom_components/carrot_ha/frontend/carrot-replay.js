@@ -254,7 +254,7 @@ export class CarrotReplay extends HTMLElement{
     const E=this.trip.events,N={all:this.t('전체'),engage:this.t('오픈파일럿'),lane:this.t('차선'),alert:this.t('알림')},n=k=>k==='all'?E.length:E.filter(e=>e.type===k).length;
     this.$('#flt').innerHTML=Object.entries(N).map(([k,v])=>`<button class="b ${k===type?'on':''}" data-k="${k}" ${n(k)?'':'disabled'}>${v} ${n(k)}</button>`).join('');this.shadowRoot.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>this.eventsDialog(b.dataset.k));
     this.$('.evl').replaceChildren(...E.filter(e=>type==='all'||e.type===type).map(e=>{const b=document.createElement('button');b.className='ev '+e.type;b.innerHTML=`<i></i><em>${clock(e.sec)}</em><span></span>`;b.lastChild.textContent=e.label;b.onclick=()=>{this.$('#dlg').close();this.seek(e.sec-2);if(!this.playing)this.toggle()};return b}));
-    if(!this.$('#dlg').open)this.$('#dlg').showModal();
+    if(!this.$('#dlg').open){this.$('#dlg').showModal();globalThis.carrotBack?.dialog(this.$('#dlg'))}
   }
   data(i){
     const p=this.trip.parts[i];if(!p)return null;let c=this.cache.get(p.name);
@@ -600,9 +600,8 @@ export function openReplay(card,lang,entry,trip){
   const d=card._replayPage=document.createElement('dialog'),player=document.createElement('carrot-replay');d.className='carrot-replay-page';
   d.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden auto;overscroll-behavior:contain;background:var(--o-bg);color:var(--o-ink)';themeReplay(card);
   player.setup(card,lang,entry,{...w,title:day,detail:`${hm(w.start,zone)} – ${hm(w.end,zone)} · ${f((trip.distance_m||0)/1000,1)} km`});
-  const pop=()=>card._closeReplay?.(),overflow=document.documentElement.style.overflow;document.documentElement.style.overflow='hidden';
-  card._closeReplay=()=>{removeEventListener('popstate',pop);card._closeReplay=null;card._replayPage=null;document.documentElement.style.overflow=overflow;player.destroy();d.close();d.remove()};
-  const back=()=>history.state?.carrotReplay?history.back():pop();player.addEventListener('back',back);d.addEventListener('cancel',e=>{if(e.target===d){e.preventDefault();back()}});
-  history.pushState({...history.state,carrotReplay:true},'');addEventListener('popstate',pop);
-  d.append(player);document.body.append(d);d.showModal();
+  const back=()=>card._closeReplay?.(),overflow=document.documentElement.style.overflow;document.documentElement.style.overflow='hidden';
+  card._closeReplay=()=>{globalThis.carrotBack?.set(d,false);card._closeReplay=null;card._replayPage=null;document.documentElement.style.overflow=overflow;player.destroy();d.close();d.remove()};
+  player.addEventListener('back',back);d.addEventListener('cancel',e=>{if(e.target===d){e.preventDefault();back()}});
+  d.append(player);document.body.append(d);d.showModal();globalThis.carrotBack?.set(d,true,back);
 }

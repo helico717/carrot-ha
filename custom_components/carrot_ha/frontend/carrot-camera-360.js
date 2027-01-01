@@ -1475,6 +1475,7 @@ export class CarrotCamera360Modal {
     if (this.isOpen) return;
     clearTimeout(this.closeTimer);
     this.isOpen = true;
+    globalThis.carrotBack?.set(this.wrapper, true, () => this.close());
     this.mode = mode;
     this.selectedView = 0;
     this.selectView(0);
@@ -2060,6 +2061,7 @@ export class CarrotCamera360Modal {
   close() {
     if (!this.isOpen) return;
     this.isOpen = false;
+    globalThis.carrotBack?.set(this.wrapper, false);
     clearTimeout(this.deadlineTimer);
     this.sessionSeq++; // Invalidate pending callbacks
 

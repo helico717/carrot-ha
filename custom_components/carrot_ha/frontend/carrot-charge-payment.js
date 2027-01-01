@@ -774,7 +774,8 @@ export function openChargePayment(card, charge, en=false) {
   removeBtn.onclick = () => submit(true);
   syncLocUI();
   document.body.appendChild(dialog);
-  dialog.showModal();
+  dialog.showModal();globalThis.carrotBack?.dialog(dialog);
+  $('ccdFavBox').addEventListener('toggle', e => globalThis.carrotBack?.set(e.target, e.target.open, () => { e.target.open = false; }));
   amountEl.focus();
 }
 
@@ -825,5 +826,5 @@ export function confirmChargeDeletion(card,charge,en=false) {
     }catch(failure){error.textContent=failure?.code==='conflict'?(en?'Record changed. Refresh before deleting.':'기록이 변경되었습니다. 새로고침 후 삭제하세요.'):(en?'Deletion failed. Please retry.':'삭제하지 못했습니다. 다시 시도하세요.');}
     finally{pending=false;cancel.disabled=confirm.disabled=false;if(dialog.isConnected)confirm.textContent=en?'Confirm deletion':'삭제 확인';}
   };
-  document.body.appendChild(dialog);dialog.showModal();cancel.focus();
+  document.body.appendChild(dialog);dialog.showModal();globalThis.carrotBack?.dialog(dialog);cancel.focus();
 }

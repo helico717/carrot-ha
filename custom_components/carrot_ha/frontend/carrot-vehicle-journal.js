@@ -36,6 +36,7 @@ const clockLabel=v=>{const m=/^(\d{2}):(\d{2})$/.exec(v||'');if(!m)return '';con
 const {installJournalSkin,journalSkin}=await import(journalModuleURL('./carrot-journal-skin.js'));
 const {preserveView}=await import(journalModuleURL('./carrot-view-state.js'));
 const {enablePull}=await import(journalModuleURL('./carrot-pull-refresh.js'));
+const {watchLayers}=await import(journalModuleURL('./carrot-back-close.js'));
 const {parseFuelReceipt,runReceiptOcr,preloadReceiptOcr,onReceiptOcrLoad,matchStationFromReceipt}=await import(journalModuleURL('./carrot-receipt-ocr.js'));
 const assetBase=new URL('./carrot-assets/',import.meta.url).href;
 const JOURNAL_ICONS={
@@ -221,7 +222,7 @@ export class VehicleJournal extends HTMLElement {
   getCardSize(){return 12;}
   getGridOptions(){return {columns:36,rows:'auto',min_columns:6};}
   static getStubConfig(){return {entry_id:''};}
-  connectedCallback(){if(!this.ready)this.build();this.pullLabel='새로고침';this._pullOff?.();this._pullOff=enablePull(this);this.restoreViewState();this.setupTabsObserver();this.visibility=()=>{if(!document.hidden)this.load(true);};document.addEventListener('visibilitychange',this.visibility);this.timer=setInterval(()=>{if(!document.hidden&&!this.$('recordDialog').open&&!this.$('photoViewerDialog')?.open)this.load(true);},60000);this.load();}
+  connectedCallback(){if(!this.ready)this.build();this.pullLabel='새로고침';this._pullOff?.();this._pullOff=enablePull(this);this._layers?.stop();this._layers=watchLayers(this.shadowRoot,{menus:'.ledger-dropdown[open],.favorite-dropdown[open]',steps:()=>this.backSteps()});this.restoreViewState();this.setupTabsObserver();this.visibility=()=>{if(!document.hidden)this.load(true);};document.addEventListener('visibilitychange',this.visibility);this.timer=setInterval(()=>{if(!document.hidden&&!this.$('recordDialog').open&&!this.$('photoViewerDialog')?.open)this.load(true);},60000);this.load();}
   // 당겨서 새로고침한 뒤에도 보던 차량·기간·탭으로 돌아온다. 한 번만 쓰고 지운다.
   saveViewState(){try{sessionStorage.setItem('carrot-journal-view',JSON.stringify({at:Date.now(),entry:this.entry,scope:this.scope,month:this.$('month')?.value,tab:this.tab}));}catch{}}
   restoreViewState(){
@@ -232,7 +233,7 @@ export class VehicleJournal extends HTMLElement {
     if((view.scope==='year'?/^\d{4}$/:/^\d{4}-\d{2}$/).test(view.month||''))this.$('month').value=view.month;
     if([1,2,3].includes(view.tab))this.selectTab(view.tab);
   }
-  disconnectedCallback(){this._pullOff?.();this._pullOff=null;this._tabsObserver?.disconnect();this._tabsObserver=null;if(this._onTrendScroll){window.removeEventListener('scroll',this._onTrendScroll,{capture:true});window.removeEventListener('resize',this._onTrendScroll);}if(this._trendScrollRaf){cancelAnimationFrame(this._trendScrollRaf);this._trendScrollRaf=0;}for(const url of this.photoURLs||[])URL.revokeObjectURL(url);for(const url of this.thumbnailCache.values())URL.revokeObjectURL(url);this.thumbnailCache.clear();this.resize?.disconnect();clearInterval(this.timer);document.removeEventListener('visibilitychange',this.visibility);this.request++;}
+  disconnectedCallback(){this._pullOff?.();this._pullOff=null;this._layers?.stop();this._layers=null;this._tabsObserver?.disconnect();this._tabsObserver=null;if(this._onTrendScroll){window.removeEventListener('scroll',this._onTrendScroll,{capture:true});window.removeEventListener('resize',this._onTrendScroll);}if(this._trendScrollRaf){cancelAnimationFrame(this._trendScrollRaf);this._trendScrollRaf=0;}for(const url of this.photoURLs||[])URL.revokeObjectURL(url);for(const url of this.thumbnailCache.values())URL.revokeObjectURL(url);this.thumbnailCache.clear();this.resize?.disconnect();clearInterval(this.timer);document.removeEventListener('visibilitychange',this.visibility);this.request++;}
   setupTabsObserver(){
     this._tabsObserver?.disconnect();
     this._tabsObserver=null;
@@ -391,7 +392,7 @@ export class VehicleJournal extends HTMLElement {
     this.$('recordDialog').addEventListener('keydown',e=>{if(e.key==='Escape'&&this.$('favoritePlaces').querySelector('details[open]')){e.preventDefault();e.stopPropagation();this.closeFavoriteDropdown();this.$('favoritePlaces').querySelector('summary').focus();}},true);
     // 비교 화면은 Esc로 닫지 않는다(브라우저가 cancel을 취소 불가로 보낼 때도 막도록 keydown에서 먼저 차단).
     this.$('recordDialog').addEventListener('keydown',e=>{if(e.key==='Escape'&&this.refuelFlow){e.preventDefault();e.stopPropagation();}},true);
-    this.$('recordDialog').addEventListener('cancel',e=>{if(this.refuelFlow)e.preventDefault();});
+    this.$('recordDialog').addEventListener('cancel',e=>{if(e.target!==this.$('recordDialog'))return;if(this.refuelFlow)e.preventDefault();else if(this.hasUnsavedRecord()){e.preventDefault();this.closeRecord();}});
     this.$('recordDialog').addEventListener('close',()=>{
       this.endRefuelFlow();
       this.closeFavoriteDropdown();
@@ -429,7 +430,7 @@ export class VehicleJournal extends HTMLElement {
     this.$('legendRow').onclick=event=>{const button=event.target.closest('[data-cat]');if(button){this.comparisonCategory=this.comparisonCategory===button.dataset.cat?null:button.dataset.cat;this.renderSpendingComparison();}};
     for(let i=0;i<4;i++)if(this.$('tab'+i))this.$('tab'+i).onclick=()=>this.selectTab(i);
     for(const id of ['add','addRecent'])if(this.$(id))this.$(id).onclick=()=>this.chooseRecordType();
-    if(this.$('close'))this.$('close').onclick=()=>this.$('recordDialog')?.close();
+    if(this.$('close'))this.$('close').onclick=()=>this.closeRecord();
     if(this.$('recordDialog')){
       const dialog=this.$('recordDialog');
       let backdropStart=null,backdropClick=false;
@@ -437,7 +438,7 @@ export class VehicleJournal extends HTMLElement {
       dialog.addEventListener('pointerdown',e=>{backdropClick=false;backdropStart=e.isPrimary&&e.button===0&&outside(e)?{x:e.clientX,y:e.clientY,id:e.pointerId}:null;});
       dialog.addEventListener('pointerup',e=>{backdropClick=!!backdropStart&&e.pointerId===backdropStart.id&&outside(e)&&Math.hypot(e.clientX-backdropStart.x,e.clientY-backdropStart.y)<=5;backdropStart=null;});
       dialog.addEventListener('pointercancel',()=>{backdropStart=null;backdropClick=false;});
-      dialog.onclick=e=>{const close=backdropClick&&outside(e);backdropClick=false;if(close)dialog.close();};
+      dialog.onclick=e=>{const close=backdropClick&&outside(e);backdropClick=false;if(close)this.closeRecord();};
       dialog.addEventListener('close',()=>{backdropStart=null;backdropClick=false;});
       this.$('recordDialog').addEventListener('close',()=>{if(this.isReceiptMode)this.cancelReceiptOcr();});
     }
@@ -2242,6 +2243,23 @@ export class VehicleJournal extends HTMLElement {
       console.warn('[carrot-vehicle-journal] Station matching failed:',e);
     }
   }
+  draftContent(){
+    const place=this.draftLocation||{},text=value=>String(value??'').trim();
+    const fields=[...this.$('recordForm').elements].filter(el=>el.name&&!['file','button','submit'].includes(el.type)).map(el=>[el.name,['checkbox','radio'].includes(el.type)?el.checked:text(el.value).replaceAll(',','')]);
+    return JSON.stringify([fields,text(place.name),text(place.address),place.latitude??null,place.longitude??null,(this.selectedPhotos||[]).map(f=>[f.name,f.size]),[...(this.removedPhotoIds||[])],!!this.favoriteTouched]);
+  }
+  hasUnsavedRecord(){return this.$('recordDialog').open&&!this.$('save').disabled&&!this.refuelFlow&&!!this.draftDirty&&this.draftContent()!==this.openedDraft;}
+  // 저장하지 않은 내용이 있으면 먼저 물어봐요.
+  async closeRecord(){
+    const dialog=this.$('recordDialog');
+    if(!this.hasUnsavedRecord()){dialog.close();return;}
+    if(this.askingClose)return;
+    this.askingClose=true;
+    const answer=await this.ask(this.editing?'수정한 내용을 저장할까요?':'작성한 내용을 저장할까요?',{yes:'저장',alt:'저장 안 함',no:'계속 작성'});
+    this.askingClose=false;
+    if(answer==='alt')dialog.close();
+    else if(answer){dialog.classList.remove('loc-sheet-open');this.$('recordForm').requestSubmit();}
+  }
   openRecord(record,mode,isReceipt=false){
     this.endRefuelFlow();
     this.closeFavoriteDropdown();
@@ -2270,6 +2288,7 @@ export class VehicleJournal extends HTMLElement {
     this.estimateChargeUnitPrice();
     this.$('dialogTitle').textContent={washing:'세차 기록',accident:'사고 기록',trip:'주행 기록',refueling:'주유 기록',charging:'충전 기록',maintenance:'정비/기타 기록'}[this.recordMode];
     this.$('importSourceDetails').hidden=!record?.import_source;this.$('importSourceFields').innerHTML=Object.entries(record?.import_source?.fields||{}).map(([key,value])=>`<div class="list-row"><span>${esc(key)}</span><span>${['금액','단가'].includes(key)&&value!==''?money(Number(String(value).replaceAll(',',''))):esc(value===''?'미입력':value)}</span></div>`).join('');this.formFields();this.renderSelectedPhotos();this.$('recordDialog').classList.remove('loc-sheet-open');const hasLocation=!['trip','accident'].includes(this.recordMode);if(hasLocation&&!this.draftLocation&&!compactRecord())this.draftLocation=emptyLocation();this.$('recordDialog').showModal();if(hasLocation)this.renderLocation();
+    this.openedDraft=this.draftContent();
     if(record?.origin==='automatic'&&this.recordMode==='charging'&&record.location?.latitude==null)void this.loadChargeEditHint(record);
     if(!record&&['refueling','charging'].includes(this.recordMode)&&this.automaticLocations!==false&&!this.isReceiptMode)this.autoSelectStation();
   }
@@ -2693,12 +2712,22 @@ export class VehicleJournal extends HTMLElement {
     if(pick.loading)html='<p class="nas-none" role="status"><span class="nas-spin" aria-hidden="true"></span>폴더를 불러오는 중이에요.</p>';
     else if(!pick.path)html=`<div class="nas-rows">${(pick.roots||[]).map(r=>row(`data-nas-go="${esc(r.path)}"`,'nas',r.name,`${r.server||''}${r.share?` · ${r.share}`:''}`,r.free_bytes!=null?`${size(r.free_bytes)} 남음`:'')).join('')||(pick.error?'':'<p class="nas-none">HA에 연결된 NAS가 없어요. HA 설정 › 시스템 › 저장소에서 추가해 주세요.</p>')}</div>`;
     else html=`<div class="nas-crumbs">${(pick.crumbs||[]).map((c,i,all)=>`${i?jIcon('right'):''}<button type="button" data-nas-go="${esc(c.path)}" ${i===all.length-1?'aria-current="true"':''}>${esc(c.name)}</button>`).join('')}</div><div class="nas-rows">${(pick.dirs||[]).filter(d=>d.name!=='vehicle-journal').map(d=>row(`data-nas-go="${esc(d.path)}"`,'folder',d.name)).join('')||'<p class="nas-none">하위 폴더가 없어요.</p>'}${pick.creating?`<div class="nas-row nas-new"><input id="nasNewFolder" maxlength="64" placeholder="새 폴더 이름" aria-label="새 폴더 이름"><button type="button" data-nas-make class="btn-mint">만들기</button></div>`:`<button type="button" class="nas-row nas-add" data-nas-new><span class="j-icon-box">${jIcon('plus')}</span><span class="nas-loc-text"><b>새 폴더</b></span></button>`}</div><div class="nas-pick-foot"><button type="button" class="btn-mint" data-nas-use ${pick.saving?'disabled':''}>${pick.saving?'저장하는 중':'이 폴더에 백업'}</button></div>`;
-    this.$('nasPickBody').innerHTML=error+html;
+    this.$('nasPickBody').innerHTML=error+html;this._layers?.note();
   }
-  nasPickBack(){const crumbs=this.nasPicker?.crumbs||[];this.nasPickLoad(crumbs.length>1?crumbs.at(-2).path:null);}
+  // 뒤로 가기가 한 단계씩 되돌릴 화면 안의 단계: 위치 찾기, NAS 폴더.
+  backSteps(){
+    const steps=[],pick=this.nasPicker;
+    if(this.$('recordDialog').open&&this.$('recordDialog').classList.contains('loc-sheet-open'))steps.push(['journal-location',()=>this.closeLocationSheet()]);
+    if(this.$('nasPicker').open&&pick){
+      (pick.trail||[]).forEach((path,i)=>steps.push([`journal-nas-${i}`,()=>{pick.trail.length=i;this.nasPickLoad(path);}]));
+      if(pick.creating)steps.push(['journal-nas-new',()=>{pick.creating=false;this.renderNasPicker();}]);
+    }
+    return steps;
+  }
+  nasPickBack(){this.nasPicker?.trail?.pop();const crumbs=this.nasPicker?.crumbs||[];this.nasPickLoad(crumbs.length>1?crumbs.at(-2).path:null);}
   nasPickClick(event){
     const button=event.target.closest('button');if(!button||this.nasPicker?.loading||this.nasPicker?.saving)return;
-    if(button.dataset.nasGo)this.nasPickLoad(button.dataset.nasGo);
+    if(button.dataset.nasGo){(this.nasPicker.trail||=[]).push(this.nasPicker.path||null);this.nasPickLoad(button.dataset.nasGo);}
     else if('nasNew' in button.dataset){this.nasPicker.creating=true;this.renderNasPicker();this.$('nasNewFolder').focus();}
     else if('nasMake' in button.dataset)this.nasMakeFolder();
     else if('nasUse' in button.dataset)this.useNasFolder();

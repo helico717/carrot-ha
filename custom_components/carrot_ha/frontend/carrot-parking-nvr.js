@@ -470,6 +470,8 @@ export class ParkingNvrController {
   destroy() {
     clearInterval(this._pollTimer);
     this._pollTimer = null;
+    globalThis.carrotBack?.set('nvr-fullscreen', false);
+    for (let i = 0; i < (this._backSteps || 0); i++) globalThis.carrotBack?.set(`nvr-step-${i}`, false);
     clearTimeout(this._hudTimer);
     document.removeEventListener('keydown', this._onKeyDown);
     document.removeEventListener('fullscreenchange', this._onFsChange);
@@ -517,6 +519,7 @@ export class ParkingNvrController {
 
   setFullscreen(on) {
     this.fullscreen = Boolean(on);
+    globalThis.carrotBack?.set('nvr-fullscreen', this.fullscreen, () => this.setFullscreen(false));
     const mon = this._activeMonitor();
     if (!mon) return;
     clearTimeout(this._hudTimer);
@@ -1249,6 +1252,26 @@ export class ParkingNvrController {
     this._bindEvents(clip);
     this._loadThumbs();
     if (wasFullscreen) this.setFullscreen(true);
+    this._syncBack();
+  }
+
+  // One step of the phone's back button per window, folder opened and question answered.
+  _syncBack() {
+    const pk = this.picker, trail = pk?.trail || [], steps = [];
+    if (this.settingsOpen) steps.push(() => this._closeSettings());
+    if (pk) steps.push(() => { this.picker = null; this.render(); });
+    trail.forEach((from, i) => steps.push(() => { trail.length = i; this._pickLoad({ ...from, creating: false }); }));
+    if (pk?.creating) steps.push(() => { pk.creating = false; this.render(); });
+    if (this.mover) steps.push(() => { this.mover = null; this.render(); });
+    if (this.mover?.step === 'pick') steps.push(() => { this.mover = { step: 'ask' }; this.render(); });
+    for (let i = 0; i < Math.max(steps.length, this._backSteps || 0); i++) globalThis.carrotBack?.set(`nvr-step-${i}`, i < steps.length, steps[i]);
+    this._backSteps = steps.length;
+  }
+
+  _pickInto(patch) {
+    const pk = this.picker;
+    (pk.trail ||= []).push({ step: pk.step, path: pk.path });
+    this._pickLoad(patch);
   }
 
   // Where recordings go: pick HA local or a NAS, then browse folders like a file explorer (open, create; never delete).
@@ -1512,12 +1535,13 @@ export class ParkingNvrController {
     on('[data-pick-back]', () => {
       const pk = this.picker;
       if (pk.creating) { pk.creating = false; this.render(); return; }
+      pk.trail?.pop();
       if (pk.step === 'folder' && pk.crumbs?.length > 1) { this._pickLoad({ path: pk.crumbs.at(-2).path }); return; }
       if (pk.step === 'folder' || pk.step === 'connect') { this._pickLoad({ step: 'roots' }); return; }
       this.picker = null; this.render();
     });
-    on('[data-pick-root]', (e, b) => this._pickLoad({ step: 'folder', path: b.dataset.pickRoot }));
-    on('[data-pick-go]', (e, b) => this._pickLoad({ step: 'folder', path: b.dataset.pickGo, creating: false }));
+    on('[data-pick-root]', (e, b) => this._pickInto({ step: 'folder', path: b.dataset.pickRoot }));
+    on('[data-pick-go]', (e, b) => this._pickInto({ step: 'folder', path: b.dataset.pickGo, creating: false }));
     on('[data-pick-scan]', () => this._pickScan());
     on('[data-pick-new]', () => { this.picker.creating = true; this.render(); h.querySelector('#nvrNewFolder')?.focus(); });
     on('[data-pick-cancel-new]', () => { this.picker.creating = false; this.render(); });
@@ -1543,7 +1567,7 @@ export class ParkingNvrController {
     on('[data-move-go]', () => this._startMove([...this.mover.sel]));
     on('[data-move-cancel]', async () => { const r = await this._apiPost('/move', { action: 'cancel' }); if (r) { this.state = r; this.render(); } });
     on('[data-move-dismiss]', async () => { const r = await this._apiPost('/move', { action: 'dismiss' }); if (r) { this.state = r; this.render(); } });
-    on('[data-pick-connect]', (e, b) => { this.picker.step = 'connect'; this.picker.connect = { host: b.dataset.pickConnect, proto: 'cifs' }; this.render(); });
+    on('[data-pick-connect]', (e, b) => { (this.picker.trail ||= []).push({ step: 'roots' }); this.picker.step = 'connect'; this.picker.connect = { host: b.dataset.pickConnect, proto: 'cifs' }; this.render(); });
     on('[data-con-proto]', (e, b) => { this.picker.connect.proto = b.dataset.conProto; this.render(); });
     on('[data-pick-mount]', async () => {
       const c = this.picker.connect, v = id => h.querySelector(id)?.value?.trim() || '';

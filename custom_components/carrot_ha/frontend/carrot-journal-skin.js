@@ -81,7 +81,7 @@ dialog h2{font-size:21px!important;font-weight:700;letter-spacing:-.03em}
 :is(#closeVehicle,#closeNasPicker,#closeVehicleManage,#closeRecordType,#closeReceiptSource,#closeLightbox,#recordDialog #close)::before{content:"";position:absolute;inset:0;margin:auto;width:15px;height:15px;background:currentColor;clip-path:polygon(0 12%,12% 0,50% 38%,88% 0,100% 12%,62% 50%,100% 88%,88% 100%,50% 62%,12% 100%,0 88%,38% 50%)}
 #jxConfirm{width:min(400px,calc(100vw - 32px));text-align:left}#jxConfirm p{margin:10px 0 24px;color:var(--j-sub);font-size:15px;line-height:1.6;white-space:pre-line}#jxConfirm .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}#jxConfirm button{min-height:50px;font-size:15.5px}#jxConfirm .yes{background:var(--j-accent);color:#fff}#jxConfirm.danger .yes{background:var(--j-red);color:#fff}
 
-#jxConfirm h2{margin:0 0 20px;line-height:1.4}#jxConfirm h2:has(+p:not([hidden])){margin:0}
+#jxConfirm.three .no{order:3;grid-column:1 / -1}#jxConfirm h2{margin:0 0 20px;line-height:1.4}#jxConfirm h2:has(+p:not([hidden])){margin:0}
 #vehicleForm .fields label{display:grid;gap:7px;align-content:start;margin:0}#vehicleForm .fields input{margin:0;width:100%;box-sizing:border-box}#vehicleForm #createVehicle{width:100%;min-height:52px;margin-top:18px;justify-content:center;font-size:16px;padding:0}#vehicleForm .vehicle-import-actions button{min-height:48px;border-radius:18px;line-height:1.4}
 /* ===== 윗줄·탭 ===== */
 .card-settings-top h2{font-size:22px;font-weight:700}
@@ -351,14 +351,14 @@ export function installJournalSkin(card){
   card.dataset.theme=card.dataset.theme||'dark';if(!card.data)card.setAttribute('data-first','');
 
   /* ---------- 확인창 ---------- */
-  const box=mk('dialog','','<h2 id="jxAskTitle"></h2><p></p><div class="row"><button type="button" class="no">취소</button><button type="button" class="yes">확인</button></div>');
+  const box=mk('dialog','','<h2 id="jxAskTitle"></h2><p></p><div class="row"><button type="button" class="alt" hidden></button><button type="button" class="no">취소</button><button type="button" class="yes">확인</button></div>');
   box.id='jxConfirm';box.setAttribute('aria-labelledby','jxAskTitle');shell.append(box);
-  card.ask=text=>new Promise(done=>{
+  card.ask=(text,{yes='',no='취소',alt=''}={})=>new Promise(done=>{
     const cut=text.search(/[?？]/)+1,head=(cut?text.slice(0,cut):text).trim(),rest=(cut?text.slice(cut):'').trim().split('\n').filter(Boolean),danger=/삭제|제거/.test(head);
     box.querySelector('h2').textContent=head;box.querySelector('p').textContent=rest.join('\n');box.querySelector('p').hidden=!rest.length;
-    box.classList.toggle('danger',danger);box.querySelector('.yes').textContent=/제거/.test(head)?'제거':danger?'삭제':/뺄까/.test(head)?'빼기':/저장/.test(head)?'저장':'확인';
+    box.classList.toggle('danger',danger);box.querySelector('.yes').textContent=yes||(/제거/.test(head)?'제거':danger?'삭제':/뺄까/.test(head)?'빼기':/저장/.test(head)?'저장':'확인');box.querySelector('.no').textContent=no;box.querySelector('.alt').textContent=alt;box.querySelector('.alt').hidden=!alt;box.classList.toggle('three',!!alt);
     let ok=false;const end=()=>{box.removeEventListener('close',end);done(ok);};box.addEventListener('close',end);
-    box.querySelector('.yes').onclick=()=>{ok=true;box.close();};box.querySelector('.no').onclick=()=>box.close();box.onclick=e=>{if(e.target===box)box.close();};
+    box.querySelector('.yes').onclick=()=>{ok=true;box.close();};box.querySelector('.alt').onclick=()=>{ok='alt';box.close();};box.querySelector('.no').onclick=()=>box.close();box.onclick=e=>{if(e.target===box)box.close();};
     box.showModal();box.querySelector('.no').focus();
   });
 

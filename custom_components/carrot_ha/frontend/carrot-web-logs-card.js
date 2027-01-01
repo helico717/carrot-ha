@@ -78,7 +78,7 @@ export default class CarrotWebLogsCard extends HTMLElement {
       <dl>${ROWS.map(([label, key]) => `<div><dt>${label}</dt><dd data-v="${key}">—</dd></div>`).join('')}</dl></div></dialog></ha-card>`;
     this._theme();
     const dialog = this.$('dialog');
-    this.$('#open').onclick = () => { dialog.showModal(); this._load(); };
+    this.$('#open').onclick = () => { dialog.showModal(); globalThis.carrotBack?.dialog(dialog); this._load(); };
     this.$('#close').onclick = () => dialog.close();
     dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
     this.$('#toggle').onclick = () => this._switch();

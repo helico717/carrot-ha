@@ -22,6 +22,7 @@ const [
 const assetBase = new URL('./carrot-assets/', import.meta.url).href;
 const OV3_CSS = (await import(dependencyURL('./carrot-flow-base-css.js'))).default;
 const {enablePull} = await import(dependencyURL('./carrot-pull-refresh.js'));
+const {back} = await import(dependencyURL('./carrot-back-close.js'));
 const {VARIANTS_CSS: OV_VARIANTS_CSS, DIALOGS_CSS: OV_DIALOGS_CSS} = await import(dependencyURL('./carrot-flow-css.js'));
 function ensureOvDialogStyle(){let st=document.getElementById('carrot-ov-dialogs');if(!st){st=document.createElement('style');st.id='carrot-ov-dialogs';document.head.append(st);}if(st.textContent!==OV_DIALOGS_CSS)st.textContent=OV_DIALOGS_CSS;}
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -986,7 +987,7 @@ class CarrotDashboard extends HTMLElement {
     wrap.innerHTML=`<span>Vehicle colour</span><button type="button" class="vc-trigger" aria-haspopup="dialog" aria-expanded="false"><i class="vc-dot"></i><span class="vc-name"></span></button><div class="vc-pop" role="dialog" aria-label="Vehicle colour" hidden><div class="vc-swatches">${VEHICLE_COLORS.map(([hex,name])=>`<button type="button" class="vc-swatch" data-color="${hex}" title="${name}" aria-label="${name}" aria-pressed="false" style="--c:${hex}"></button>`).join('')}<label class="vc-swatch vc-custom" title="Custom"><input type="color" aria-label="Custom"></label></div><div class="vc-foot"><small>Saved on this device only</small><button type="button" class="vc-reset">Default</button></div></div>`;
     const trigger=wrap.querySelector('.vc-trigger'),pop=wrap.querySelector('.vc-pop'),picker=wrap.querySelector('input[type=color]');
     const outside=e=>{if(!e.composedPath().includes(wrap))toggle(false);};
-    const toggle=open=>{clearTimeout(pop._t);pop.classList.remove('is-closing');if(!open&&!pop.hidden&&this.dataset.ov==='flow'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){pop.classList.add('is-closing');pop._t=setTimeout(()=>{pop.hidden=true;pop.classList.remove('is-closing');},160);}else pop.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open)document.addEventListener('pointerdown',outside,true);else document.removeEventListener('pointerdown',outside,true);};
+    const toggle=open=>{back.set(pop,open,()=>toggle(false));clearTimeout(pop._t);pop.classList.remove('is-closing');if(!open&&!pop.hidden&&this.dataset.ov==='flow'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){pop.classList.add('is-closing');pop._t=setTimeout(()=>{pop.hidden=true;pop.classList.remove('is-closing');},160);}else pop.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open)document.addEventListener('pointerdown',outside,true);else document.removeEventListener('pointerdown',outside,true);};
     trigger.onclick=()=>toggle(pop.hidden);
     wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden){e.stopPropagation();toggle(false);trigger.focus();}});
     wrap.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>this.setVehicleColor(b.dataset.color));
@@ -1290,7 +1291,7 @@ class CarrotDashboard extends HTMLElement {
   viewMemoPhoto(id){
     const url=this._memoUrls?.[id];if(!url)return;this.ensureMemoStyle();
     const dlg=document.createElement('dialog');dlg.className='carrot-memo-view';dlg.innerHTML=`<img alt="Parking note photo" src="${url}">`;
-    dlg.onclick=()=>this.closeAnimated(dlg);dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
+    dlg.onclick=()=>this.closeAnimated(dlg);dlg.onclose=()=>dlg.remove();dlg.oncancel=e=>{e.preventDefault();this.closeAnimated(dlg);};document.body.append(dlg);dlg.showModal();back.dialog(dlg);
   }
   openMemoDialog(){
     if(!this.device?.entry_id)return;this.ensureMemoStyle();
@@ -1342,7 +1343,7 @@ class CarrotDashboard extends HTMLElement {
       catch{fail('Could not save the note. Please try again shortly.');save.disabled=false;}
     };
     dlg.onclose=()=>dlg.remove();
-    document.body.append(dlg);dlg.showModal();if(!memo)ta.focus();
+    document.body.append(dlg);dlg.showModal();back.dialog(dlg);if(!memo)ta.focus();
   }
   parkingAddressHtml(v){
     const full=this.parkingAddress(v);
