@@ -34,6 +34,9 @@ test('both screens load the module with a version and only for the first real am
   assert.match(car,/searchParams\.set\('v', version\)/);assert.match(car,/data\.actual_cost_krw == null \? compareModule\(\)/);
   assert.match(journal,/journalModuleURL\('\.\/carrot-charge-compare\.js'\)/);
   assert.match(journal,/origin==='automatic'&&this\.editing\.actual_krw==null&&payload\.actual_krw!=null/);
+  // Added by hand: compared first, and the popup opens only when there is something to show.
+  assert.match(journal,/!this\.editing\?\.id&&payload\.actual_krw!=null\)\{[\s\S]{0,260}comparePages\(result\)\.length/);
+  assert.match(journal,/'date','time','charge_mode'/);
   // The request must name the vehicle like the other journal requests.
   assert.match(journal,/'refuel\/compare','charge\/compare'\]\.includes\(type\)\?\{entry_id:this\.entry\}/);
 });

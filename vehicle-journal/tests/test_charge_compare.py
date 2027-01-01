@@ -1,9 +1,12 @@
+from datetime import datetime
 import gc
 from pathlib import Path
 import sys
 import tempfile
 import types
 import unittest
+from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 pkg=types.ModuleType('custom_components.carrot_ha')
 pkg.__path__=['custom_components/carrot_ha']
@@ -87,6 +90,44 @@ class ChargeCompareTests(unittest.TestCase):
         with self.assertRaises(ValueError):compare_journal(self.journal,{'actual_krw':1},payment_id='none')
         for bad in (None,-1,True,float('nan')):
             with self.assertRaises(ValueError):self.compare('now',bad)
+
+    def draft(self,**payload):
+        sync(self.archive,self.journal)
+        return compare_journal(self.journal,{'actual_krw':6900,**payload},record_id=str(uuid4()))
+
+    def manual(self,day,**payload):
+        key=str(uuid4())
+        self.journal.save_manual(key,0,{'kind':'expense','category':'charging','date':day,'actual_krw':6000,'billed_charge_kwh':20,**payload})
+        return key
+
+    def test_added_by_hand_compares_from_the_request(self):
+        self.charge('a','10',20,1000);self.trip('t1','12',100,20)
+        self.charge('b','13',20,1100);self.trip('t2','15',120,20)
+        self.pay('a',6600,billed_charge_kwh=22.0);self.pay('b',6600,billed_charge_kwh=22.0)
+        r=self.draft(date='2026-09-16',charge_mode='slow',billed_charge_kwh=23,odometer_km=1221)
+        self.assertEqual((r['previous']['unit_price_krw'],r['current']['unit_price_krw'],r['current']['battery_kwh']),(300,300,None))
+        self.assertEqual((r['since']['date'],r['since']['days'],r['since']['distance_km']),('2026-09-13',3,121))
+        self.assertAlmostEqual(r['since']['km_per_kwh'],6);self.assertAlmostEqual(r['before']['km_per_kwh'],5)
+        # Slow and fast prices differ, so an unknown type gets no price comparison.
+        r=self.draft(date='2026-09-16',billed_charge_kwh=23)
+        self.assertIsNone(r['previous']);self.assertEqual(r['since']['distance_km'],120)
+        # A time of day places it among the charges of the same day (the charge begins at 19:00 in Seoul).
+        self.assertEqual(self.draft(date='2026-09-13',time='18:00')['since']['date'],'2026-09-10')
+        self.assertEqual(self.draft(date='2026-09-13',time='22:00')['since']['date'],'2026-09-13')
+
+    def test_journal_with_only_manual_charges(self):
+        self.assertIsNone(self.draft(date='2026-09-01')['since'])
+        self.manual('2026-09-10',charge_mode='fast',odometer_km=1000)
+        saved=self.manual('2026-09-12',charge_mode='fast',odometer_km=1100)
+        payload={'actual_krw':7000,'date':'2026-09-12','charge_mode':'fast','billed_charge_kwh':20,'odometer_km':1100}
+        # The save may finish first; the record must not be compared with itself.
+        r=compare_journal(self.journal,payload,record_id=saved)
+        self.assertEqual((r['previous'],r['since']['days'],r['since']['distance_km']),({'date':'2026-09-10','unit_price_krw':300},2,100))
+        self.assertIsNone(r['since']['km_per_kwh'])
+        today=datetime.now(ZoneInfo('Asia/Seoul')).date().isoformat()
+        self.assertEqual(self.draft(date=today)['since']['date'],'2026-09-12')
+        for bad in ({'date':'x'},{'date':'2026-09-12','time':'25:99'}):
+            with self.assertRaises(ValueError):self.draft(**bad)
 
 
 if __name__=='__main__':unittest.main()

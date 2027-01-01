@@ -1,7 +1,10 @@
 """Read-only comparison of a charge with the earlier ones, shown once its billed amount is saved.
 
+A charge added by hand is compared from the request alone: a payload with a date is such a draft.
+
 Runs while the amount is being stored, so the billed values come from the request and never from
 the record being saved. Everything is read from the HA-local journal; nothing is fetched."""
+from datetime import UTC, date as Date, datetime, time as Time
 import json
 from zoneinfo import ZoneInfo
 
@@ -36,8 +39,13 @@ def _total(values):
     return sum(values) if values and all(v is not None for v in values) else None
 
 
-def _charges(db, vehicle, key):
-    """Charging costs with the facts of their sessions; a cost without sessions has no time of day."""
+def _day_end(day, zone):
+    """Without a time of day a charge counts as the last thing of its day."""
+    return datetime.combine(Date.fromisoformat(day), Time.max, zone).astimezone(UTC)
+
+
+def _charges(db, vehicle, key, zone):
+    """Charging costs with the facts of their sessions; a cost without any time is placed by its date."""
     grouped = {}
     for row in db.execute(_CHARGES, (vehicle, key)):
         item = grouped.setdefault(row[0], {'id': row[0], 'payment_id': row[1], 'date': row[2], 'actual': row[3],
@@ -49,10 +57,10 @@ def _charges(db, vehicle, key):
         sessions, extra = item.pop('sessions'), item.pop('extra')
         entered = extra.get('input') or {}
         modes = {s[5] for s in sessions}
-        began = sessions[0][0] if sessions else extra.get('occurred_at')
+        began = sessions[0][0] if sessions else extra.get('occurred_at') or _day_end(item['date'], zone).isoformat()
         item.update(
-            start=stamp(began) if began else None,
-            end=max(stamp(s[1]) for s in sessions) if sessions else stamp(began) if began else None,
+            start=stamp(began),
+            end=max(stamp(s[1]) for s in sessions) if sessions else stamp(began),
             battery=_total([s[2] for s in sessions]),
             complete=bool(sessions) and not any(json.loads(s[6]).get('partial') for s in sessions),
             billed=entered.get('billed_charge_kwh', _total([s[3] for s in sessions])),
@@ -85,12 +93,31 @@ def _drive(db, vehicle, start, end):
     return total or None, known / energy if good else None
 
 
+def _draft(payload, zone):
+    day, clock, mode = payload.get('date'), payload.get('time'), payload.get('charge_mode')
+    try:
+        last = _day_end(day, zone)
+        # Written down today without a time: everything up to this moment came before it.
+        start = datetime.combine(Date.fromisoformat(day), Time.fromisoformat(clock), zone).astimezone(UTC) if clock else last
+        now = datetime.now(UTC)
+        if not clock and datetime.combine(Date.fromisoformat(day), Time.min, zone) <= now < last:
+            start = now
+    except (TypeError, ValueError):
+        raise ValueError('충전 날짜를 확인해 주세요.') from None
+    return {'id': None, 'date': day, 'start': start, 'estimated': None, 'battery': None, 'complete': False,
+            'billed': None, 'odometer': None, 'mode': mode if mode in ('slow', 'fast') else 'unknown'}
+
+
 def compare(db, vehicle, payload, record_id=None, payment_id=None):
     cost = _number(payload.get('actual_krw'))
     if cost is None:
         raise ValueError('충전 금액을 확인해 주세요.')
-    charges = _charges(db, vehicle, record_id or '')
-    current = next((c for c in charges if (c['id'] == record_id if record_id else c['payment_id'] == payment_id)), None)
+    zone = ZoneInfo(db.execute('SELECT accounting_timezone FROM vehicles WHERE id=?', (vehicle,)).fetchone()[0])
+    charges = _charges(db, vehicle, record_id or '', zone)
+    if payload.get('date'):
+        current = _draft(payload, zone)
+    else:
+        current = next((c for c in charges if (c['id'] == record_id if record_id else c['payment_id'] == payment_id)), None)
     if current is None:
         raise ValueError('충전 기록을 찾을 수 없어요.')
     billed = _number(payload.get('billed_charge_kwh')) or current['billed']
@@ -99,10 +126,8 @@ def compare(db, vehicle, payload, record_id=None, payment_id=None):
     battery = current['battery'] if current['complete'] and current['battery'] else None
     if battery and billed and not 0 < 1 - battery / billed <= MAX_LOSS:
         battery = None
-    earlier = []
-    if current['start']:
-        earlier = sorted((c for c in charges if c['id'] != current['id'] and c['start'] and c['start'] < current['start']),
-                         key=lambda c: c['start'])
+    earlier = sorted((c for c in charges if c['id'] not in (current['id'], record_id) and c['start'] < current['start']),
+                     key=lambda c: c['start'])
     result = {'current': {'date': current['date'], 'mode': current['mode'], 'cost_krw': cost,
                           'estimated_krw': current['estimated'], 'unit_price_krw': price, 'billed_kwh': billed,
                           'battery_kwh': battery, 'odometer_km': odometer},
@@ -120,7 +145,6 @@ def compare(db, vehicle, payload, record_id=None, payment_id=None):
             distance, start_odometer = odometer - last['odometer'], last['odometer']
         else:
             distance, start_odometer = driven, None
-        zone = ZoneInfo(db.execute('SELECT accounting_timezone FROM vehicles WHERE id=?', (vehicle,)).fetchone()[0])
         days = (current['start'].astimezone(zone).date() - last['end'].astimezone(zone).date()).days
         result['since'] = {'date': last['date'], 'days': max(days, 0), 'distance_km': distance,
                            'odometer_km': start_odometer, 'km_per_kwh': rate}
