@@ -33,7 +33,9 @@ const FLOW = String.raw`
 @V .o-top{padding:30px 36px 0}
 @V .o-id h1{font-size:22px;font-weight:700;letter-spacing:-.03em}
 @container (min-width:641px){
-  @V .o-tabs{position:static;gap:34px;padding:0 36px;margin-top:18px;border-bottom:0;background:none}
+  /* relative, not static: the pill is placed inside this bar. A static bar would hold it only while an entry
+     animation runs, and drop it to the top of the card afterwards. */
+  @V .o-tabs{position:relative;top:auto;z-index:auto;gap:34px;padding:0 36px;margin-top:18px;border-bottom:0;background:none}
   @V .o-tabs button{font-size:16px;font-weight:600;letter-spacing:-.015em;color:var(--o-faint);padding:6px 0 10px}
   @V .o-tabs button.active{color:var(--o-ink)}
   /* Desktop and tablet: the selected tab sits on a soft rounded fill instead of a small accent bar. */
@@ -42,6 +44,7 @@ const FLOW = String.raw`
   @V .o-tabs button:hover:not(.active){background:color-mix(in srgb,var(--o-ink) 4%,transparent)}
   @V .o-tabs button.active{background:color-mix(in srgb,var(--o-ink) 8%,transparent)}
   @V .o-tabs button.active::after{display:none}
+  @V .o-tabs button:focus-visible{outline-offset:-2px;border-radius:999px}
 }
 @V .o-main{padding:28px 36px 40px}
 @V .o-strip,@V .o-panel,@V .o-mapcard,@V .battery-history,@V .o-tile,@V .o-hero,@V .o-loc,@V .assist{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
