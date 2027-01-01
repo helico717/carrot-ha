@@ -33,7 +33,7 @@ card.hass={locale:{language:'en'}};
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(imports.length,2);assert.match(imports[1],/carrot-dashboard-en.js/);
 assert.equal(card.card.card._hass.locale.language,'en');
-assert.equal(preloads.length,7,'shared dependencies are preloaded once');
+assert.equal(preloads.length,8,'shared dependencies are preloaded once');
 const englishCard=card.card;
 card.hass={};
 await new Promise(resolve=>setImmediate(resolve));
