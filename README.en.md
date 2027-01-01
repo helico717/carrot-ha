@@ -4,7 +4,7 @@
 
 [한국어](README.md) | English
 
-Collect vehicle data on a comma device running Carrotpilot, store it in your own HAOS vehicle receiver, and view it in Home Assistant (HA). Features include trip routes, battery state of charge (SOC), estimated charging records, 14-day battery history pages, and a dedicated parameter tuning card that allows you to remotely inspect and adjust CarrotPilot parameters with official GitHub Wiki documentation. Remote physical vehicle control (steering, doors, etc.) is not supported.
+Collect vehicle data on a comma device running Carrotpilot, store it in your own HAOS vehicle receiver, and view it in Home Assistant (HA). It covers battery and charging, trip routes and drive replay, parking recordings and a vehicle journal, and lets you change CarrotPilot settings remotely. Remote control of driving or doors is not supported.
 
 The implementation was used on an ID.4 and adapted for configurable MEB vehicles. **ID. Buzz and other MEB models, and all Carrotpilot branches, have not been validated.** Home Assistant 2026.9 or later is required. The dashboard API currently requires an HA administrator account.
 
@@ -58,7 +58,7 @@ Every screen below uses made-up data. No real trips, locations or video are show
 <td align="center"><img src="docs/images/demo/debug.webp" alt="Debug" width="400"><br><sub>Debug</sub></td>
 </tr></table>
 
-To try the screens yourself, see [how to run the demo](demo/README.md). It opens in a browser, with no install and no car.
+**[Open the demo](https://helico717.github.io/carrot-ha/)** to try every screen in a browser, with no install and no car. To run it on your own computer, see [how to run the demo](demo/README.md).
 
 <sub>Maps © OpenStreetMap contributors</sub>
 
@@ -68,7 +68,6 @@ To try the screens yourself, see [how to run the demo](demo/README.md). It opens
 - [Remote Terminal Setup Guide](docs/TERMINAL_SETUP.md): Cellular-ready parked remote terminal in Home Assistant with one-click Git Pull and reboot shortcuts.
 - [Full Dashboard & Entity Guide (Korean)](docs/GUIDE.md): Badges, telemetry sensors, charging calculation semantics, and troubleshooting.
 - [Comma Parameter Sync Setup Guide](docs/COMMA_PARAM_SETUP.md): Remote parameter tuning architecture and safety policies.
-- [Parameter Sync Architecture & Safety Policy (Korean)](docs/PARAMETERS_0_6_1.md): Queue-based verification, local server validation, and elimination of unverified direct writes.
 - Reflashed your comma? See the [Windows/Mac collector recovery guide (Korean)](docs/REINSTALL.md), including lost credentials and end-to-end HA checks.
 
 ## Installation and recovery

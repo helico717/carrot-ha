@@ -355,7 +355,7 @@ class CarrotParamsCard extends HTMLElement {
     }
     if (this._entryId !== entryId || !this.isConnected) throw new Error('화면 연결이 변경되었습니다. 실제 적용 여부를 다시 확인하세요.');
     if (!res?.ok || !res.ids?.length) throw Object.assign(new Error(res?.error || '변경 요청 ID를 받지 못했습니다. 적용 여부를 다시 확인하세요.'), {uncertain: true});
-    this._showToast(`⏳ ${name}: 차량 적용 대기 중`);
+    this._showToast(`${name}: 차량 적용 대기 중`);
     return new Promise((resolve, reject) => {
       this._pending.set(String(res.ids[0]), {name, value, resolve, reject, started: Date.now()});
       this._renderHeaderStatus();

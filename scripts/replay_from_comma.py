@@ -8,10 +8,9 @@ Every step can be repeated: finished segments are skipped.
   py -3.13 scripts/replay_from_comma.py list    --comma 192.168.0.x
   py -3.13 scripts/replay_from_comma.py copy    --comma 192.168.0.x
   py -3.13 scripts/replay_from_comma.py convert
-  py -3.13 scripts/replay_from_comma.py send              (compare only)
-  py -3.13 scripts/replay_from_comma.py send --write
+  py -3.13 scripts/replay_from_comma.py send --ha hassio@192.168.0.x --entry ENTRY_ID    (compare only; add --write to store)
 With --web, list and copy use the downloads of Carrot Web instead of SSH; no key is needed on the comma.
-With --new they leave out what HA already has.
+With --new they leave out what HA already has; this also needs --ha and --entry.
 Afterwards reload the Carrot HA integration or restart HA: it lists its folder only when starting.
 """
 import argparse
@@ -413,12 +412,13 @@ def send(options):
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
-    entry = '01M23RJD5A9H29TRSYCXV4HJ80'
     key = Path.home() / '.ssh/id_ed25519'
     ssh = ['ssh', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15', '-i', str(key)]
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('step', choices=('list', 'copy', 'convert', 'send'))
     parser.add_argument('--comma', help='address of the comma on the home network')
+    parser.add_argument('--ha', help='SSH address of HA, such as hassio@192.168.0.x')
+    parser.add_argument('--entry', help='entry ID of the Carrot HA integration')
     parser.add_argument('--web', action='store_true', help='list and copy: over Carrot Web instead of SSH')
     parser.add_argument('--new', action='store_true', help='list and copy: only what HA does not have')
     parser.add_argument('--write', action='store_true', help='send: really store in HA')
@@ -431,12 +431,20 @@ def main():
     parser.add_argument('--pylib', type=Path, default=REPO / '.preview/id4-replay/pylib', help='Linux packages capnp and zstandard')
     parser.add_argument('--distribution', default='Ubuntu')
     parser.add_argument('--realdata', default='/data/media/0/realdata')
-    parser.add_argument('--ha-root', default=f'/media/carrot_ha/replay/{entry}')
-    parser.add_argument('--ha-policy', default=f'/config/carrot_ha/replay/{entry}.json')
+    parser.add_argument('--ha-root', help='default: made from --entry')
+    parser.add_argument('--ha-policy', help='default: made from --entry')
     parser.add_argument('--ha-python', default='sudo python3')
     parser.add_argument('--comma-command', type=shlex.split, help='tests: command that runs its last argument in a shell')
-    parser.add_argument('--ha-command', type=shlex.split, default=[*ssh, 'hassio@192.168.0.140'])
+    parser.add_argument('--ha-command', type=shlex.split, help='tests: command used in place of SSH to HA')
     options = parser.parse_args()
+    needs_ha = options.step == 'send' or options.new
+    if needs_ha and not options.ha_command and not options.ha:
+        parser.error('--ha is needed')
+    if needs_ha and not (options.ha_root and options.ha_policy) and not options.entry:
+        parser.error('--entry is needed')
+    options.ha_command = options.ha_command or [*ssh, options.ha]
+    options.ha_root = options.ha_root or f'/media/carrot_ha/replay/{options.entry}'
+    options.ha_policy = options.ha_policy or f'/config/carrot_ha/replay/{options.entry}.json'
     if options.step in ('list', 'copy') and not options.comma_command:
         if not options.comma:
             parser.error('--comma is needed')

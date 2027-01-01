@@ -1,3 +1,13 @@
+## 2027-01-01 — 개인정보 제거, 안내서 정리, 데모 페이지 공개 설정
+
+- 개인정보: 추적 중이던 `cloudflare/.wrangler/cache/wrangler-account.json`(이메일, 계정 번호)을 저장소에서 빼고 `.wrangler/`를 제외 목록에 넣음. 예시·시험·프리뷰·변경 기록에 남아 있던 실제 동네, 주소, 좌표, 충전소, 주행거리, 영수증 번호를 지어낸 값으로 바꿈. 이전 커밋에는 그대로 남아 있음.
+- `scripts/replay_from_comma.py`: 특정 HA의 주소와 통합 ID가 기본값이던 것을 `--ha`, `--entry`로 직접 넣게 바꿈.
+- 안내서: `docs/GUIDE.md`를 지금 화면(다섯 탭, 주차 녹화, 리플레이)에 맞추고 사라진 상태 탭, 옛 색상표 설명을 뺌. `README`, `docs/PUBLISH*.md`, `docs/DEVELOPMENT_WORKFLOW.md`의 지난 발행 안내 정리.
+- 데모 공개: `.github/workflows/pages.yml`이 `main`의 화면 코드가 바뀔 때마다 데모를 GitHub Pages에 올림. 저장소 Settings → Pages의 Source를 GitHub Actions로 바꿔야 동작함.
+- 파라미터 안내 문구에 남은 그림 문자 하나 제거, 시험의 검사 범위 확대.
+- 확인: JS 232건 통과, 실패 7건은 이전과 같은 것. 영수증 시험 30건 통과. 데모는 `/carrot-ha/` 경로에서 여섯 화면 모두 오류 없음. `replay_from_comma.py` 시험은 이 PC에서 건너뛰어져 미확인.
+- HA 반영: `edd8555`, `f0098c6`의 15개 파일을 반영하고 재시작함. 이전 파일은 `/config/carrot_ha/deployment-backups/f0098c66b6de/before/`. 재시작 뒤 Carrot 항목 72개 모두 정상, Carrot 오류 기록 없음. 릴리즈 없음.
+
 ## 2027-01-01 — README에 화면 미리보기, 눌러 볼 수 있는 데모 추가
 
 - 이유: README에 그림이 없어 처음 보는 사람이 어떤 화면인지 알 수 없었음.

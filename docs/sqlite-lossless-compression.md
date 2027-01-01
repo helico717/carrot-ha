@@ -40,7 +40,7 @@
 4. 대상 entry_id는 DB 파일명의 `.sqlite3` 앞부분. 서비스 데이터 예:
 
 ```yaml
-entry_id: 01M23RJD5A9H29TRSYCXV4HJ80
+entry_id: YOUR_ENTRY_ID
 ```
 
 5. 시작/진행/완료는 `<DB>.compression-status.json` 및 HA 로그에서 확인한다. 서비스 응답이나 UI 대기 종료만으로 성공 판단하지 않는다. `phase=complete`, `operation=compress_archive`, 무결성/기능 동일성/새 수신을 확인한다.

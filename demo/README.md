@@ -2,7 +2,9 @@
 
 Carrot HA의 모든 화면을 가짜 데이터로 브라우저에서 눌러 보는 데모입니다. Home Assistant와 차량이 필요 없습니다. 실제 화면 코드를 그대로 쓰고, 누른 내용은 저장되지 않습니다.
 
-필요한 것: Node.js 22 이상.
+**[데모 페이지 열기](https://helico717.github.io/carrot-ha/)**. `main`에 화면 코드가 올라가면 GitHub Actions(`.github/workflows/pages.yml`)가 자동으로 새로 올립니다.
+
+내 컴퓨터에서 실행하려면 Node.js 22 이상이 필요합니다.
 
 ```
 node demo/build.mjs
@@ -23,4 +25,4 @@ npx http-server .preview/demo-site
 
 ---
 
-**English:** a browser demo of every screen with made-up data; no Home Assistant or car needed. Build it with `node demo/build.mjs` and serve `.preview/demo-site` with any static web server. Pick English in the bar at the top.
+**English:** a browser demo of every screen with made-up data; no Home Assistant or car needed. [Open the demo](https://helico717.github.io/carrot-ha/), or build it with `node demo/build.mjs` and serve `.preview/demo-site` with any static web server. Pick English in the bar at the top.

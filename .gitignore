@@ -24,3 +24,6 @@ node_modules/
 
 # Private clean-install recovery credentials; never commit.
 .private-recovery/
+
+# Cloudflare tool cache: contains an account e-mail address
+.wrangler/

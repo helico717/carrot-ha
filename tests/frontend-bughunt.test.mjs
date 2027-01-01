@@ -36,7 +36,7 @@ test('scroll listeners leave with the card', () => {
 });
 
 test('no pictographs in the screens', () => {
-  for (const name of readdirSync(DIR).filter(n => /^carrot-.*\.js$/.test(n) && !/-classic|tessera|paddle/.test(n))) assert.doesNotMatch(read(name), /[\u{1F300}-\u{1FAFF}\u{26A0}\u{2705}\u{274C}\u{2728}\u{2B50}\u{2605}]/u, name);
+  for (const name of readdirSync(DIR).filter(n => /^carrot-.*\.js$/.test(n) && !/-classic|tessera|paddle/.test(n))) assert.doesNotMatch(read(name), /[\u{231A}\u{231B}\u{23E9}-\u{23F3}\u{1F300}-\u{1FAFF}\u{26A0}\u{2705}\u{274C}\u{2728}\u{2B50}\u{2605}]/u, name);
 });
 
 test('the vehicle journal list opens its chosen entry again without an error', () => {
