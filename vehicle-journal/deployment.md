@@ -1,7 +1,7 @@
-# Antigravity 및 다른 개발 에이전트 인계: 차계부 배포
+# 차계부 작업·발행 절차
 
 이 문서와 루트 `AGENTS.md`, `vehicle-journal/AGENTS.md`를 먼저 읽는다.
-배포 순서, 재시작, 발행 승인은 루트 지침 3절이 기준이고, 이 문서는 차계부에만 필요한 절차를 담는다.
+발행 승인은 루트 지침 3절이 기준이고, 이 문서는 차계부에만 필요한 절차를 담는다.
 커밋 푸시 자체는 HA 설치 코드를 갱신하지 않는다.
 
 - 장기 기록의 원본은 HA 로컬 DB다. `.preview/`와 localhost 미리보기는 개발 확인용이며
@@ -9,8 +9,7 @@
 
 ## 1. 수정·검증·커밋·푸시
 
-저장소는 iCloud 동기화 폴더 밖의 로컬 클론이고,
-작업 브랜치는 `main`이다. 여러 Mac 작업 순서와 병합 점검은 루트 [AGENTS.md](../AGENTS.md)를 따른다.
+작업 브랜치는 `main`이다. 작업 시작 점검은 루트 [AGENTS.md](../AGENTS.md)를 따른다.
 
 ```bash
 git status --short
@@ -47,61 +46,7 @@ git ls-remote origin refs/heads/main
 이 단계에는 manifest 버전 상승·태그·Release가 필요 없다. DB·사진·토큰·개인 기록과
 `.preview/`는 stage하지 않는다. 이미 올린 태그를 이동시키지 않는다.
 
-## 2. 커밋 코드를 HA에 직접 반영
-
-사용자가 이 차계부 작업에 SSH 직접 반영을 허용했다. HA 주소(`$HA_SSH`)와
-키 파일(`$HA_SSH_KEY`)은 저장소 맨 위의 `AGENTS.local.md`에서 확인한다.
-WireGuard VPN 또는 집 LAN 연결이 필요하다. 개인키·토큰은 출력하지 않는다.
-이 권한은 **HA**용이며 Comma SSH 소스 편집에는 적용되지 않는다.
-
-아래는 푸시한 커밋에서 화면 파일 **한 개**를 추출해 배포하는 예시다.
-실제 변경 파일마다 경로를 확인해 수행한다. 먼저 읽기 전용 SSH 연결 확인을 한다.
-
-```bash
-ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
-  -i "$HA_SSH_KEY" "$HA_SSH" 'echo SSH_OK'
-
-journal_commit=$(git rev-parse HEAD)
-journal_file=custom_components/carrot_ha/frontend/carrot-vehicle-journal.js
-journal_payload=$(mktemp /private/tmp/carrot-journal-deploy.XXXXXX)
-git show "$journal_commit:$journal_file" > "$journal_payload"
-shasum -a 256 "$journal_payload"
-
-ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
-  -i "$HA_SSH_KEY" "$HA_SSH" \
-  "sudo mkdir -p /config/carrot_ha/deployment-backups/$journal_commit && \
-   sudo cp -n /config/$journal_file /config/carrot_ha/deployment-backups/$journal_commit/carrot-vehicle-journal.js && \
-   sudo tee /config/$journal_file.deploy-tmp >/dev/null && \
-   sudo chmod 644 /config/$journal_file.deploy-tmp && \
-   sudo mv /config/$journal_file.deploy-tmp /config/$journal_file && \
-   sudo sha256sum /config/$journal_file" < "$journal_payload"
-```
-
-새 파일은 백업할 기존 파일이 없으므로, 생성 전에 존재 여부를 확인한다.
-기존 파일 백업에 실패하면 배포를 중단한다. 예시 명령을 실제 변경에 맞게 조정하고
-종료 코드와 각 단계의 결과를 확인한다. 삭제·의존성 추가·DB 변경은 이 예시만으로
-처리하지 않고 변경에 맞는 적용·복구 절차를 마련한다.
-
-로컬과 HA의 SHA-256 일치를 확인하고 커밋·대상 파일·백업 위치·검증 결과를 변경
-이력에 남긴다. DB·사진·`.storage`·configuration.yaml을 묶어 동기화하지 않는다.
-DB 장애에 대응해 기존 DB를 삭제하고 재생성하지 않는다.
-
-Python 변경은 사용자에게 HA 재시작을 요청한다. 고정 로더 구조로 최초 전환할 때도
-사용자가 HA를 한 번 재시작한 뒤 새로고침해야 한다. 이후 고정 로더를 유지한 화면
-모듈 변경은 새로고침으로 최신 파일 해시 버전을 조회하므로 HA 재시작 없이 적용한다.
-열린 화면에는 디버깅 기간에만 임시 ‘새 화면 버전 적용’ 버튼을 표시한다. 입력·사진·
-저장 중에는 적용을 막고, 적용 시 선택 기간/탭/페이지/스크롤을 복원한다. 수정과
-실사용 검증이 끝나면 임시 버튼·버전 확인 타이머·뷰 복원 저장을 함께 제거한다.
-고정 로더는 유지한다. 상세 조건은 [AGENTS.md](AGENTS.md)의 재시작 없는 화면 배포
-항목을 따른다. 로더 자체가 바뀌면 캐시된 최상위 URL 문제를 다시 검토한다.
-파일 해시·curl 성공은 서버 배포 검증이며, 실제 브라우저의 모듈 URL·화면·버튼
-검증과 구분한다. 6f60404 사례를 근거로 강력 새로고침만 반복해 해결을 주장하지 않는다.
-
-HACS 업데이트·재다운로드는 직접 배포한 개발 코드를 덮어쓸 수 있다. 테스트 중에는
-혼용하지 않고, 사용했다면 배포 커밋과 파일을 다시 확인한다. 롤백은 백업한
-**코드만** 복원하며 필요한 경우 사용자가 재시작한다.
-
-## 3. 발행
+## 2. 발행
 
 프리릴리즈와 정식 발행은 [루트 지침 3절](../AGENTS.md)을 따른다.
 
@@ -118,7 +63,7 @@ HACS 업데이트·재다운로드는 직접 배포한 개발 코드를 덮어�
 - 변경·이유: 사용자에게 달라지는 동작과 전체 변경 내용
 - 관련 파일: 실행 코드·문서·테스트 경로
 - 검증: 실행한 검사와 결과, 미검증 항목
-- 배포: 푸시/HA 반영/사용자 재시작/실사용 확인을 각각 구분
+- 배포: 푸시/설치/재시작/실사용 확인을 각각 구분
 - 제한·후속 작업: 남아 있는 문제
 ```
 

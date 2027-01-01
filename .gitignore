@@ -24,6 +24,7 @@ node_modules/
 
 # Personal environment notes (home network, key locations); never commit.
 AGENTS.local.md
+.claude/
 
 # Private clean-install recovery credentials; never commit.
 .private-recovery/

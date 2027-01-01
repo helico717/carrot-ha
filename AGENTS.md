@@ -4,7 +4,7 @@
 > 🛑 **NEVER MODIFY COMMA FILES DIRECTLY VIA SSH OR SCP!**
 > Do **NOT** connect via SSH/SCP to manually copy, edit, patch, or `mv` files in `/data` or `/data/openpilot` on the Comma device.
 >
-> **Why? (The Hard-Learned Lesson from Astra / Past Iterations):**
+> **Why? (a lesson from past iterations):**
 > Comma 4 runs openpilot directly out of a Git repository (`/data/openpilot`). Manually copying scripts into `/data`, injecting files into `/data/continue.sh`, or modifying python files on the device:
 > 1. Dirties the working tree and breaks `git pull --ff-only`.
 > 2. Gets erased or creates nasty merge conflicts whenever upstream updates or branch changes occur.
@@ -20,8 +20,8 @@
 
 ## 내 환경 정보는 `AGENTS.local.md`에 둔다 — 2027-01-01
 
-- 저장소 맨 위에 `AGENTS.local.md`가 있으면 작업 전에 먼저 읽는다. HA 접속 주소, 키 파일 위치, 기록 파일 ID, 저장소 위치처럼 사용자 환경에만 맞는 값이 들어 있다.
-- 이 파일은 `.gitignore`에 등록되어 있다. 커밋하지 않고, 값을 공개 문서·변경 기록에 옮겨 적지 않는다. 공개 문서에는 "HA 서버", `$HA_SSH`, `$HA_SSH_KEY`, `<entry_id>`처럼 쓴다.
+- 저장소 맨 위에 `AGENTS.local.md`가 있으면 작업 전에 먼저 읽는다. 접속 주소와 키 위치, 내 HA 서버 반영·진단 절차, 여러 컴퓨터에서 작업하는 순서, 실기기 확인 방법처럼 사용자 환경에만 맞는 내용이 들어 있다.
+- 이 파일은 `.gitignore`에 등록되어 있다. 커밋하지 않고, 내용을 공개 문서·변경 기록에 옮겨 적지 않는다. 한 사람의 개발 환경에만 필요한 지침도 공개 문서가 아니라 이 파일에 쓴다. 공개 문서에는 "HA 서버", `$HA_SSH`, `$HA_SSH_KEY`, `<entry_id>`처럼 쓴다.
 - 파일이 없으면 값을 추측하지 말고 사용자에게 묻는다.
 
 ## 개인정보를 넣지 않는다 — 2027-01-01 (필수)
@@ -49,23 +49,11 @@ HA 등록부·로그 프론트엔드와 openpilot의 로그 동기화 연결부�
 변경 내용·이유·관련 파일·검증 결과·배포 상태·미확인 사항을 포함하며, 로컬 검증과
 운영 반영·실차 설치를 구분한다. 저장소의 Comma SSH/SCP 수정 금지 규칙은 유지한다.
 
-## 저장소 위치·여러 Mac 작업·작업 시작 점검 — 2026-10-26
+## 작업 시작 점검
 
-- **저장소는 iCloud가 동기화하는 폴더(`~/Desktop`, `~/Documents`, iCloud Drive) 밖에 둔다.**
-  iCloud가 git이 파일을 바꾸는 순간을
-  충돌로 오인해 `이름 2.js`, `api 2.py` 같은 복사본을 만든 사례가 있다. 에이전트는 이런
-  추적되지 않은 `이름 2.확장자` 파일을 발견하면 임의로 삭제·커밋하지 말고 사용자에게 보고한다.
-- 다른 Mac에서도 같은 위치 규칙으로 각자 클론하고, 동기화는 GitHub로만 한다.
-  양쪽에서 `git config --global pull.ff only`를 설정해 pull이 몰래 병합 커밋을 만들지 않게 한다.
-- 작업 순서: 시작 시 `git status`가 깨끗한지 확인하고 `git pull --ff-only`를 실행한다. 끝날 때
-  커밋·푸시 후 `git rev-list --count origin/main..HEAD`가 0인지 확인한 뒤 다른 Mac으로 옮긴다.
-  커밋하지 않은 작업을 둔 채 다른 Mac에서 시작하지 않는다. 미완성은 임시 브랜치로 푸시한다.
-  병합이 충돌로 멈춘 상태(GitHub Desktop pull 포함)를 방치하지 않고 바로 해결하거나 중단한다.
-- **에이전트의 시작 점검:** 커밋·푸시·배포 전에 `git status`로 `.git/MERGE_HEAD`, 충돌(`UU`/`AA`),
-  이미 스테이징된 다른 작업이 있는지 확인한다. 있으면 그 작업을 함께 커밋하지 말고 분리하거나
-  사용자에게 보고한다. 사용자의 스테이징 작업과 GitHub Desktop 스태시를 임의로 커밋·폐기·복원하지 않는다.
-- 로컬에만 있는 브랜치와 스태시가 있을 수 있으므로 저장소를 옮길 때는 새로 클론하지 않고
-  폴더를 이동(`mv`)하며, 이동 전에 `git bundle create ~/<이름>.bundle --all`로 동기화되지 않는 위치에 백업한다.
+- 시작할 때 `git status`를 확인하고 `git pull --ff-only`를 실행한다. 끝나면 푸시하고 `git rev-list --count origin/main..HEAD`가 0인지 확인한다.
+- 병합이 멈춘 상태, 충돌, 이미 스테이징된 다른 작업이 있으면 함께 커밋하지 말고 분리하거나 사용자에게 보고한다.
+- 사용자가 만든 추적되지 않은 파일과 스태시를 임의로 커밋·삭제·복원하지 않는다.
 
 ## 1. 현재 연결 구조와 두 저장소
 
@@ -114,27 +102,16 @@ Comma → 집 서버 HTTPS 역방향 프록시
 | 단계 | 에이전트가 하는 일 | 사용자가 하는 일 |
 | --- | --- | --- |
 | 개발 | 수정, 시험, 변경 기록, `main` 커밋·푸시 | — |
-| HA 직접 반영 | 기존 파일 백업, SSH로 반영, 파일 해시 확인 | HA 재시작. 그때마다 승인하면 에이전트가 실행할 수 있다 |
 | 콤마 | openpilot 수정·시험, `carrot-wip-model_selector-ha` 커밋·푸시 | 터미널 카드에서 Git Pull 후 재부팅 |
 | 수신 앱 | `addons/carrot_receiver/` 수정·시험, 앱 버전과 변경 기록 갱신, 푸시 | HAOS 앱 스토어에서 업데이트 |
 | 데모 페이지 | `main`에 화면 코드가 올라가면 자동으로 공개(`.github/workflows/pages.yml`) | — |
 | 프리릴리즈·정식 발행 | 승인 뒤 버전, 릴리즈 노트, 태그, GitHub Release 확인 | 발행 승인, HACS 업데이트 |
 
-- 커밋·푸시·태그·파일 복사를 사용자에게 넘기지 않는다. 막힌 단계가 있으면 어디서 막혔는지 그대로 보고한다.
-- **발행 승인:** 프리릴리즈도 사용자가 명시적으로 승인했을 때만 발행한다. 기능 수정, HA 반영 요청, CI 통과는 승인이 아니며 이전 승인을 다시 쓰지 않는다. 정식 릴리즈는 사용자가 실제 사용 시험 통과를 알리고 발행을 지시했을 때만 한다.
-- **발행 직전 전체 재점검:** 최종 커밋으로 전체 시험, 모든 화면 눌러 보기(`demo/tools/click_all.mjs`), 개인정보 검사, 문서·버전 확인, HA 오류 기록 확인을 다시 한다.
+- 커밋·푸시·태그를 사용자에게 넘기지 않는다. 막힌 단계가 있으면 어디서 막혔는지 그대로 보고한다.
+- **발행 승인:** 프리릴리즈도 사용자가 명시적으로 승인했을 때만 발행한다. 기능 수정과 CI 통과는 승인이 아니며 이전 승인을 다시 쓰지 않는다. 정식 릴리즈는 사용자가 실제 사용 시험 통과를 알리고 발행을 지시했을 때만 한다.
+- **발행 직전 전체 재점검:** 최종 커밋으로 전체 시험, 모든 화면 눌러 보기(`demo/tools/click_all.mjs`), 개인정보 검사, 문서·버전 확인을 다시 한다.
 - **릴리즈 노트:** 직전 릴리즈 태그 이후의 모든 변경을 `CHANGELOG.md`, `vehicle-journal/CHANGELOG.md`, `driving-logs/CHANGELOG.md`, Git 기록과 대조해 `.github/release-notes/<태그>.md`에 적는다. 기준 태그, 검증 결과, 미확인 사항을 함께 적는다.
-- 사용자가 배포를 보류하면 HA 반영과 발행을 모두 멈춘다.
-
-### HA 직접 반영
-
-1. HA의 파일 해시가 직전 배포 커밋과 같은지 먼저 확인한다. 다르면 덮어쓰지 말고 보고한다.
-2. `/config/carrot_ha/deployment-backups/<커밋>/before/`에 기존 파일을 백업한다.
-3. 커밋의 파일을 그대로 보낸다. Windows에서는 줄바꿈이 바뀌지 않게 `git -c core.autocrlf=false archive HEAD <파일>`을 쓴다.
-4. 반영한 파일의 해시를 `git cat-file blob HEAD:<파일>`과 비교한다.
-5. 화면 파일(`frontend/`)은 새로고침으로, Python 파일은 HA 재시작으로 적용된다. 실제 화면과 HA 오류 기록까지 확인해야 완료다.
-
-DB, 사진, `.storage`, `configuration.yaml`은 반영 대상이 아니다.
+- 사용자가 배포를 보류하면 발행을 멈춘다.
 
 ### 콤마 반영
 
@@ -218,14 +195,6 @@ DB, 사진, `.storage`, `configuration.yaml`은 반영 대상이 아니다.
 4. **프리뷰 산출물 위치(`.preview/` 사용) 및 정리 원칙**:
    - 로컬 인터랙티브 HTML 프리뷰와 번들링된 임시 모듈·스크린샷은 `.gitignore`에 등록된 **`.preview/<기능명>/`** 아래에만 생성한다. (일회성 프리뷰를 추적 대상인 `preview/`나 `vehicle-journal/review-*`에 직접 쌓지 않는다.)
    - 사용자가 프리뷰를 영구 보관·커밋해 달라고 명시적으로 요청한 경우에만 `preview/`로 옮겨 커밋한다. 그 외 일회성 프리뷰·리뷰 파일과 임시 백업(`.base`/`.incoming`/`.working`/`.patch`)은 작업 완료 후 정리하여 `git status`를 깨끗하게 유지한다.
-
-### iPhone 실기기에서 모바일 UI 확인
-
-- Home Assistant iOS 앱에서 차량 대시보드 등 Carrot HA 모바일 UI를 확인할 때는 선택적으로 `iph` 스킬을 사용한다. 위의 인터랙티브 HTML 프리뷰와 승인 절차도 따른다.
-- 현재 Windows 데스크탑에서 설치와 USB 연결을 검증했다. MacBook에서 사용할 때는 [iph 설치 안내](https://github.com/HyunSeob/iphone-cli#install)에 따라 해당 컴퓨터에 설치하고, iPhone을 USB로 연결하여 신뢰한 뒤 `iph setup`을 실행한다.
-- 실기기 확인은 `iph devices`와 `iph read`로 시작한다. 화면 배치·색상 등 시각 확인에는 `iph screenshot -o <파일.png>`를 사용한다. 기기나 도구를 사용할 수 없으면 기존 프리뷰·테스트 절차로 진행하고 실기기 검증 여부를 남긴다.
-- 무선으로 확인할 때는 iPhone을 잠금 해제하고 작업 컴퓨터와 같은 LAN에 둔다. USB 연결 중 `iph doctor --fix-wifi`를 실행한 뒤, 케이블을 뽑고 `iph devices`와 `iph read`로 실제 무선 연결을 확인한다. 데스크탑에서 확인된 연결은 USB이며 Wi-Fi는 검증 대기 상태다.
-- 호스트별 설치 경로, iPhone UDID·IP, 페어링 정보와 개인 데이터가 담긴 실기기 캡처는 저장소에 커밋하지 않는다.
 
 ### 모든 대시보드 화폐 표기 공통 규칙 — 2026-10-09
 
@@ -349,44 +318,12 @@ Current paths: `docs/CURRENT_CONNECTION_ARCHITECTURE.md`. Historical performance
 - 처리 기록은 기존 관련 문서에 발생·검증 시각, 실행 링크, 원인, 이전 수정의 한계,
   수정 방향·커밋, 테스트, 실제 실행 결과, 미확인 사항을 추가한다.
   특정 충돌 재발 방지를 모든 미래 충돌의 영구 해결로 설명하지 않는다.
-- Mac 테스트 오류와 실제 Comma 장애를 구분한다. 실기 로그 없이 기기 장애로 보고하지
+- 개발 컴퓨터의 시험 오류와 실제 Comma 장애를 구분한다. 실기 로그 없이 기기 장애로 보고하지
   않는다. 사용자는 HACS 업데이트·HA 재시작 및 원격 터미널의 연결·Git Pull·재부팅
   버튼만 조작하며, 분석·코드 통합·커밋·푸시·발행은 에이전트가 담당한다.
   감시 자동화는 별도 요청이 있을 때만 생성한다.
 
 과거 처리 기록: [GitHub Actions 상태](docs/GITHUB_ACTIONS_HEALTH.md).
-
-## HA 원격 SSH 진단 가이드 — 2026-10-04
-
-### 접속 경로와 범위
-
-- HA SSH 주소(`$HA_SSH`)와 키 파일(`$HA_SSH_KEY`)은 `AGENTS.local.md`에서 확인한다. 개인키/비밀번호/HA 토큰을 출력하거나 문서·커밋에 넣지 않는다.
-- 집 LAN 또는 사용자가 이미 구성한 VPN에서 주소가 연결돼야 한다. 연결 실패 시 주소/네트워크/인증을 구분하고 임의로 SSH 설정·키·방화벽을 변경하지 않는다.
-- 기본 연결 확인:
-  ```bash
-  ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 -i "$HA_SSH_KEY" "$HA_SSH" 'echo SSH_OK; date -Iseconds'
-  ```
-- sandbox에서 `Operation not permitted`이면 같은 읽기 전용 명령을 네트워크 승인 경로로 실행한다. 이를 서버 인증 실패로 오인하지 않는다. 승인 거절 시 거절 이유를 보고하고 우회하지 않는다.
-- 이 경로는 **HA 서버 진단용**이다. Comma SSH 접근 또는 `/data/openpilot` 파일 수정의 허가가 아니다. HA 설치/재시작, 운영 DB 변경, 압축/복원/삭제, rsync·직접 파일 배포를 진단 요청만으로 실행하지 않는다. HA 반영 절차는 3절을 따른다.
-
-### 위치와 읽기 전용 DB 검사
-
-- 설치 코드: `/config/custom_components/carrot_ha/`; 버전은 manifest.json에서 확인.
-- archive: `/config/carrot_ha/<entry_id>.sqlite3`. 활성 DB의 ID는 `AGENTS.local.md`를 참고한다. 작은 예전 DB도 있으므로 파일 목록과 엔트리 매핑을 확인하고 이 ID를 영구 고정값으로 가정하지 않는다.
-- 원격 Python3/sqlite3 사용 가능. Python은 `sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)` 및 `PRAGMA query_only=ON`으로 접속한다. 운영 파일에 VACUUM/UPDATE/DELETE/DDL을 실행하지 않는다.
-- 최근 상태는 kind='state'에 대해 observed DESC LIMIT으로 조회한다. 측정시각은 data.field_measured_at를 우선 확인한다. updated/observed 시각만으로 차량 CAN 신호가 신선하다고 판단하지 않는다.
-- 이벤트 body는 손실 없는 압축 wrapper일 수 있다. `json.loads(body)['data']`는 SQL용 projection일 수 있어 전체 원본과 동일하지 않다. 전체 원문 검증은 설치된 `archive_codec.py`의 loads/unpack을 사용한다(해당 파일만 importlib로 로드 가능). 일반 sqlite3에는 carrot_unpack SQL 함수가 자동 등록되지 않는다.
-- 토큰이 들어 있는 config entry 파일이나 전체 위치/GPS 원문을 출력하지 않는다. 필요한 상태값/집계만 출력한다. 400MB급 전체 스캔은 동시에 반복 실행하지 않고 제한된 진단에서 수행한다.
-
-### DB 압축의 실효성 검증
-
-- beta.2 이상 설치만으로 압축은 실행되지 않는다. `<db>.compression-enabled` 존재 여부, `<db>.compression-status.json`의 phase/operation/compressed_rows/database_bytes/error를 먼저 확인한다.
-- `<db>.before-compression.sqlite3`는 변환 전 백업이다. `.partial`은 미완료 산출물이므로 유효 백업으로 취급하지 않는다.
-- 검증 항목: DB 실제 bytes, WAL/백업을 포함한 총 디스크 사용량, page_count/page_size/freelist_count, kind별 행 수/본문 bytes, `_carrot_archive_v1` wrapper 행 수, SQLite quick_check 또는 필요 시 integrity_check.
-- 압축 전후 효과는 같은 기록집합의 원문 bytes와 저장 bytes를 비교한다. 압축 후 새 기록 추가/보관기간 purge/변경 가능한 cloud state를 구분한다. 단순 파일 크기 차이만으로 압축률이나 데이터 무손실을 확정하지 않는다.
-- 백업과 변환 후 DB에 공통으로 남은 불변 이벤트를 codec으로 복원해 원문/hash와 비교한다. 새로 추가되거나 정상 보존기간에 따라 삭제된 행을 손실로 오인하지 않는다. API/그래프/전비/충전 내역도 별도 검증한다.
-- 백업을 유지하면 운영 DB가 줄어도 합산 디스크 사용량은 늘 수 있다. 검증 목적으로 백업을 자동 삭제하지 않는다.
-- 압축을 아직 실행하지 않았다면 ‘기능 설치됨, 실제 운영 절감 미검증’으로 보고한다. 압축 실행은 운영 DB 변환이므로 사용자 요청 범위를 확인하고, 실행 전 백업·여유 공간과 서비스 entry_id를 검증한다. 원격 SSH에서 수동 SQL 변환 대신 통합의 compress_archive/restore_archive 서비스를 사용한다.
 
 ## Temporary raw CAN capture — 2026-10-04
 
@@ -394,20 +331,12 @@ Raw CAN analysis is stored in separate gzip files, never the HA archive SQLite.
 Read [docs/raw-can-capture.md](docs/raw-can-capture.md) before activating or analyzing
 it. After HA and Git-managed Comma updates, start `carrot_ha.start_can_capture`
 with the relevant entry ID. Verify real `.json.gz` arrival and frame timestamps
-before claiming capture is running. Use the existing HA SSH access guide to read
-`/config/carrot_ha/can-analysis/<entry_id>/`; do not patch Comma source remotely.
+before claiming capture is running. Read the files in
+`/config/carrot_ha/can-analysis/<entry_id>/` on the HA server; do not patch Comma source remotely.
 Physical CPU/load and stream completeness require device evidence.
 
-### CAN 분석 자료 색인
-
-CAN 연구의 기준 저장소는 비공개 `helico717/meb-can-research`이다.
-충전 또는 다른 CAN 데이터의 분석·수정 전 `docs/can-analysis-index.md`의 이전 안내를
-따라 연구 저장소의 AGENTS.md·색인·해당 날짜 분석 보고서를 읽는다.
-새 분석 도구·실측 보고서·대장·실차 양식은 연구 저장소에 추가하고 색인을 갱신한다.
-HA 수신 어댑터와 제품 적용·릴리즈 기록은 이 저장소에, Comma 실행 코드는 openpilot에 유지한다.
-연구 저장소는 HACS/Comma 실행 의존성이 아니며, 접근은 사용자 Git 인증 또는 GitHub 앱의
-저장소 허용 범위에 따른다. 원시 로그·개인 메모·인증정보는 연구 저장소에도 커밋하지 않는다.
-요청 모드의 일치를 커넥터 연결·실제 전류 또는 모든 UDS 정의의 검증으로 확대하지 않는다.
+분석 자료 안내: [docs/can-analysis-index.md](docs/can-analysis-index.md).
+원시 로그·개인 메모·인증정보는 커밋하지 않는다.
 
 ## HA 전용 차계부 — 2026-10-06
 
@@ -419,7 +348,7 @@ HA 수신 어댑터와 제품 적용·릴리즈 기록은 이 저장소에, Comm
 `vehicle-journal/CHANGELOG.md`에 함께 기록한다. pre-release와 정식 릴리즈 노트는
 해당 커밋 범위의 전체 변경을 포함하며, 정식 노트에는 직전 정식 릴리즈 이후의 중간
 베타 변경도 누적해 기록한다. git log·diff와 대조해 누락을 확인한다.
-Antigravity 등 개발 에이전트는 [차계부 배포·인계 절차](vehicle-journal/deployment.md)도
+차계부 커밋과 릴리즈 기록은 [차계부 작업·발행 절차](vehicle-journal/deployment.md)도
 읽는다. 배포와 발행은 이 문서 3절을 따른다.
 차계부 설계·지침·참고 자료·변경 이력은 `vehicle-journal/`, 향후 실행 코드는
 `custom_components/carrot_ha/vehicle_journal/`에 둔다. 기존 통합 연결부에도 해당

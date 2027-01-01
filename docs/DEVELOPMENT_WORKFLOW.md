@@ -10,7 +10,7 @@ HA Core를 재시작해도 수신 앱은 동작합니다. 기기 전체 전원·
 
 | 수정 대상 | 저장소 / 위치 | 배포 |
 | --- | --- | --- |
-| HA 통합·화면 | helico717/carrot-ha / custom_components/carrot_ha | 검증·main 푸시·백업 후 HA SSH 직접 반영, 사용자 승인 후 누적 pre-release |
+| HA 통합·화면 | helico717/carrot-ha / custom_components/carrot_ha | 검증·main 푸시, 승인 후 pre-release, HACS 업데이트 |
 | 독립 수신 앱 | 같은 저장소 / addons/carrot_receiver | 앱 버전 갱신·검증·푸시, 앱 스토어 업데이트 |
 | 차량 수집기·카메라·터미널 | helico717/openpilot / carrot-wip-model_selector-ha | 검증·커밋·푸시, 사용자가 clean Git Pull/재부팅 |
 | 문서 | 해당 저장소 | 검토·커밋·푸시, 실행 코드 변경 없으면 불필요한 버전 상승 없음 |

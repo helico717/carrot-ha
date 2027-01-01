@@ -44,7 +44,7 @@ endpoint reports activation and the shared raw-file budget. Comma
 `/data/id4-collector/can-capture-spool/status.json` reports queued bytes, delivered
 batches, observed drop counts and errors (use the configured DATA_DIR if different).
 
-Use the HA SSH guide in AGENTS.md to inspect these separate files. Never query or
+Inspect these separate files on the HA server. Never query or
 modify the archive SQLite for CAN analysis. Decode with `gzip.open(path, 'rt')`
 and `json.load`; each frame is `[boot_timestamp_ns, arbitration_id, bus, hex_data]`.
 Compare the explicit clock anchors before aligning with charging event times.
