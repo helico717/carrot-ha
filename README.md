@@ -22,6 +22,85 @@ ID.4에서 사용한 구현을 일반화한 버전입니다. ID. Buzz 등 다른
 
 [쉬운 설치·복구 안내](docs/CLEAN_INSTALL_RECOVERY.md)를 따릅니다. HAOS 수신 앱 설치, HA 설정, Windows/Mac Comma 연결 명령을 포함합니다.
 
+## Home Assistant에 화면 띄우기
+
+설치를 마치고 차량 데이터가 HA에 들어온 다음에 진행합니다. HA 관리자 계정으로 로그인하세요.
+
+| 화면 | 띄우는 방법 |
+| --- | --- |
+| **내 차** (상태·주행·충전·배터리) | 아래 1~3번 |
+| **차계부** | 따로 할 일이 없습니다. 통합을 추가하면 왼쪽 메뉴에 `차계부`가 생깁니다 |
+| 파라미터 설정, 주행 로그, 원격 터미널 | 1번 뒤 [다른 화면 추가](#다른-화면-추가) |
+
+### 1. 화면 파일 등록 (처음 한 번)
+
+1. **설정 → 대시보드**를 열고 오른쪽 위 점 3개 메뉴에서 **리소스**를 누릅니다.
+   메뉴가 안 보이면 주소창의 HA 주소 뒤에 `/config/lovelace/resources`를 붙여 엽니다.
+2. **리소스 추가**를 누르고 아래 주소를 넣습니다. 종류는 **JavaScript 모듈**입니다.
+
+```text
+/carrot_ha_static/carrot-dashboard.js
+```
+
+3. 브라우저를 새로고침합니다. 휴대전화 앱은 완전히 껐다가 다시 엽니다.
+
+### 2. 내 차 대시보드 만들기
+
+1. **설정 → 대시보드 → 대시보드 추가 → 처음부터 새 대시보드**를 고릅니다.
+   이름은 `내 차`처럼 정하고 **사이드바에 표시**를 켭니다.
+2. 만든 대시보드를 열고 오른쪽 위 연필을 누릅니다.
+3. 보기(탭) 이름 옆의 연필을 눌러 보기 유형을 **패널(카드 1개)**로 바꾸고 저장합니다.
+   화면 전체 너비를 쓸 수 있습니다.
+
+### 3. 카드 넣기
+
+1. **카드 추가**를 누르고 `Carrot`을 검색해 **Carrot HA — MEB**를 고릅니다.
+   목록에 없으면 맨 아래 **수동**을 고르고 아래 내용을 붙여 넣습니다.
+
+```yaml
+type: custom:carrot-dashboard-card
+```
+
+2. 저장하고 **완료**를 누르면 끝입니다. 왼쪽 메뉴의 `내 차`에서 열 수 있습니다.
+
+차량이 두 대 이상이면 통합을 추가할 때 정한 장치 ID를 적어 차량을 고릅니다. 차량 이름과 사진도 바꿀 수 있습니다.
+
+```yaml
+type: custom:carrot-dashboard-card
+device_id: my-meb
+vehicle_name: 내 ID.4
+vehicle_image: /local/my-car.png
+```
+
+사진 크기와 저장 위치: [차량 이미지 안내](docs/VEHICLE-IMAGE.md).
+
+### 다른 화면 추가
+
+같은 방법으로 카드를 추가합니다. 보기를 하나씩 따로 만들어 넣으면 보기 편합니다.
+
+| 화면 | 카드 | 먼저 할 일 |
+| --- | --- | --- |
+| 파라미터 설정 | `custom:carrot-params-card` | [파라미터 설정 안내](docs/COMMA_PARAM_SETUP.md) |
+| 주행 로그 | `custom:carrot-logs-card` | [주행 로그 안내](docs/driving-logs-setup.md) |
+| 원격 터미널 | `custom:carrot-terminal-card` | 리소스에 `/carrot_ha_static/carrot-terminal-card.js`도 추가. [터미널 안내](docs/TERMINAL_SETUP.md) |
+
+```yaml
+type: custom:carrot-terminal-card
+device_id: my-meb
+```
+
+원격 터미널은 `device_id`를 꼭 적어야 합니다.
+
+### 화면이 안 나올 때
+
+| 보이는 내용 | 확인할 것 |
+| --- | --- |
+| `Custom element doesn't exist` 또는 구성 오류 | 1번의 리소스 주소와 종류를 확인하고 새로고침 |
+| `Carrot HA 장치를 찾지 못했습니다` | 카드의 `device_id`가 통합에 넣은 값과 같은지 확인. 차량이 한 대면 그 줄을 지움 |
+| 카드는 나오는데 값이 없음 | 차량 데이터가 아직 오지 않은 상태. [설치·복구 안내](docs/CLEAN_INSTALL_RECOVERY.md)의 연결 확인 |
+| 다른 가족 계정에서 안 보임 | 현재는 HA 관리자 계정만 사용할 수 있음 |
+| 업데이트 뒤 예전 화면이 나옴 | HA를 다시 시작하고 브라우저를 새로고침 |
+
 ## 다른 MEB 차량
 
 - Carrotpilot이 해당 차량에서 정상 작동하는 상태에서 시작합니다.

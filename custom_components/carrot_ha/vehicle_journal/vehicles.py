@@ -33,9 +33,6 @@ class Vehicles:
         from .stations import Stations
         self.nas=NasBackup(self);self.stations=Stations(self)
         self.metadata=state['vehicles'];self.map_key=state.get('map_key','');self.opinet_key=state.get('opinet_key','');self.kakao_rest_key=state.get('kakao_rest_key','');self.default_vehicles=state.get('default_vehicles',{})
-        default_seed={'610d66d8f81645b99668d3eafcb502b1':'01M23RJD5A9H29TRSYCXV4HJ80','person.david':'01M23RJD5A9H29TRSYCXV4HJ80','2c974c3ac28f4159b4f56cb95e5b4d51':'journal-d5ec9e6c-15ca-4521-a153-97504a955997','person.james':'journal-d5ec9e6c-15ca-4521-a153-97504a955997'}
-        for k,v in default_seed.items():
-            if k not in self.default_vehicles:self.default_vehicles[k]=v
         for key,meta in list(self.metadata.items()):
             if meta.get('purging'):
                 await self.hass.async_add_executor_job(self._remove_files,key,None)

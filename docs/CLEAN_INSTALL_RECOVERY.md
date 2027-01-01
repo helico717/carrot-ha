@@ -161,7 +161,7 @@ device_id: YOUR_EXISTING_DEVICE_ID
 title: Comma 원격 터미널
 ```
 
-리소스 등록이나 카드 이름은 [화면 안내](GUIDE.md)를 참고하세요.
+화면 파일 등록부터 카드 추가까지는 [Home Assistant에 화면 띄우기](../README.md#home-assistant에-화면-띄우기)를 따라하세요.
 카메라·터미널 주소도 프록시가 HA에 전달해야 하며 터미널의 WebSocket 연결을 허용해야 합니다.
 
 ## 4. HA만 초기화한 경우

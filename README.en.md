@@ -24,12 +24,75 @@ It covers HA-only, Comma-only and combined clean installations, backups, and Win
 Install your own HAOS receiver app, configure external HTTPS, and connect the HA integration.
 No cloud account setup is required.
 
-Dashboard resource: `/carrot_ha_static/carrot-dashboard.js` (JavaScript module).
+## Show the dashboard in Home Assistant
+
+Do this after installation, once vehicle data reaches HA. Sign in with an HA administrator account.
+
+| Screen | How to open it |
+| --- | --- |
+| **My car** (status, trips, charging, battery) | Steps 1-3 below |
+| **Vehicle journal** (expenses, Korean only) | Nothing to do. `차계부` appears in the sidebar once the integration is added |
+| Parameters, driving logs, remote terminal | Step 1, then [more screens](#more-screens) |
+
+### 1. Register the screen file (once)
+
+1. Open **Settings → Dashboards**, then **Resources** in the three-dot menu at the top right.
+   If the menu is missing, open `/config/lovelace/resources` after your HA address.
+2. Select **Add resource**, enter the address below and choose **JavaScript module**.
+
+```text
+/carrot_ha_static/carrot-dashboard.js
+```
+
+3. Reload the browser. Close and reopen the mobile app.
+
+### 2. Create a dashboard
+
+1. Open **Settings → Dashboards → Add dashboard → New dashboard from scratch**.
+   Name it, for example `My car`, and turn on **Show in sidebar**.
+2. Open the new dashboard and select the pencil at the top right.
+3. Select the pencil next to the view name, set the view type to **Panel (single card)** and save.
+   The card then uses the full width.
+
+### 3. Add the card
+
+1. Select **Add card**, search for `Carrot` and choose **Carrot HA — MEB**.
+   If it is not listed, choose **Manual** at the bottom and paste this:
 
 ```yaml
 type: custom:carrot-dashboard-card
-device_id: YOUR_EXISTING_DEVICE_ID
 ```
+
+2. Save and select **Done**. Open it from the sidebar.
+
+With more than one vehicle, add the device ID you chose when adding the integration. You can also set the name and picture.
+
+```yaml
+type: custom:carrot-dashboard-card
+device_id: my-meb
+vehicle_name: My ID.4
+vehicle_image: /local/my-car.png
+```
+
+Picture size and location: [vehicle image guide](docs/VEHICLE-IMAGE.en.md).
+
+### More screens
+
+| Screen | Card | First |
+| --- | --- | --- |
+| Parameters | `custom:carrot-params-card` | [Parameter guide](docs/COMMA_PARAM_SETUP.md) |
+| Driving logs | `custom:carrot-logs-card` | [Driving log guide](docs/driving-logs-setup.md) |
+| Remote terminal | `custom:carrot-terminal-card` (`device_id` required) | Also add the resource `/carrot_ha_static/carrot-terminal-card.js`. [Terminal guide](docs/TERMINAL_SETUP.md) |
+
+### If the screen does not appear
+
+| What you see | Check |
+| --- | --- |
+| `Custom element doesn't exist` or a configuration error | The resource address and type in step 1, then reload |
+| `Carrot HA device not found` | `device_id` must match the integration. With one vehicle, remove that line |
+| The card appears without values | Vehicle data has not arrived yet. See the connection checks in the [installation guide](docs/CLEAN_INSTALL_RECOVERY.md) |
+| Nothing for other family accounts | Only HA administrator accounts are supported for now |
+| The old screen after an update | Restart HA and reload the browser |
 
 ## Other MEB vehicles
 

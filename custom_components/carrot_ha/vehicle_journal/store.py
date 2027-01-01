@@ -413,12 +413,16 @@ class Journal:
             raise ValueError('기록 필터를 확인해 주세요.')
         record_categories=sorted(set(record_categories or []))
         record_filter=" AND r.kind!='trip'" if not include_trips else ''
-        if manual_records:record_filter=" AND (r.kind='expense' OR (r.kind='trip' AND (r.origin='manual' OR (r.origin='automatic' AND r.source_id LIKE 'arteon-%'))))"
+        from .local_options import load as local_options
+        options=local_options(self.path);filter_params=[]
+        if manual_records:
+            sources=options['ledger_trip_sources'];filter_params.extend(sources)
+            listed=f" OR json_extract(r.quality_json,'$.source') IN ({','.join('?'*len(sources))})" if sources else ''
+            record_filter=f" AND (r.kind='expense' OR (r.kind='trip' AND (r.origin='manual'{listed})))"
         elif expenses_only:record_filter=" AND r.kind='expense'"
         time_order=('COALESCE(e.accounting_date,m.started_at) DESC,COALESCE(json_extract(r.extra_json,\'$.occurred_at\'),m.started_at,(SELECT MAX(m3.started_at) FROM expense_members em3 '
                     'JOIN mobility m3 ON m3.vehicle_id=em3.vehicle_id AND m3.record_id=em3.charge_id WHERE em3.vehicle_id=r.vehicle_id AND em3.expense_id=r.id),r.created_at) DESC,r.rowid DESC')
         record_order=time_order if record_sort=='time' else 'COALESCE(e.actual_krw,e.estimated_krw) IS NULL,COALESCE(e.actual_krw,e.estimated_krw) '+('DESC' if record_sort=='amount_desc' else 'ASC')+','+time_order
-        filter_params=[]
         if place is not None and (not isinstance(place,str) or not 1<=len(place)<=400):raise ValueError('장소 필터를 확인해 주세요.')
         if record_categories:
             clauses=[]
@@ -518,7 +522,7 @@ class Journal:
         for category,count in counts.items():
             cats.setdefault(category,{'actual_krw':0,'estimated_krw':0,'effective_krw':0})['count']=count
         totals['categories']=cats;totals['total_cost_krw']=sum(v['effective_krw'] for v in cats.values())
-        return {'manual_trip_records_supported':True,'station_stats':station_stats,'efficiency_facts':efficiency_facts,'odometer_facts':odometer_facts,'fuel_facts':fuel_facts,'daily':daily,'records':records,'recent_records':recent_records,'yearly_categories':yearly_categories,'expense_category_groups_supported':True,'expense_sort_supported':True,'expense_filters_supported':True,'record_filters_supported':True,'has_more':len(rows)>limit,'totals':totals,
+        return {'manual_trip_records_supported':True,'vehicle_options':options,'station_stats':station_stats,'efficiency_facts':efficiency_facts,'odometer_facts':odometer_facts,'fuel_facts':fuel_facts,'daily':daily,'records':records,'recent_records':recent_records,'yearly_categories':yearly_categories,'expense_category_groups_supported':True,'expense_sort_supported':True,'expense_filters_supported':True,'record_filters_supported':True,'has_more':len(rows)>limit,'totals':totals,
                 'timezone':self.time_zone,'status':dict(phase) if phase else {'phase':'pending'},
                 'record_count':total,'comparison':dict(setting) if setting else None}
 
