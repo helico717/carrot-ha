@@ -21,6 +21,7 @@ const [
 ]);
 const assetBase = new URL('./carrot-assets/', import.meta.url).href;
 const OV3_CSS = (await import(dependencyURL('./carrot-flow-base-css.js'))).default;
+const {enablePull} = await import(dependencyURL('./carrot-pull-refresh.js'));
 const {VARIANTS_CSS: OV_VARIANTS_CSS, DIALOGS_CSS: OV_DIALOGS_CSS} = await import(dependencyURL('./carrot-flow-css.js'));
 function ensureOvDialogStyle(){let st=document.getElementById('carrot-ov-dialogs');if(!st){st=document.createElement('style');st.id='carrot-ov-dialogs';document.head.append(st);}if(st.textContent!==OV_DIALOGS_CSS)st.textContent=OV_DIALOGS_CSS;}
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -249,6 +250,7 @@ class CarrotDashboard extends HTMLElement {
     if(this.initialized)this._onVisible();
     this.updateFill();
     this.setupTabsObserver();
+    this.pullLabel='새로고침';this._pullOff?.();this._pullOff=enablePull(this);
     // Drop-down panels (<details>) play a short closing animation instead of vanishing.
     if(!this._detailsCloseBound&&this.shadowRoot){this._detailsCloseBound=true;this.shadowRoot.addEventListener('click',e=>{
       const s=e.target.closest?.('summary'),d=s?.parentElement;
@@ -257,7 +259,7 @@ class CarrotDashboard extends HTMLElement {
       d.classList.add('is-closing');setTimeout(()=>{d.open=false;d.classList.remove('is-closing');},170);
     });}
   }
-  disconnectedCallback(){this._disposed=true;if(this._parkAddrTimer){clearTimeout(this._parkAddrTimer);this._parkAddrTimer=null;this._parkAddrReq='';}if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}if(this._parkingNvr){try{this._parkingNvr.destroy();}catch(e){}this._parkingNvr=null;}this._closeReplay?.();}
+  disconnectedCallback(){this._disposed=true;if(this._parkAddrTimer){clearTimeout(this._parkAddrTimer);this._parkAddrTimer=null;this._parkAddrReq='';}if(this._retryWaiters)for(const cancel of Array.from(this._retryWaiters))cancel();this.saveViewState();this._closeColorControl?.();if(this._v3d)import(dependencyURL('./carrot-vehicle-3d.js')).then(m=>m.disposeVehicle3d(this)).catch(()=>{});this._tabsObserver?.disconnect();this._tabsObserver=null;this._chargePaymentEditor?.remove();this._chargePaymentEditor=null;this.clearMiniMaps();clearInterval(this.timer);clearInterval(this.liveTimer);document.removeEventListener('visibilitychange',this._onVisible);if(this.map){this.map.remove();this.map=null;}if(this.cameraModal){try{this.cameraModal.destroy();}catch(e){}this.cameraModal=null;}if(this._parkingNvr){try{this._parkingNvr.destroy();}catch(e){}this._parkingNvr=null;}this._closeReplay?.();this._pullOff?.();this._pullOff=null;}
   // Panel view: fill the screen height. config.fill_height true/false overrides the detection.
   updateFill(){const f=this.config?.fill_height;let on=f===true;if(f==null){let n=this;for(let i=0;i<60&&n;i++){if(n.tagName==='HUI-PANEL-VIEW'){on=true;break;}n=n.assignedSlot||n.parentNode||n.host;}}if(this.toggleAttribute&&this.hasAttribute?.('data-fill')!==on)this.toggleAttribute('data-fill',on);}
   setupTabsObserver(){

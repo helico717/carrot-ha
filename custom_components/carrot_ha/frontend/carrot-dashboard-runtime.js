@@ -4,7 +4,7 @@ const moduleURL=name=>{const url=new URL(name,import.meta.url);url.searchParams.
 const preloaded=new Set();
 function preloadDashboard(filename){
   if(!/^\.\/carrot-dashboard-(ko|ko-classic|en|en-classic)\.js$/.test(filename)||!document.head)return;
-  const extra=filename==='./carrot-dashboard-ko.js'||filename==='./carrot-dashboard-en.js'?['./carrot-flow-base-css.js','./carrot-flow-css.js']:[];
+  const extra=filename==='./carrot-dashboard-ko.js'||filename==='./carrot-dashboard-en.js'?['./carrot-flow-base-css.js','./carrot-flow-css.js','./carrot-pull-refresh.js']:[];
   for(const name of ['./carrot-charge-payment.js','./carrot-view-state.js','./carrot-assist-stats.js','./carrot-trip-days.js',...extra]){
     const href=moduleURL(name);if(preloaded.has(href))continue;
     preloaded.add(href);
