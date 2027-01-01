@@ -27,7 +27,7 @@ HA는 driving 필드가 있으면 null도 보존하여 센서·그래프·표시
 
 - HA 기록 사본: 상태 9,913건, 충전 22건, 주행 63건.
 - 상태 중 onroad=1, charging=true 조합 10건. 기어와 차량 휠 속도는 저장되어 있지 않아 실제 충전 중 키 ON인지 확정할 수 없다.
-- 01M20PX3RFCPQMVYWXQ6GCKZKX (1).sqlite3: 상태·충전·주행 각 2건. 상태에 onroad/charging/기어가 없어 해당 판단 검증에는 부족하다.
+- `<예전 entry_id> (1).sqlite3`: 상태·충전·주행 각 2건. 상태에 onroad/charging/기어가 없어 해당 판단 검증에는 부족하다.
 - 개인 위치, 장치 ID 및 DB 원본은 저장소에 복사하지 않았다.
 
 ## 적용 범위 및 실차 확인

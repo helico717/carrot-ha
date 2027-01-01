@@ -2,7 +2,7 @@
 
 ## 분석 범위
 
-첨부 SQLite는 읽기 전용으로 열었다. 01M20PX3RFCPQMVYWXQ6GCKZKX는 9월 8일 테스트 이벤트 6건뿐이다. 실제 분석은 01M23RJD5A9H29TRSYCXV4HJ80의 state 17,510건, charge 27건, trip 89건을 사용했다. 원시 CAN 프레임이나 현재 실행 중인 HA의 엔터티 레지스트리는 포함되어 있지 않다.
+첨부 SQLite는 읽기 전용으로 열었다. `<예전 entry_id>`는 9월 8일 테스트 이벤트 6건뿐이다. 실제 분석은 `<entry_id>`의 state 17,510건, charge 27건, trip 89건을 사용했다. 원시 CAN 프레임이나 현재 실행 중인 HA의 엔터티 레지스트리는 포함되어 있지 않다.
 
 ## 1. 극저속 충전 전력 0 kW
 

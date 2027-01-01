@@ -11,9 +11,9 @@ SPEC.loader.exec_module(ps)
 
 MOUNTS = """/dev/sda8 /media ext4 rw 0 0
 systemd-1 /media/Synology autofs rw 0 0
-192.168.0.187:/volume1/surveillance /media/Synology nfs rw 0 0
-//192.168.0.42/rec\\040cam /share/Cam cifs rw 0 0
-192.168.0.187:/volume1/x /mnt/other nfs rw 0 0
+192.0.2.10:/volume1/surveillance /media/Synology nfs rw 0 0
+//192.0.2.20/rec\\040cam /share/Cam cifs rw 0 0
+192.0.2.10:/volume1/x /mnt/other nfs rw 0 0
 """
 
 
@@ -23,8 +23,8 @@ class MountTests(unittest.TestCase):
             f = Path(d, 'mounts'); f.write_text(MOUNTS, encoding='utf-8')
             got = ps.network_mounts(str(f))
         self.assertEqual(got, [
-            {'name': 'Synology', 'path': '/media/Synology', 'server': '192.168.0.187', 'share': '/volume1/surveillance'},
-            {'name': 'Cam', 'path': '/share/Cam', 'server': '192.168.0.42', 'share': '/rec cam'},
+            {'name': 'Synology', 'path': '/media/Synology', 'server': '192.0.2.10', 'share': '/volume1/surveillance'},
+            {'name': 'Cam', 'path': '/share/Cam', 'server': '192.0.2.20', 'share': '/rec cam'},
         ])
 
     def test_folder_names(self):

@@ -28,6 +28,6 @@ Comma 실행 소스는 수정하지 않았다. `/private/tmp/range_diagnostic.py
 ## 향후 사용자가 별도로 탐구를 요청할 경우
 
 1. 사용자 재개 지시와 안전 정책 변경의 구체적인 승인 여부부터 확인한다. 오프라인 원인을 임의로 조사하지 않는다.
-2. carrot-ha main 및 `~/Developer/openpilot`의 carrot-wip-model_selector-ha 상태를 다시 확인한다. 동시 작업 중인 대시보드3D 변경·차계부 HTML을 이 작업에 포함하지 않는다.
+2. carrot-ha main 및 openpilot 저장소의 carrot-wip-model_selector-ha 상태를 다시 확인한다. 동시 작업 중인 대시보드3D 변경·차계부 HTML을 이 작업에 포함하지 않는다.
 3. 하네스 문서를 기준으로 단일 송신 경로와 안전 검사·일회성 관리자 실행·결과 표시를 구현하고 검증한다. 일반 range_km은 검증 없이 대체하지 않으며 단위mi/km를 실차 대조한다.
 4. Git-only Comma 배포 및 HA 백업/해시 정책을 따른다. 새 릴리즈 발행과 사용자 대신 재시작은 승인되지 않았다.

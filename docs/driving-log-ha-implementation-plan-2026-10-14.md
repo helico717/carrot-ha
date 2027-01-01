@@ -38,7 +38,7 @@ Comma 코드, Worker/D1/KV를 변경하지 않았고 파일 시험 업로드도 
 | 설치 통합 | 0.8.14-beta.5 | 설치 manifest 읽기 |
 | 저장 공간 | 파일시스템 228.5G, 사용 103.3G, 여유 115.9G | `df -h /config`, 향후 여유량 보장은 아님 |
 | 외부 HTTPS | 사용자 제공 DuckDNS 주소 GET 200, TLS 검증 결과 0 | Mac의 현재 VPN 연결 환경에서 확인 |
-| 외부 프록시 | Nginx Proxy Manager, HTTPS 도메인→HTTP `192.168.0.140:8123` | 읽기 전용 DB 및 생성 설정 조회 |
+| 외부 프록시 | Nginx Proxy Manager, HTTPS 도메인→HTTP `<HA 주소>:8123` | 읽기 전용 DB 및 생성 설정 조회 |
 | 프록시 사용자 추가 제한 | 대상 proxy의 advanced_config에 업로드 제한 지시문 없음 | 기본 include의 유효 제한은 미확인 |
 | HA 관리 CLI | core/apps 조회가 API 인증 오류로 실패 | SSH 성공과 Supervisor CLI 권한은 별개 |
 | 로컬 소스 기준 | carrot-ha `b9f200e`, openpilot HA 브랜치 `baf47a6f` | 조사 시점 HEAD; 별도 미커밋 작업 존재 |

@@ -1,3 +1,9 @@
+## 2027-01-01 — vehicle-journal: 배포 안내와 변경 기록에서 개인 환경 정보 제거
+
+- 이유: 공개 저장소에 집 HA의 내부 주소와 키 파일 위치를 두지 않기 위함.
+- 변경: `deployment.md`는 `$HA_SSH`, `$HA_SSH_KEY`를 사용하고 값은 Git에 올리지 않는 `AGENTS.local.md`에서 확인. 이 변경 기록의 주소, 기록 파일 ID, 저장소 위치를 일반 표현으로 바꿈.
+- 검증: 추적 파일 전체를 다시 검색. 실행 코드 변경과 HA 반영 없음.
+
 ## 2027-01-01 — vehicle-journal: 큰 모니터에서 화면을 키우지 않고 가운데 정렬
 
 - 이유: 가로 화면이 크면 전체를 최대 1.7배까지 키우던 규칙 때문에 4K에서 너무 커 보임. 사용자가 비교 그림을 보고 내 차와 같은 방식(A)을 고름.
@@ -191,7 +197,7 @@
   - Python: `test_refuel_compare` 5건, `test_api_authorization` 5건(`PYTHONUTF8=1`), `test_station_backup`의 기존 가득 주유 연비 3건 통과. 차계부 Python 테스트 전체에서 남은 실패(`test_journal` 1건, `test_payment_sync`·`test_record_time`·`test_vehicle_import` 불러오기 오류, `test_station_backup` 2건)는 변경 전 코드에서도 같은 결과.
   - 화면: `.preview/refuel-compare/live.html`에서 운영 모듈을 그대로 불러오고, 비교 결과는 서버 `refuel_compare.py`를 합성 기록으로 실행한 값으로 확인. 다섯 시나리오의 페이지 구성·문구, 느린 저장에서 완료 전후 그래프 요소 유지, 실패 후 입력 복귀·오류 표시, 실제 Esc 키 차단, 모바일 390×844, 충전 기록은 기존처럼 저장 후 닫힘을 확인. `node --check` 2개 파일, `git diff --check` 통과.
   - 미실행: `vehicle-journal/tests/*.cjs` 브라우저 테스트 10개는 이 PC에 `playwright`가 없어 실행되지 않음(변경 전과 동일).
-- 배포: `main` 커밋(`91aff92`) 푸시. HA 서버(`192.168.0.140`)의 기존 4개 파일이 직전 커밋(`412c152`)과 SHA-256 일치함을 확인한 뒤 `/homeassistant/carrot_ha/deployment-backups/6329e1b/before/`에 백업하고 5개 파일을 직접 반영, 설치 파일 해시 일치 확인(`carrot-vehicle-journal.js` `13b42998…`, `carrot-journal-design.js` `2575e46c…`, `api.py` `2612e32b…`, `efficiency.py` `b0b5b729…`, 신규 `refuel_compare.py` `3d0e99db…`). HA 내부 HTTP(`/carrot_ha_static/`)가 새 화면 모듈을 제공함을 확인, `/api/carrot_ha/frontend-version`: `0.9.2-b2b0bbb38f2f`.
+- 배포: `main` 커밋(`91aff92`) 푸시. HA 서버의 기존 4개 파일이 직전 커밋(`412c152`)과 SHA-256 일치함을 확인한 뒤 `/homeassistant/carrot_ha/deployment-backups/6329e1b/before/`에 백업하고 5개 파일을 직접 반영, 설치 파일 해시 일치 확인(`carrot-vehicle-journal.js` `13b42998…`, `carrot-journal-design.js` `2575e46c…`, `api.py` `2612e32b…`, `efficiency.py` `b0b5b729…`, 신규 `refuel_compare.py` `3d0e99db…`). HA 내부 HTTP(`/carrot_ha_static/`)가 새 화면 모듈을 제공함을 확인, `/api/carrot_ha/frontend-version`: `0.9.2-b2b0bbb38f2f`.
   - 화면 모듈은 새로고침으로 적용. Python(`refuel/compare` API)은 **사용자 HA 재시작 대기**이며, 재시작 전에는 비교 화면에 `비교 정보를 불러오지 못했어요`가 표시되고 저장은 정상 진행. 실제 브라우저 화면·실제 기록 비교는 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-16 — vehicle-journal: 주유 저장 후 비교 화면 프리뷰(미반영)
@@ -234,7 +240,7 @@
   - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`, `carrot-journal-design.js`: `.favorite-chevron`을 정중앙 인라인 SVG 셰브런(`13×13` / `14×14`, `transform-origin: center`)으로 교체.
   - `tests/charge-payment.test.mjs`: 새 UI 구조 및 `⌄` 미사용 회귀 테스트 갱신.
 - 검증: `node --check` 3개 모듈, JS 테스트 38건, 헤드리스 Chrome 검증(데스크톱/모바일, 다크/라이트, 셰브런 편차 `0.0px`, 모바일 가로 넘침 `0px`), `git diff --check` 통과.
-- 배포: `main` 커밋·푸시 후 HA 서버(`192.168.0.140`) 백업·직접 반영 진행(JS 전용 변경으로 브라우저 새로고침 적용 가능, 릴리즈·태그 미발행).
+- 배포: `main` 커밋·푸시 후 HA 서버 백업·직접 반영 진행(JS 전용 변경으로 브라우저 새로고침 적용 가능, 릴리즈·태그 미발행).
 
 ## 2026-12-05 — vehicle-journal: 충전 결제·차계부 저장 시 전체 아카이브 재스캔 병목 제거
 
@@ -246,7 +252,7 @@
   - `custom_components/carrot_ha/storage.py`: `enrich_charges_soc()`를 `events_state_projection` 실제 보유 범위와 겹치는 충전 경계 ±6분 병합 구간만 조회하도록 최적화(HA DB 실측 `state_samples`: 22,049행 743.1 ms → 병합 구간 439행 25.4 ms).
   - `vehicle-journal/tests/test_save_latency.py`, `tests/test_charge_soc_enrichment.py`: `sync_payment_group`의 `snapshot.call_count == 0` 검증 및 공백 구간 `state` 무시 검증 추가.
 - 검증: `py_compile`, `test_save_latency.py`·`test_charge_soc_enrichment.py`·`test_charge_payments.py`·`test_charge_payment_api.py` 59건, `test_payment_sync.py` 12건, `test_cloud_live.py`·`test_incremental_sync.py`·`test_history_cache.py`·`test_trip_energy.py` 25건, JS 회귀 38건, `git diff --check` 통과(`test_journal.py`는 Windows `tearDown` 임시파일 잠금 1건 제외 나머지 통과, `test_direct_receiver.py`는 `aiohttp` 미설치로 제외).
-- 배포: `main` 커밋·푸시 후 HA 서버(`192.168.0.140`) 백업·직접 반영 진행(Python 변경으로 사용자 HA Core 재시작 필요, 릴리즈·태그 미발행).
+- 배포: `main` 커밋·푸시 후 HA 서버 백업·직접 반영 진행(Python 변경으로 사용자 HA Core 재시작 필요, 릴리즈·태그 미발행).
 
 ## 2026-12-05 — vehicle-journal: 대시보드 충전 기록 수정 모달 저장·삭제 진행 상태 표시 추가
 
@@ -256,12 +262,12 @@
   - `custom_components/carrot_ha/frontend/carrot-charge-payment.js`: `#ccdSave`·`#ccdDelete` 버튼에 `.ccd-btn-progress`·`.ccd-progress-fill`·`.ccd-spinner`·`.ccd-check-icon`(인라인 SVG) 추가. 단계별 상태(`즐겨찾기 저장 중...` → `기록 저장 중...` → `저장 완료`, `삭제 중...` → `삭제 완료`)와 진행 중 입력·닫기·취소·지도/즐겨찾기 클릭 잠금, 실패 시 원복 처리, 다크/라이트·영문(`Saving favorite...` / `Saving record...` / `Saved`) 지원. `confirmChargeDeletion` 확인 버튼에도 `삭제 중...` 상태 추가.
   - `tests/charge-payment.test.mjs`: 진행 상태 요소·문구·오버플로 클리핑·이모지 미사용 회귀 테스트 추가.
 - 검증: `node --check`, JS 테스트 38건(`charge-payment.test.mjs` 10건 포함), Python 테스트 56건(`PYTHONPATH=tests`; 로컬 Python 환경에 `aiohttp` 미설치로 `test_direct_receiver.py` 제외), 헤드리스 Chrome 검증, `git diff --check` 통과.
-- 배포: `main`(`912c618`) 푸시 완료 후 HA 서버(`192.168.0.140`) 기존 파일 백업(`/config/carrot_ha/deployment-backups/5ddad14af8ef9e44e818794c0cba47cf44da1174/carrot-charge-payment.js`) 및 반영 완료(`SHA-256 d9b788ce590882da59d9cd75933aa6a71d37cae1656024d607875636c01b45d0` 일치, `/api/carrot_ha/frontend-version` `0.9.1-7cd9ab18b570` 확인). JS 전용 변경으로 HA 재시작 없이 브라우저 새로고침으로 적용되며, 실사용 브라우저 동작 확인은 대기 중(릴리즈·태그 미발행).
+- 배포: `main`(`912c618`) 푸시 완료 후 HA 서버 기존 파일 백업(`/config/carrot_ha/deployment-backups/5ddad14af8ef9e44e818794c0cba47cf44da1174/carrot-charge-payment.js`) 및 반영 완료(`SHA-256 d9b788ce590882da59d9cd75933aa6a71d37cae1656024d607875636c01b45d0` 일치, `/api/carrot_ha/frontend-version` `0.9.1-7cd9ab18b570` 확인). JS 전용 변경으로 HA 재시작 없이 브라우저 새로고침으로 적용되며, 실사용 브라우저 동작 확인은 대기 중(릴리즈·태그 미발행).
 
 ## 2026-12-02 — vehicle-journal: HA 서버 전체 반영·재시작 및 라이브 대시보드 최종 검증 완료
 
 - 제목: `docs(vehicle-journal): record HA deployment, Core restart, and live verification of 03d6f03`.
-- 변경·배포: `e5329f7`·`29d39c4`·`3bd0463`·`03d6f03`의 모든 변경 파일(`__init__.py`, `blueprint_sync.py`, `ev_charging_live_activity.yaml`, `favorite_visit.py`, `carrot-charge-payment.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`, `carrot-vehicle-journal.js`)을 HA 서버(`192.168.0.140`)에 백업 후 반영하고 SHA-256 일치 검증 완료. Home Assistant Core 재시작 후 `/api/carrot_ha/frontend-version` `0.9.1-671908ec567a` 응답 확인.
+- 변경·배포: `e5329f7`·`29d39c4`·`3bd0463`·`03d6f03`의 모든 변경 파일(`__init__.py`, `blueprint_sync.py`, `ev_charging_live_activity.yaml`, `favorite_visit.py`, `carrot-charge-payment.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`, `carrot-vehicle-journal.js`)을 HA 서버에 백업 후 반영하고 SHA-256 일치 검증 완료. Home Assistant Core 재시작 후 `/api/carrot_ha/frontend-version` `0.9.1-671908ec567a` 응답 확인.
 - 라이브 브라우저 검증(`https://my-home.duckdns.org/i-d4/0`):
   - `11. 29.` `5% → 100% (+95%)` 충전 기록 `수정` 모달에서 기존 충전소 이름·주소·지도 핀 정상 표기 확인.
   - `11. 29.` `3% → 21% (+18%)` 충전 기록 `수정` 모달에서도 기존 충전소 이름·주소 정상 표기 확인.
@@ -284,7 +290,7 @@
   - `custom_components/carrot_ha/frontend/carrot-charge-payment.js`: `#ccdFavBox` `<details>` 토글·개수 배지·항목 선택 시 자동 접힘·개별 삭제(`×`) 추가, `location/edit_hint` 수신 시 `draftLoc` 및 `#ccdLocAddr` 자동 표기, 힌트 부재 시 브라우저 위치 중심 이동 보조 추가, 저장 시 주소명 폴백 반영.
   - `tests/charge-payment.test.mjs`: 즐겨찾기 토글 UI 요소 검증 추가.
 - 검증: `node --check`, `charge-payment.test.mjs` 9건, `dashboard-soc-truncate.test.mjs` 3건, `dashboard-calculation-regressions.test.mjs` 11건, `git diff --check` 통과.
-- 배포 상태: `main` 커밋·푸시 후 `e5329f7`·`29d39c4` 변경분과 함께 HA 서버(`192.168.0.140`) 백업·직접 반영 및 SHA-256 검증 진행.
+- 배포 상태: `main` 커밋·푸시 후 `e5329f7`·`29d39c4` 변경분과 함께 HA 서버 백업·직접 반영 및 SHA-256 검증 진행.
 
 ## 2026-11-30 — vehicle-journal: 대시보드·차계부 정수 SOC 표시 반올림(Math.round) 통일
 
@@ -318,7 +324,7 @@
   - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`, `carrot-journal-design.js`: 모바일 `#locationMiniMap` 읽기 전용 미리보기 추가(`[변경]` 시 기존 전체 지도 시트 유지).
   - `vehicle-journal/review-dashboard-charge-edit.html`: 프리뷰 동기화 및 버튼 문구 `저장` 통일.
 - 검증: `node --check` 3개 모듈, `git diff --check`, `test_payment_sync.py` 12건 통과.
-- 배포 상태: `main` 커밋·푸시 및 HA 서버(`192.168.0.140`) 백업·직접 반영 및 SHA-256 검증 완료.
+- 배포 상태: `main` 커밋·푸시 및 HA 서버 백업·직접 반영 및 SHA-256 검증 완료.
 
 ## 2026-11-30 — vehicle-journal: 대시보드 충전 탭-차계부 양방향 동기화·실시간 쉼표·자동 계산
 
@@ -332,7 +338,7 @@
   - `vehicle-journal/tests/test_payment_sync.py`: `test_bidirectional_details_sync_between_dashboard_and_journal` 회귀 테스트 추가.
   - `AGENTS.md`, `vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`: 이모티콘 금지·벡터 SVG 필수 지침 추가.
 - 검증: `test_payment_sync.py` 12건 통과, `py_compile` 및 `node --check` 4개 모듈 통과, `review-dashboard-charge-edit.html` Chrome 헤드리스 KO/EN 콘솔 오류 0건 확인.
-- 배포 상태: 커밋·`main` 푸시 후 HA 서버(`192.168.0.140`) 백업 및 직접 반영 예정. Python 변경 포함으로 사용자 HA Core 재시작 및 브라우저 새로고침 대기.
+- 배포 상태: 커밋·`main` 푸시 후 HA 서버 백업 및 직접 반영 예정. Python 변경 포함으로 사용자 HA Core 재시작 및 브라우저 새로고침 대기.
 
 ## 2026-11-30 — vehicle-journal: 추세 탭 `일일 주행거리`를 기간/구간 합계 `주행거리`로 변경
 
@@ -370,7 +376,7 @@
   - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: `openRecord()`에서 `record.location?.latitude == null`일 때 `loadChargeEditHint()`를 호출하고 기존 이름/주소를 보존하도록 보완.
   - `vehicle-journal/tests/test_automatic_locations.py`, `vehicle-journal/tests/test_favorite_visit.py`: `journal_override` 전파, 10분 초과/`source_position` 수정 핀 힌트, 즐겨찾기 없는 연속 주차 도로명 주소 fallback 테스트 추가.
 - 검증: `test_favorite_visit.py`(17건 통과), `test_location_search.py`(5건 통과), `test_favorite_places.py`(6건 통과), `py_compile`, `node --check` 통과(`test_automatic_locations.py`·`test_payment_sync.py`는 Windows 임시 SQLite 잠금 `tearDown` 오류 외 assertion 통과).
-- 배포 상태: `f69d5a4` `main` 커밋·푸시 후 HA 서버(`192.168.0.140`) 기존 4개 파일(`carrot-vehicle-journal.js` `377aad0b...`, `store.py` `5be1d4ea...`, `automatic_locations.py` `9f435d1b...`, `favorite_visit.py` `97ffa818...`)이 직전 배포(`7e04e56`)와 일치함을 확인하고 `/config/carrot_ha/deployment-backups/75ddbff/`에 백업한 뒤 직접 반영 완료. 설치 SHA-256(`carrot-vehicle-journal.js` `5821a451...`, `automatic_locations.py` `18fd5686...`, `favorite_visit.py` `66df9ead...`, `store.py` `e8b8e8f9...`)이 `f69d5a4`와 일치하며 HA `py_compile` 통과. 사용자 HA Core 재시작(Python 적용·소급 재조회 실행 및 패널 해시 갱신) 후 실기록 표시·수정 핀 확인 대기. 태그·릴리즈 발행 없음.
+- 배포 상태: `f69d5a4` `main` 커밋·푸시 후 HA 서버 기존 4개 파일(`carrot-vehicle-journal.js` `377aad0b...`, `store.py` `5be1d4ea...`, `automatic_locations.py` `9f435d1b...`, `favorite_visit.py` `97ffa818...`)이 직전 배포(`7e04e56`)와 일치함을 확인하고 `/config/carrot_ha/deployment-backups/75ddbff/`에 백업한 뒤 직접 반영 완료. 설치 SHA-256(`carrot-vehicle-journal.js` `5821a451...`, `automatic_locations.py` `18fd5686...`, `favorite_visit.py` `66df9ead...`, `store.py` `e8b8e8f9...`)이 `f69d5a4`와 일치하며 HA `py_compile` 통과. 사용자 HA Core 재시작(Python 적용·소급 재조회 실행 및 패널 해시 갱신) 후 실기록 표시·수정 핀 확인 대기. 태그·릴리즈 발행 없음.
 
 ## 2026-11-27 — vehicle-journal: 추세 차트 오버레이 스크롤 추적 및 연도별 보험·세금 X축 적용
 
@@ -393,7 +399,7 @@
   - `custom_components/carrot_ha/frontend/carrot-journal-design.js`: `@media (min-width:761px)`에서 `dialog#recordDialog:is([data-mode=trip],[data-mode=accident])` 폭을 `min(540px, calc(100vw - 48px))`, 높이 `auto`, `.entry-split`을 `display: block`으로 조정.
   - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: `formFields()`, `openRecord()`, `saveRecord()`에서 `accident`의 `recordLocationField` 노출·`renderLocation()` 호출·`payload.location` 전송을 제외.
 - 검증: `.preview/trends-fuel-cost/` 브라우저 데스크톱(`1280×800`)·모바일(`390×844`)에서 `주행 기록`(`540×688`, 위치 숨김), `사고 기록`(`540×688`, 위치 숨김), `주유 기록`(`1060×680`, 2열 지도 유지), 콘솔 오류 0건, 오버플로우 없음 확인. `node --check` 2개 JS 파일 및 `git diff --check` 통과.
-- 배포 상태: `main` 푸시 후 HA 서버(`192.168.0.140`) 기존 2개 JS 파일(`1ea39a4`) 해시 확인 및 `/config/carrot_ha/deployment-backups/` 백업 후 직접 반영·SHA-256 일치 검증 예정. 사용자 HA Core 재시작 대기.
+- 배포 상태: `main` 푸시 후 HA 서버 기존 2개 JS 파일(`1ea39a4`) 해시 확인 및 `/config/carrot_ha/deployment-backups/` 백업 후 직접 반영·SHA-256 일치 검증 예정. 사용자 HA Core 재시작 대기.
 
 ## 2026-11-25 — vehicle-journal: 추세 탭 [꺾은선 | 막대] 토글 및 시간순 막대·균일 두께 꺾은선 구현
 
@@ -404,7 +410,7 @@
   - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: `getTrendChartMode()`/`setTrendChartMode()`/`updateTrendChartToggle()`(`localStorage` 키 `carrot_journal_trend_chart_mode`, 기본 `'line'`), 균일 `2.2px` `vector-effect="non-scaling-stroke"` 기반 `generateTrendLineChartHtml()`, 시간순 막대 정렬(`1일→31일`/`1월→12월`, `최고 <값>`) 구현 및 `.trend-chart-axis-labels` 중복/안내 문구 제거.
   - `vehicle-journal/tests/browser-check.cjs`: 막대/꺾은선 모드 전환 후 `.trend-hit` 검사 수행하도록 갱신.
 - 검증: `.preview/trends-fuel-cost/` 브라우저에서 기본 `꺾은선` 활성화·`2.2px` 균일 선 두께·`막대` 전환·새로고침 후 클라이언트 설정 유지·`390px` 모바일 레이아웃·콘솔 오류 0건 확인. `node --check` 2개 JS 파일 및 `git diff --check` 통과. (`browser-check.cjs` Playwright 실행은 로컬 미수행.)
-- 배포 상태: `1ea39a4` `main` 푸시 후 HA 서버(`192.168.0.140`) 기존 3개 파일의 부모 커밋(`e276655`) 해시 일치 확인 및 `/config/carrot_ha/deployment-backups/df15dc4-trends-ui` 백업(원본 3파일·`manifest.json`·`rollback.sh`·`deployment.json`) 후 직접 반영 완료. 설치 SHA-256(`efficiency.py` `bdf8933d...`, `carrot-journal-design.js` `7a946b14...`, `carrot-vehicle-journal.js` `215be771...`)이 `1ea39a4`와 일치하며 `py_compile` 통과. 사용자 HA Core 재시작(Python 적용 및 최상위 패널 해시 URL 갱신) 후 실제 화면·동작 확인 대기. 태그·릴리즈 발행 없음.
+- 배포 상태: `1ea39a4` `main` 푸시 후 HA 서버 기존 3개 파일의 부모 커밋(`e276655`) 해시 일치 확인 및 `/config/carrot_ha/deployment-backups/df15dc4-trends-ui` 백업(원본 3파일·`manifest.json`·`rollback.sh`·`deployment.json`) 후 직접 반영 완료. 설치 SHA-256(`efficiency.py` `bdf8933d...`, `carrot-journal-design.js` `7a946b14...`, `carrot-vehicle-journal.js` `215be771...`)이 `1ea39a4`와 일치하며 `py_compile` 통과. 사용자 HA Core 재시작(Python 적용 및 최상위 패널 해시 URL 갱신) 후 실제 화면·동작 확인 대기. 태그·릴리즈 발행 없음.
 
 ## 2026-11-25 — vehicle-journal: 추세 카드 1줄 우상단 KPI · 직선 추세 화살표 · 단가/주행거리 명칭 개선
 
@@ -415,7 +421,7 @@
   - `custom_components/carrot_ha/frontend/carrot-vehicle-journal.js`: `trendArrowGraphic()` 직선 대각선/수평 SVG 화살표(배경·테두리 없음) 및 `formatTrendKpi()`(소수점 1자리 또는 천 단위 쉼표 정수) 구현, `renderTrendCard()`에서 `›`와 요약 문장 제거(데이터 수집 중 사유만 유지), `원/kWh`·`원/L`·`계기판 총 주행거리`·조건부 `수동 구간 주행거리` 반영.
   - `vehicle-journal/tests/browser-check.cjs`: 새 KPI 헤더·화살표·제거된 `›` 검증으로 갱신.
 - 검증: `.preview/trends-fuel-cost/` 브라우저에서 내연기관(2026-10 데스크톱/390px 모바일, `계기판 총 주행거리` `2,961 km`, `주유 단가` `1,813 원/L`, `수동 구간 주행거리` 숨김)과 전기차 `ID.4`(2026-11, `충전 단가` `314 원/kWh`, `km당 평균 주행요금` `61 원/km`) 렌더링, 콘솔 오류 0건, 오버플로우 없음 확인. `node --check`, `py_compile`, `test_station_backup.py`(11건 통과), `git diff --check` 통과. (`browser-check.cjs` Playwright 실행은 로컬 미수행.)
-- 배포 상태: `1ea39a4` `main` 푸시 후 HA 서버(`192.168.0.140`) 기존 3개 파일의 부모 커밋(`e276655`) 해시 일치 확인 및 `/config/carrot_ha/deployment-backups/df15dc4-trends-ui` 백업(원본 3파일·`manifest.json`·`rollback.sh`·`deployment.json`) 후 직접 반영 완료. 설치 SHA-256(`efficiency.py` `bdf8933d...`, `carrot-journal-design.js` `7a946b14...`, `carrot-vehicle-journal.js` `215be771...`)이 `1ea39a4`와 일치하며 `py_compile` 통과. 사용자 HA Core 재시작(Python 적용 및 최상위 패널 해시 URL 갱신) 후 실제 화면·동작 확인 대기. 태그·릴리즈 발행 없음.
+- 배포 상태: `1ea39a4` `main` 푸시 후 HA 서버 기존 3개 파일의 부모 커밋(`e276655`) 해시 일치 확인 및 `/config/carrot_ha/deployment-backups/df15dc4-trends-ui` 백업(원본 3파일·`manifest.json`·`rollback.sh`·`deployment.json`) 후 직접 반영 완료. 설치 SHA-256(`efficiency.py` `bdf8933d...`, `carrot-journal-design.js` `7a946b14...`, `carrot-vehicle-journal.js` `215be771...`)이 `1ea39a4`와 일치하며 `py_compile` 통과. 사용자 HA Core 재시작(Python 적용 및 최상위 패널 해시 URL 갱신) 후 실제 화면·동작 확인 대기. 태그·릴리즈 발행 없음.
 
 ## 2026-11-25 — vehicle-journal: 내연기관 평균연비 · 공통 km당 주행요금 추세 카드 및 분할 주유 연비 보완
 
@@ -478,7 +484,7 @@
   - `carrot-vehicle-journal.js`: 사이드바 SVG 아이콘 추가, `차량 관리` 2열 컴팩트 카드(유종 아이콘 배지, `기기 연결`/`수동 기록` 배지 제거, 인라인 이름·유종 수정 드로어, 기본 차량 지정), `백업 · 복구` 카드화 및 포맷된 복원 검증 배너·차량 필터링 가능한 NAS `백업 목록` 드로어 구현, `API 연결` 상태 배지 및 인라인 눈 아이콘 토글 적용. 기존 `백업 상태` 탭은 유지.
   - `carrot-charge-tariffs.js`: 기존 `기본 충전 단가`·`즐겨찾기 충전 단가` UI를 유지한 채 상단에 `충전 · 주유 장소 자동 선택`(`#automaticLocations`) 스위치 카드를 배치하고 `nas/config` 저장과 연동.
 - 검증: `node --check` 3개 JS 파일 구문 통과, `vehicle-journal/review-settings-ui.html`에서 `mockHass` 기반 데스크톱/모바일(`390px` iframe) 동작 확인. Mac Python 3.9 환경(`PIL`/Python 3.10 `tempfile` 옵션 미지원) 및 Playwright 미설치로 `unittest`(144건 중 14건 환경 오류)와 `vehicle-management.cjs`는 로컬 미완료.
-- 배포: `main` 커밋·푸시 후 HA `hassio@192.168.0.140` 기존 3개 JS 파일 SHA-256 일치 확인 및 `/config/carrot_ha/deployment-backups/` 백업 후 직접 반영 예정.
+- 배포: `main` 커밋·푸시 후 HA 서버 기존 3개 JS 파일 SHA-256 일치 확인 및 `/config/carrot_ha/deployment-backups/` 백업 후 직접 반영 예정.
 
 ## 2026-11-18 — 저장 성능 개선 5633c73 HA 직접 반영
 
@@ -1455,7 +1461,7 @@
 ## 2026-10-26 — 저장소 위치 이동 및 여러 Mac 작업·시작 점검 규칙 문서화
 
 - 이유: 저장소가 iCloud 동기화 대상인 `~/Documents`에 있어 git 작업 중 `이름 2.js`·`api 2.py`·`CHANGELOG 2.md` 충돌 복사본이 생겼고(9월 19일의 `carrot-trip-days 2.js`도 확인), 같은 날 GitHub Desktop pull이 `driving-logs/` 충돌로 병합을 미완료로 남겨 303개 파일이 스테이징된 상태가 됐다.
-- 변경: 저장소를 `~/Documents/carrot-ha`에서 `~/Developer/carrot-ha`로 `mv` 이동했다(새로 클론하지 않음). 이동 전 `git bundle`로 `~/carrot-ha-backup.bundle`에 백업했다. 루트 `AGENTS.md`에 저장소 위치·여러 Mac 작업 순서·에이전트 시작 점검·이동 절차를 추가하고, 차계부 지침 2곳(`vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`)에 프리뷰 선행 규칙 보강과 HA 반영 전 해시 확인을 추가했다. `vehicle-journal/deployment.md`와 일회성 스크립트 `patch_dashboard.js`·`replace_charge_cards.js`의 옛 절대 경로를 갱신했다.
+- 변경: 저장소를 동기화되지 않는 폴더로 `mv` 이동했다(새로 클론하지 않음). 이동 전 `git bundle`로 백업했다. 루트 `AGENTS.md`에 저장소 위치·여러 Mac 작업 순서·에이전트 시작 점검·이동 절차를 추가하고, 차계부 지침 2곳(`vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`)에 프리뷰 선행 규칙 보강과 HA 반영 전 해시 확인을 추가했다. `vehicle-journal/deployment.md`와 일회성 스크립트 `patch_dashboard.js`·`replace_charge_cards.js`의 옛 절대 경로를 갱신했다.
 - 검증: 이동 후 `git status`/`git fsck --connectivity-only`, 브랜치 9개(로컬 전용 4개 포함)와 스태시 1개 보존, git에 없는 `cloudflare/wrangler.json`·`.preview/` 존재, 새 위치가 iCloud 동기화 폴더 밖임을 확인했다.
 - 미확인/후속: 두 번째 Mac의 클론·SSH 키·HA 키 등록은 사용자 작업이다. GitHub Desktop 저장소 경로와 Claude Code 프로젝트 경로는 새 위치로 다시 지정해야 한다. 추적되지 않은 `… 2.js` 복사본 4개는 삭제하지 않고 남겼다. 로컬 전용 브랜치 4개는 푸시하지 않았다.
 - 배포 상태: 문서·경로 변경만이며 HA·Comma 반영, 릴리즈 없음.
@@ -1678,7 +1684,7 @@
 - 검증 및 배포 상태:
   * Node.js 구문 검사(`node --check`) 통과.
   * 차계부 단위 테스트(`python -m unittest vehicle-journal.tests.test_journal.JournalTests.test_maintenance_twenty_five_photos`, `test_photo_limit_cleans_failed_file`, `test_schema_packaging_identity`) 모두 통과 (OK).
-  * HA 서버(`hassio@192.168.0.140`)의 실제 차량 SQLite DB 2개(`01M23RJD5A9H29TRSYCXV4HJ80.sqlite3`, `journal-d5ec9e6c-15ca-4521-a153-97504a955997.sqlite3`)에 25장 허용 트리거 DDL 즉시 적용 및 쿼리 검증 완료.
+  * HA 서버의 실제 차량 SQLite DB 2개(`<entry_id>.sqlite3`, `journal-<id>.sqlite3`)에 25장 허용 트리거 DDL 즉시 적용 및 쿼리 검증 완료.
   * SSH 파이프 전송을 통해 HA 서버의 해당 파일들 직접 배포 완료 및 원격 SHA-256 일치 확인:
     - `carrot-vehicle-journal.js`: `bc43ec04646e...`
     - `carrot-journal-design.js`: `8debeab17d75...`
@@ -1719,7 +1725,7 @@
 - 검증 및 배포 상태:
   * Node.js 구문 검사(`node --check`) 4개 파일 통과.
   * DB 스키마 유효성 검사(`python vehicle-journal/schema/validate_schema.py`) 9/9건 통과.
-  * HA 서버(`hassio@192.168.0.140`) 백업 생성: `/config/carrot_ha/deployment-backups/journal-ui-layout-20261023_040500/`
+  * HA 서버 백업 생성: `/config/carrot_ha/deployment-backups/journal-ui-layout-20261023_040500/`
   * SSH/SCP를 통해 HA 서버의 `/config/custom_components/carrot_ha/frontend/` 경로로 3개 파일 직접 배포 완료.
   * 최신 SHA-256 검증 결과 (로컬과 원격 서버 100% 일치):
     - `carrot-vehicle-journal.js`: `ff0f319f80c63c49e363a39e4f168cd51ae3c8e4ea2eeee143e79ea39eeed87b`
@@ -1736,7 +1742,7 @@
   1. `custom_components/carrot_ha/battery_history.py`:
      - 인과율 위반 미래 타임스탬프 차단: 수신 시각보다 5분 이상 앞선 측정 시각(`t > obs_dt.timestamp() + 300`) 또는 현재 시각 초과(`t > now.timestamp()`) 샘플을 엄격히 제외하도록 가드 추가.
      - 측정 시각(`t`) 기준 시계열 정렬: DB 쿼리 결과(수신 시각 순)를 실제 측정 시각(`t`) 기준으로 선별 및 정렬(`valid_samples.sort(key=lambda s: s[0])`)한 후 시간 간격을 누적하도록 개선하여, 시계 왜곡이나 네트워크 지연 도착으로 인한 `previous` 포이즈닝 원천 차단.
-- 검증 및 배포 상태: 실제 HA SQLite DB(10,222건 상태 이벤트) 대상 단위 테스트 및 시뮬레이션 완료. 누락되었던 10/11(4.1%), 10/12(47.2%), 10/13(34.0%), 10/14(42.1%), 10/15(0.2%), 10/16(20.6%), 10/17(15.3%) 전체 배터리 사용량이 100% 정상 복구됨을 검증. SSH/SCP를 통해 HA 서버(`hassio@192.168.0.140`)의 `/config/custom_components/carrot_ha/battery_history.py`에 직접 배포 완료.
+- 검증 및 배포 상태: 실제 HA SQLite DB(10,222건 상태 이벤트) 대상 단위 테스트 및 시뮬레이션 완료. 누락되었던 10/11(4.1%), 10/12(47.2%), 10/13(34.0%), 10/14(42.1%), 10/15(0.2%), 10/16(20.6%), 10/17(15.3%) 전체 배터리 사용량이 100% 정상 복구됨을 검증. SSH/SCP를 통해 HA 서버의 `/config/custom_components/carrot_ha/battery_history.py`에 직접 배포 완료.
   - HA 백업 경로: `/config/carrot_ha/deployment-backups/battery-history-fix-20261017_232638/`
   - SHA-256 일치 확인: `9f36e763f1040f723890da434167160038857faaaf2df9c5db6a2e12fbf543f7`
   - 사용자 HA 재시작 후 적용됨. GitHub 릴리즈/태그는 정책에 따라 발행하지 않음.
@@ -1748,7 +1754,7 @@
   1. 플로팅 버블 위치 전 기종 대응: `top: max(72px, calc(env(safe-area-inset-top, 0px) + 64px));`로 다이나믹 아일랜드/노치 영역과 겹치지 않도록 충분한 여유 공간 확보.
   2. 순수 CSS 회전 빔 적용: CSS Houdini `@property`를 완전히 제거하고, `.tabs`는 정적(stationary)으로 유지하면서 가상 요소 `::before`에만 `transform: rotate(360deg)`를 적용해 상단바 전체가 도는 버그 방지 및 iOS WebKit Safari 100% 하드웨어 가속 회전 지원.
   3. 스크롤 아웃 정밀 감지 및 Observer 재연결: `rect.bottom <= 10` 기준으로 탭 바가 완전히 화면 상단 밖으로 사라졌을 때만 플로팅 버블이 나타나도록 보정하고, `updateView()` / `renderContent()` 시 detached된 노드를 다시 감지하도록 재연결 로직 보강.
-- 검증 및 배포 상태: Node 단위 테스트(12건) 통과. SSH/SCP를 통해 HA 서버(`hassio@192.168.0.140`)의 `/config/custom_components/carrot_ha/frontend/` 경로로 직접 배포 완료.
+- 검증 및 배포 상태: Node 단위 테스트(12건) 통과. SSH/SCP를 통해 HA 서버의 `/config/custom_components/carrot_ha/frontend/` 경로로 직접 배포 완료.
   - 최신 SHA-256 검증 결과 (로컬과 원격 100% 일치):
     * `carrot-vehicle-journal.js`: `f627cec45fb84468ec65613ae0b765fec0f1eca80bd0cafb82617bf527f5bed7`
     * `carrot-dashboard-ko.js`: `56c7c53aa5c18b355c1db23906a0059821ca407013918187ca0a81981fa4c103`
@@ -1766,7 +1772,7 @@
      - `IntersectionObserver`를 활용하여 `.tabs`가 화면 밖으로 스크롤 아웃될 때만 버블이 부드럽게 노출되는 감지 로직 구현.
      - `load()` 시작 시 `data-loading="true"` 설정 및 완료 시 제거.
   2. 접근성: `prefers-reduced-motion: reduce` 지원으로 모션 최소화 환경에서 애니메이션 비활성화.
-- 검증 및 배포 상태: Node 단위 테스트(12건) 통과. 사용자 지시(태그/릴리즈 없이 HA 직접 반영)에 따라 SSH/SCP를 통해 HA 서버(`hassio@192.168.0.140`)의 `/config/custom_components/carrot_ha/frontend/` 경로로 직접 동기화 완료.
+- 검증 및 배포 상태: Node 단위 테스트(12건) 통과. 사용자 지시(태그/릴리즈 없이 HA 직접 반영)에 따라 SSH/SCP를 통해 HA 서버의 `/config/custom_components/carrot_ha/frontend/` 경로로 직접 동기화 완료.
   - HA 백업 디렉터리: `/config/carrot_ha/deployment-backups/loading-indicators-42489a3/`
   - SHA-256 검증 결과 (로컬과 원격 100% 일치):
     * `carrot-vehicle-journal.js`: `f330ea7868a161ef678a6ff1f65f82e8da2e559e2ec565f64412d322e6459c46`
@@ -2225,7 +2231,7 @@
 - 검증:
   - `node --check` 구문 검사 통과.
   - `test_backup_status_ui.cjs` 자동화 테스트 통과.
-- 배포: Git 커밋 및 main 푸시, HA 서버 직접 동기화(`hassio@192.168.0.140:22`) 및 SHA-256 검증 완료.
+- 배포: Git 커밋 및 main 푸시, HA 서버 직접 동기화 및 SHA-256 검증 완료.
 
 ## 2026-10-13 — 차계부 설정 모바일 최적화(상단 탭 전환·가로 스크롤 제거) 및 백업 일시 한국어 포맷(~월 ~일 ~시 ~분) 개편
 
@@ -2249,7 +2255,7 @@
 - 검증:
   - `node --check` 구문 검사 통과 (`carrot-vehicle-journal.js`, `carrot-journal-design.js`).
   - `test_backup_status_ui.cjs` 자동화 테스트 전체(4개 케이스) 통과.
-- 배포: Git 커밋 및 main 푸시, HA 서버 직접 동기화(`hassio@192.168.0.140:22`) 및 SHA-256 검증 완료.
+- 배포: Git 커밋 및 main 푸시, HA 서버 직접 동기화 및 SHA-256 검증 완료.
 
 ## 2026-10-13 — 차계부 설정 'Synology · HA 백업 상태' 탭 UI 개편 및 고도화
 
@@ -2868,8 +2874,8 @@
   - `custom_components/carrot_ha/frontend/carrot-journal-panel-runtime.js`
   - `vehicle-journal/CHANGELOG.md`
 - 검증 및 배포 상태:
-  - HA 실서버(`192.168.0.140`)에 SSH `sudo tee`로 직접 배포 완료 및 `carrot-journal-panel-runtime.js` SHA-256 해시(`af7541eb...`) 일치 확인 완료.
-  - HTTP 정적 서빙 엔드포인트(`http://192.168.0.140:8123/carrot_ha_static/...`) 최신 수정본 응답 확인 완료.
+  - HA 실서버(`<HA 주소>`)에 SSH `sudo tee`로 직접 배포 완료 및 `carrot-journal-panel-runtime.js` SHA-256 해시(`af7541eb...`) 일치 확인 완료.
+  - HTTP 정적 서빙 엔드포인트(`http://<HA 주소>:8123/carrot_ha_static/...`) 최신 수정본 응답 확인 완료.
 
 ## 2026-10-07 — 추세 탭 렌더링 중단 버그 수정 (레거시 에너지 통계 null 참조 해소)
 
@@ -2887,8 +2893,8 @@
   - `vehicle-journal/CHANGELOG.md`
 - 검증 및 배포 상태:
   - Python 유닛 테스트 310개 전수 통과 (`OK, skipped=4`).
-  - HA 실서버(`192.168.0.140`)에 SSH `sudo tee`로 직접 배포 완료 및 `carrot-vehicle-journal.js` SHA-256 해시(`14bf2333...`) 일치 확인 완료.
-  - HTTP 정적 서빙 엔드포인트(`http://192.168.0.140:8123/carrot_ha_static/...`) 최신 수정본 응답 확인 완료.
+  - HA 실서버(`<HA 주소>`)에 SSH `sudo tee`로 직접 배포 완료 및 `carrot-vehicle-journal.js` SHA-256 해시(`14bf2333...`) 일치 확인 완료.
+  - HTTP 정적 서빙 엔드포인트(`http://<HA 주소>:8123/carrot_ha_static/...`) 최신 수정본 응답 확인 완료.
 
 ## 2026-10-07 — 주행&에너지 탭 '추세' 개편, Apple Health 스타일 2열 추세 대시보드 및 폰트 왜곡 해소
 
@@ -2931,7 +2937,7 @@
 - 검증 및 배포 상태:
   - Headless Chrome을 통해 모바일(402px) 및 데스크톱(1400px) 추세 탭, 2열 레이아웃, 예외 규칙, 글자 눌림 해소 렌더링 검증 완료.
   - Python 유닛 테스트 310개 전수 통과 (`OK, skipped=4`).
-  - HA 실서버(`192.168.0.140`)에 SSH `sudo tee`로 직접 배포 완료 및 2개 파일(`carrot-vehicle-journal.js`, `carrot-journal-design.js`) SHA-256 해시 일치 확인 완료.
+  - HA 실서버(`<HA 주소>`)에 SSH `sudo tee`로 직접 배포 완료 및 2개 파일(`carrot-vehicle-journal.js`, `carrot-journal-design.js`) SHA-256 해시 일치 확인 완료.
 
 ## 2026-10-07 — 상세 기록 사진 썸네일 프리뷰, 라이트박스 확대 뷰어 및 관리 열 액션 버튼 배열
 
@@ -2959,7 +2965,7 @@
 - 검증 및 배포 상태:
   - Headless Chrome을 통해 모바일(402px) 및 데스크톱(1400px) 상세 기록 탭 썸네일/버튼 렌더링 검증 완료.
   - 라이트박스 뷰어 모달(사진 확대, 네비게이션 버튼, 캡션) 렌더링 검증 완료.
-  - HA 실서버(`192.168.0.140`)에 SSH `sudo tee`로 직접 배포 완료 및 2개 파일(`carrot-vehicle-journal.js`, `carrot-journal-design.js`) SHA-256 해시 일치 확인 완료.
+  - HA 실서버(`<HA 주소>`)에 SSH `sudo tee`로 직접 배포 완료 및 2개 파일(`carrot-vehicle-journal.js`, `carrot-journal-design.js`) SHA-256 해시 일치 확인 완료.
 
 ## 2026-10-07 — 모바일 탭 균등 분할, 최근 기록 카드 높이 고정, 도넛 시인성 및 상세 기록보기 버튼 정렬
 
@@ -2986,8 +2992,8 @@
   - `vehicle-journal/CHANGELOG.md`
 - 검증 및 배포 상태:
   - Headless Chrome 뷰포트(402x1400 및 1280x900) 렌더링 검증 완료.
-  - HA 실서버(`192.168.0.140`)에 SSH `sudo tee`로 직접 배포 완료 및 2개 파일(`carrot-journal-design.js`, `carrot-vehicle-journal.js`) SHA-256 해시 일치 확인 완료.
-  - HTTP 정적 서빙 엔드포인트(`http://192.168.0.140:8123/carrot_ha_static/...`) 최신 버전(`journal-20261007-mobile-align-1`) 응답 검증 완료.
+  - HA 실서버(`<HA 주소>`)에 SSH `sudo tee`로 직접 배포 완료 및 2개 파일(`carrot-journal-design.js`, `carrot-vehicle-journal.js`) SHA-256 해시 일치 확인 완료.
+  - HTTP 정적 서빙 엔드포인트(`http://<HA 주소>:8123/carrot_ha_static/...`) 최신 버전(`journal-20261007-mobile-align-1`) 응답 검증 완료.
 
 ## 2026-10-07 — 고정 로더의 main 및 HA 배포 확인
 
@@ -3097,7 +3103,7 @@
   - `vehicle-journal/CHANGELOG.md`
 - 검증 및 배포:
   - JS 문법 검사(`node --check`) 및 Python 300 tests 전체 통과.
-  - HA 실서버(`192.168.0.140`)에 SSH `sudo tee` 직접 배포 완료 및 파일 SHA-256 일치 확인.
+  - HA 실서버(`<HA 주소>`)에 SSH `sudo tee` 직접 배포 완료 및 파일 SHA-256 일치 확인.
   - HA HTTP 정적 엔드포인트 응답 검증 완료 (브랜드 삭제, 타이틀 `차계부`, 탭 `상세 기록`, 버튼 `상세 기록보기 →` 확인).
 
 ## 2026-10-07 — 지출 비교 바 차트 비율 복원 및 상단 카드 높이 균형 최적화
@@ -3119,7 +3125,7 @@
   - `vehicle-journal/CHANGELOG.md`
 - 검증 및 배포:
   - Headless Chrome 데스크톱(1280px) 렌더링 검증 완료.
-  - HA 실서버(`192.168.0.140`)에 SSH 직접 배포 및 3개 파일 SHA-256 일치 확인 완료.
+  - HA 실서버(`<HA 주소>`)에 SSH 직접 배포 및 3개 파일 SHA-256 일치 확인 완료.
 
 ## 2026-10-07 — 사진 수정의 main 및 HA 반영 확인
 
@@ -3166,8 +3172,8 @@
   - `vehicle-journal/CHANGELOG.md`
 - 검증 및 배포:
   - Headless Chrome 측정 검증 완료: 1행 카드 높이 451px ➔ 298px 압축, 버튼 하단 여백 230px ➔ 15px 축소 확인.
-  - HA 서버(`192.168.0.140`)에 SSH `sudo tee`로 실배포 완료 및 4개 파일 SHA-256 해시 일치 확인 완료.
-  - HTTP 정적 서빙 엔드포인트(`http://192.168.0.140:8123/carrot_ha_static/...`) 응답 검증 완료.
+  - HA 서버에 SSH `sudo tee`로 실배포 완료 및 4개 파일 SHA-256 해시 일치 확인 완료.
+  - HTTP 정적 서빙 엔드포인트(`http://<HA 주소>:8123/carrot_ha_static/...`) 응답 검증 완료.
 
 ## 2026-10-07 — 사진 자동 압축과 선택 취소
 

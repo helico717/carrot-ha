@@ -9,7 +9,7 @@
 
 ## 1. 수정·검증·커밋·푸시
 
-저장소는 iCloud 동기화 폴더 밖의 로컬 클론(이 Mac은 `~/Developer/carrot-ha`)이고,
+저장소는 iCloud 동기화 폴더 밖의 로컬 클론이고,
 작업 브랜치는 `main`이다. 여러 Mac 작업 순서와 병합 점검은 루트 [AGENTS.md](../AGENTS.md)를 따른다.
 
 ```bash
@@ -49,8 +49,8 @@ git ls-remote origin refs/heads/main
 
 ## 2. 커밋 코드를 HA에 직접 반영
 
-사용자가 이 차계부 작업에 SSH 직접 반영을 허용했다. HA 주소는
-`hassio@192.168.0.140:22`, 이 Mac의 키는 `~/.ssh/id_ed25519`다.
+사용자가 이 차계부 작업에 SSH 직접 반영을 허용했다. HA 주소(`$HA_SSH`)와
+키 파일(`$HA_SSH_KEY`)은 저장소 맨 위의 `AGENTS.local.md`에서 확인한다.
 WireGuard VPN 또는 집 LAN 연결이 필요하다. 개인키·토큰은 출력하지 않는다.
 이 권한은 **HA**용이며 Comma SSH 소스 편집에는 적용되지 않는다.
 
@@ -59,7 +59,7 @@ WireGuard VPN 또는 집 LAN 연결이 필요하다. 개인키·토큰은 출력
 
 ```bash
 ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
-  -i ~/.ssh/id_ed25519 hassio@192.168.0.140 'echo SSH_OK'
+  -i "$HA_SSH_KEY" "$HA_SSH" 'echo SSH_OK'
 
 journal_commit=$(git rev-parse HEAD)
 journal_file=custom_components/carrot_ha/frontend/carrot-vehicle-journal.js
@@ -68,7 +68,7 @@ git show "$journal_commit:$journal_file" > "$journal_payload"
 shasum -a 256 "$journal_payload"
 
 ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
-  -i ~/.ssh/id_ed25519 hassio@192.168.0.140 \
+  -i "$HA_SSH_KEY" "$HA_SSH" \
   "sudo mkdir -p /config/carrot_ha/deployment-backups/$journal_commit && \
    sudo cp -n /config/$journal_file /config/carrot_ha/deployment-backups/$journal_commit/carrot-vehicle-journal.js && \
    sudo tee /config/$journal_file.deploy-tmp >/dev/null && \

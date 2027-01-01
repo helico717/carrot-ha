@@ -25,7 +25,7 @@ queries or a ~~Worker~~ migration.
 
 ## Read-only evidence and recovery
 
-01M20PX3RFCPQMVYWXQ6GCKZKX.sqlite3 contains only six September 8 test events;
+`<예전 entry_id>.sqlite3` contains only six September 8 test events;
 it does not explain the current screenshot. The other attached archive contains
 150 trips and 26,957 state events. Fresh derivation without retained evidence
 increases validated energy from 67 to 70 trips; the three recovered trips are:

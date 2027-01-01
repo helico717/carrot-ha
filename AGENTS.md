@@ -18,19 +18,26 @@
 
 ---
 
+## 내 환경 정보는 `AGENTS.local.md`에 둔다 — 2027-01-01
+
+- 저장소 맨 위에 `AGENTS.local.md`가 있으면 작업 전에 먼저 읽는다. HA 접속 주소, 키 파일 위치, 기록 파일 ID, 저장소 위치처럼 사용자 환경에만 맞는 값이 들어 있다.
+- 이 파일은 `.gitignore`에 등록되어 있다. 커밋하지 않고, 값을 공개 문서·변경 기록에 옮겨 적지 않는다. 공개 문서에는 "HA 서버", `$HA_SSH`, `$HA_SSH_KEY`, `<entry_id>`처럼 쓴다.
+- 파일이 없으면 값을 추측하지 말고 사용자에게 묻는다.
+
 ## 개인정보를 넣지 않는다 — 2027-01-01 (필수)
 
 이 저장소는 공개되어 있고 불특정 다수가 사용한다. 한 번 푸시한 내용은 파일을 고쳐도 과거 커밋에 남는다.
 
-- **넣지 않는 것:** 이메일·실명·계정 번호, 집 HA의 외부 접속 주소, 실제 주소·동네·아파트·방문한 장소와 좌표, 실제 주행거리·결제 금액·충전 시각, 영수증·카드·승인 번호, 차량 번호, 개인 폴더 경로(`C:\Users\이름`), 비밀번호·토큰·키, 실제 기록이 보이는 화면 캡처, DB·로그·영상.
+- **넣지 않는 것:** 이메일·실명·계정 번호, 집 HA와 콤마의 접속 주소(외부·내부 모두)와 계정, SSH 키 파일 위치, 실제 기록 파일 ID, 내 컴퓨터의 저장소 위치, 실제 주소·동네·아파트·방문한 장소와 좌표, 실제 주행거리·결제 금액·충전 시각, 영수증·카드·승인 번호, 차량 번호, 개인 폴더 경로(`C:\Users\이름`), 비밀번호·토큰·키, 실제 기록이 보이는 화면 캡처, DB·로그·영상.
 - **적용 범위:** 코드와 주석, 입력 예시, 시험, 데모, 프리뷰, 문서, 변경 기록, 커밋 메시지, 릴리즈 노트, 이슈. "실제 데이터로 확인함"까지만 쓰고 그 값은 옮겨 적지 않는다.
 - **예시 값:** 지어낸 이름(한빛마을2단지, 새솔주유소, 가람시)과 서울의 공개 명소 좌표를 쓴다.
 - **한 사람이나 차 한 대만을 위한 기능**은 저장소에 넣지 않고 HA 설정 파일로 둔다.
 - 도구가 만든 파일(`.wrangler/`, 캐시, 로그)은 `.gitignore`에 먼저 넣는다.
 - **커밋 전 확인:** `git diff --cached`를 읽고 위 항목이 없는지 본다. 아래 결과가 비어 있어야 한다.
   ```bash
-  git diff --cached -U0 | grep -E '^\+' | grep -nEi '@(gmail|naver|daum|kakao)\.|users[\\/][a-z0-9]+[\\/]|PRIVATE KEY-----[A-Za-z0-9]|gh[pousr]_[A-Za-z0-9]{20}|(^|[^0-9.])3[3-8]\.[0-9]{4,}[^0-9]{1,30}12[4-9]\.[0-9]{4,}'
+  git diff --cached -U0 | grep -E '^\+' | sed -E 's/192\.168\.(43\.1|0\.50)([^0-9]|$)//g' | grep -nEi '192\.168\.[0-9]+\.[0-9]+|(^|[^0-9a-z])01[a-hjkmnp-tv-z0-9]{24}([^0-9a-z]|$)|@(gmail|naver|daum|kakao)\.|users[\\/][a-z0-9]+[\\/]|PRIVATE KEY-----[A-Za-z0-9]|gh[pousr]_[A-Za-z0-9]{20}|(^|[^0-9.])3[3-8]\.[0-9]{4,}[^0-9]{1,30}12[4-9]\.[0-9]{4,}'
   ```
+  콤마 핫스팟 기본 주소 `192.168.43.1`과 예시 주소 `192.168.0.50`은 써도 된다.
 - 이미 푸시했다면 숨기지 말고 사용자에게 바로 알린다. 과거 기록을 다시 쓰고 강제 푸시하는 일은 승인을 받은 뒤에만 한다.
 
 ## 주행 로그 작업 기록 — 2026-10-14
@@ -45,7 +52,7 @@ HA 등록부·로그 프론트엔드와 openpilot의 로그 동기화 연결부�
 ## 저장소 위치·여러 Mac 작업·작업 시작 점검 — 2026-10-26
 
 - **저장소는 iCloud가 동기화하는 폴더(`~/Desktop`, `~/Documents`, iCloud Drive) 밖에 둔다.**
-  이 Mac의 위치는 `~/Developer/carrot-ha`이다. iCloud가 git이 파일을 바꾸는 순간을
+  iCloud가 git이 파일을 바꾸는 순간을
   충돌로 오인해 `이름 2.js`, `api 2.py` 같은 복사본을 만든 사례가 있다. 에이전트는 이런
   추적되지 않은 `이름 2.확장자` 파일을 발견하면 임의로 삭제·커밋하지 말고 사용자에게 보고한다.
 - 다른 Mac에서도 같은 위치 규칙으로 각자 클론하고, 동기화는 GitHub로만 한다.
@@ -353,12 +360,11 @@ Current paths: `docs/CURRENT_CONNECTION_ARCHITECTURE.md`. Historical performance
 
 ### 접속 경로와 범위
 
-- 이 Mac에서 확인된 HA SSH 주소: `hassio@192.168.0.140`, 포트 22.
-- 기존 Mac 키: `~/.ssh/id_ed25519`. Advanced SSH & Web Terminal 앱의 authorized_keys에 이 Mac 공개키가 등록되어 있다. 개인키/비밀번호/HA 토큰을 출력하거나 문서·커밋에 넣지 않는다.
+- HA SSH 주소(`$HA_SSH`)와 키 파일(`$HA_SSH_KEY`)은 `AGENTS.local.md`에서 확인한다. 개인키/비밀번호/HA 토큰을 출력하거나 문서·커밋에 넣지 않는다.
 - 집 LAN 또는 사용자가 이미 구성한 VPN에서 주소가 연결돼야 한다. 연결 실패 시 주소/네트워크/인증을 구분하고 임의로 SSH 설정·키·방화벽을 변경하지 않는다.
 - 기본 연결 확인:
   ```bash
-  ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 -i ~/.ssh/id_ed25519 hassio@192.168.0.140 'echo SSH_OK; date -Iseconds'
+  ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 -i "$HA_SSH_KEY" "$HA_SSH" 'echo SSH_OK; date -Iseconds'
   ```
 - sandbox에서 `Operation not permitted`이면 같은 읽기 전용 명령을 네트워크 승인 경로로 실행한다. 이를 서버 인증 실패로 오인하지 않는다. 승인 거절 시 거절 이유를 보고하고 우회하지 않는다.
 - 이 경로는 **HA 서버 진단용**이다. Comma SSH 접근 또는 `/data/openpilot` 파일 수정의 허가가 아니다. HA 설치/재시작, 운영 DB 변경, 압축/복원/삭제, rsync·직접 파일 배포를 진단 요청만으로 실행하지 않는다. HA 반영 절차는 3절을 따른다.
@@ -366,7 +372,7 @@ Current paths: `docs/CURRENT_CONNECTION_ARCHITECTURE.md`. Historical performance
 ### 위치와 읽기 전용 DB 검사
 
 - 설치 코드: `/config/custom_components/carrot_ha/`; 버전은 manifest.json에서 확인.
-- archive: `/config/carrot_ha/<entry_id>.sqlite3`. 2026-10-04 활성 큰 DB는 `01M23RJD5A9H29TRSYCXV4HJ80.sqlite3`; 작은 예전 DB도 있으므로 파일 목록과 엔트리 매핑을 확인하고 이 ID를 영구 고정값으로 가정하지 않는다.
+- archive: `/config/carrot_ha/<entry_id>.sqlite3`. 활성 DB의 ID는 `AGENTS.local.md`를 참고한다. 작은 예전 DB도 있으므로 파일 목록과 엔트리 매핑을 확인하고 이 ID를 영구 고정값으로 가정하지 않는다.
 - 원격 Python3/sqlite3 사용 가능. Python은 `sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)` 및 `PRAGMA query_only=ON`으로 접속한다. 운영 파일에 VACUUM/UPDATE/DELETE/DDL을 실행하지 않는다.
 - 최근 상태는 kind='state'에 대해 observed DESC LIMIT으로 조회한다. 측정시각은 data.field_measured_at를 우선 확인한다. updated/observed 시각만으로 차량 CAN 신호가 신선하다고 판단하지 않는다.
 - 이벤트 body는 손실 없는 압축 wrapper일 수 있다. `json.loads(body)['data']`는 SQL용 projection일 수 있어 전체 원본과 동일하지 않다. 전체 원문 검증은 설치된 `archive_codec.py`의 loads/unpack을 사용한다(해당 파일만 importlib로 로드 가능). 일반 sqlite3에는 carrot_unpack SQL 함수가 자동 등록되지 않는다.

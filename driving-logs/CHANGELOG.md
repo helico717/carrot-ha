@@ -1,3 +1,7 @@
+## 2027-01-01 — 변경 기록에서 개인 환경 정보 제거
+
+- 내부 접속 주소와 실제 기록 파일 ID를 일반 표현으로 바꿈. 값은 Git에 올리지 않는 `AGENTS.local.md`에 둠. 코드 변경과 HA 반영 없음.
+
 ## 2027-01-01 — 로그 카드에 당겨서 새로고침 추가
 
 - 이유: 사용자 요청. 내 차·차계부와 같은 동작을 로그에서도 사용.
@@ -83,7 +87,7 @@
 ## 2027-01-01 — HA의 ID.4 기존 상세 로그 영구 삭제 (코드 변경 없음)
 
 - 이유: 새 로그 화면과 리플레이가 쓰지 않는 데이터. 사용자가 기간·용량·복구 불가를 안내받고 삭제를 승인.
-- 삭제: `/config/carrot_ha/driving-logs/01M23RJD5A9H29TRSYCXV4HJ80/` 전체. 2026-10-27~11-30 주행 311분(4.95GB)의 `rlog.zst`·`qcamera.ts`·`qcamera.mp4`, `qlog.zst` 2개, 목록 파일 2개. HA와 NAS 로그 폴더에 사본이 없어 되돌릴 수 없음.
+- 삭제: `/config/carrot_ha/driving-logs/<entry_id>/` 전체. 2026-10-27~11-30 주행 311분(4.95GB)의 `rlog.zst`·`qcamera.ts`·`qcamera.mp4`, `qlog.zst` 2개, 목록 파일 2개. HA와 NAS 로그 폴더에 사본이 없어 되돌릴 수 없음.
 - 삭제 전 확인: 설치된 코드에 이 폴더를 읽거나 쓰는 곳이 없음. 마지막 기록은 2026-12-31 16:10(16:12 재시작 전). 새 리플레이(2026-12-18~12-31)와 겹치는 구간 없음. 파일 종류와 수가 안내한 내용과 같을 때만 지움.
 - 삭제 후 확인: 리플레이 1,834분의 정보·HUD 파일이 모두 열리고 영상 파일도 모두 있음.
 - 남겨 둠: 다른 두 항목의 `index.json`, 예전 분석 결과(`driving-analysis/`), AI 설정(`ai-driving/`), `driving-log-transfer/`, `driving-logs-settings.json`.
@@ -579,7 +583,7 @@
 ## 2026-11-02 — 설치 준비 중 순정 shallow Git 차이 보완
 
 - 후보 45899f4 Linux CI41444994340 및 기본 브랜치 e45592a 자동 갱신 자체 검증41444999717 success 확인.
-- 사용자 기기 SSH 키 재등록 후 iq@192.168.0.237 직접 로그인 성공. 실제 런타임 .iqpilot은 저장소 내부 일반 디렉터리로 확인.
+- 사용자 기기 SSH 키 재등록 후 SSH 직접 로그인 성공. 실제 런타임 .iqpilot은 저장소 내부 일반 디렉터리로 확인.
 - 실행 중인 순정은 그대로 두고 /data/iq-ha-install에 Git 후보를 clone. vendor 준비의 --reference가 순정 shallow 저장소를 거절해 중단됨(소스 전환/설정 복원/재부팅 없음).
 - install_from_stock.py에 --prepare-vendor 추가: Git --no-local --depth 1 복제와 absorbgitdirs로 얕은 순정도 독립 보관, 외부 IQ 원본 URL 유지. 활성화 시에도 얕은 준비 폴더를 reference로 삼지 않고 독립 Git 복제. 실제 임시 shallow 저장소 회귀 시험 추가.
 - 상태: 보완 로컬 시험 후 새 후보/CI 준비. 서버·차량 실행 소스·인증 설정은 아직 미전환. 비공개 키트는 Git에 포함하지 않음.
@@ -851,7 +855,7 @@
   - Python 3.12 / 3.14 단위 테스트 48건(신규 `test_driving_logs_local.py` 7건 포함, 47 passed / 1 skipped) 통과. 33개 전 구간 순차 분석·캐시 재사용, 늦은 세그먼트 도착 시 완료 표시 방지 및 재분석, 주행 중/수신 중 대기 게이트, 외부 AI 호출 0회 검증.
   - Chromium 브라우저 테스트 7종(`driving-logs-ai-browser.cjs`, `driving-logs-explorer-browser.cjs`, `driving-logs-port-browser.cjs`, `driving-logs-settings-browser.cjs`, `driving-logs-v2-browser.cjs`, `driving-logs-renderer-browser.cjs`, 프리뷰 `verify.cjs`) 모두 PASS.
 - 배포 및 운영 검증 완료:
-  - Git `main` 커밋·푸시 및 HA 서버(`hassio@192.168.0.140`) `/homeassistant/custom_components/carrot_ha/`에 13개 수정/신규 파일 직접 배포 완료.
+  - Git `main` 커밋·푸시 및 HA 서버 `/homeassistant/custom_components/carrot_ha/`에 13개 수정/신규 파일 직접 배포 완료.
   - HA 백업 경로: `/homeassistant/carrot_ha/deployment-backups/driving-logs-hud-8aa46579eb87/before`
   - 원격 설치본 13개 파일 SHA-256 해시 100% 일치, `python3 -m py_compile` 통과, HA 정적 HTTP 엔드포인트(`carrot-logs-card.js`, `carrot-logs-ai.js`, `ha_log_explorer.js`, `ha_layout.css`, `logs.html`, `logs.js`) 응답 `200` 및 SHA-256 일치 확인.
   - 새 Python 엔드포인트(`/local/*`)와 백그라운드 자동 분석 루프 활성화는 사용자의 HA 재시작 후 적용되며, 정적 프론트엔드 자산은 브라우저 새로고침으로 반영된다. 버전/태그/Release 변경 및 Comma 기기 수정은 수행하지 않았다.
@@ -905,7 +909,7 @@
   1. `custom_components/carrot_ha/battery_history.py`:
      - 인과율 위반 미래 타임스탬프 차단: 수신 시각보다 5분 이상 앞선 측정 시각(`t > obs_dt.timestamp() + 300`) 또는 현재 시각 초과(`t > now.timestamp()`) 샘플을 엄격히 제외하도록 가드 추가.
      - 측정 시각(`t`) 기준 시계열 정렬: DB 쿼리 결과(수신 시각 순)를 실제 측정 시각(`t`) 기준으로 선별 및 정렬(`valid_samples.sort(key=lambda s: s[0])`)한 후 시간 간격을 누적하도록 개선하여, 시계 왜곡이나 네트워크 지연 도착으로 인한 `previous` 포이즈닝 원천 차단.
-- 검증 및 배포 상태: 실제 HA SQLite DB(10,222건 상태 이벤트) 대상 단위 테스트 및 시뮬레이션 완료. 누락되었던 10/11(4.1%), 10/12(47.2%), 10/13(34.0%), 10/14(42.1%), 10/15(0.2%), 10/16(20.6%), 10/17(15.3%) 전체 배터리 사용량이 100% 정상 복구됨을 검증. SSH/SCP를 통해 HA 서버(`hassio@192.168.0.140`)의 `/config/custom_components/carrot_ha/battery_history.py`에 직접 배포 완료.
+- 검증 및 배포 상태: 실제 HA SQLite DB(10,222건 상태 이벤트) 대상 단위 테스트 및 시뮬레이션 완료. 누락되었던 10/11(4.1%), 10/12(47.2%), 10/13(34.0%), 10/14(42.1%), 10/15(0.2%), 10/16(20.6%), 10/17(15.3%) 전체 배터리 사용량이 100% 정상 복구됨을 검증. SSH/SCP를 통해 HA 서버의 `/config/custom_components/carrot_ha/battery_history.py`에 직접 배포 완료.
   - HA 백업 경로: `/config/carrot_ha/deployment-backups/battery-history-fix-20261017_232638/`
   - SHA-256 일치 확인: `9f36e763f1040f723890da434167160038857faaaf2df9c5db6a2e12fbf543f7`
   - 사용자 HA 재시작 후 적용됨. GitHub 릴리즈/태그는 정책에 따라 발행하지 않음.
@@ -917,7 +921,7 @@
   1. 플로팅 버블 위치 전 기종 대응: `top: max(72px, calc(env(safe-area-inset-top, 0px) + 64px));`로 다이나믹 아일랜드/노치 영역과 겹치지 않도록 충분한 여유 공간 확보.
   2. 순수 CSS 회전 빔 적용: CSS Houdini `@property`를 완전히 제거하고, `.nav`는 정적(stationary)으로 유지하면서 가상 요소 `::before`에만 `transform: rotate(360deg)`를 적용해 상단바 전체가 도는 버그 방지 및 iOS WebKit Safari 100% 하드웨어 가속 회전 지원.
   3. 스크롤 아웃 정밀 감지 및 Observer 재연결: `rect.bottom <= 10` 기준으로 탭 바가 완전히 화면 상단 밖으로 사라졌을 때만 플로팅 버블이 나타나도록 보정하고, `build()` 시 detached된 노드를 다시 감지하도록 재연결 로직 보강.
-- 검증 및 배포 상태: Node 단위 테스트(12건) 통과. SSH/SCP를 통해 HA 서버(`hassio@192.168.0.140`)의 `/config/custom_components/carrot_ha/frontend/` 경로로 직접 배포 완료.
+- 검증 및 배포 상태: Node 단위 테스트(12건) 통과. SSH/SCP를 통해 HA 서버의 `/config/custom_components/carrot_ha/frontend/` 경로로 직접 배포 완료.
   - 최신 SHA-256 검증 결과 (로컬과 원격 100% 일치):
     * `carrot-vehicle-journal.js`: `f627cec45fb84468ec65613ae0b765fec0f1eca80bd0cafb82617bf527f5bed7`
     * `carrot-dashboard-ko.js`: `56c7c53aa5c18b355c1db23906a0059821ca407013918187ca0a81981fa4c103`
@@ -935,7 +939,7 @@
      - `IntersectionObserver`를 활용하여 `.nav`가 화면 밖으로 스크롤 아웃될 때만 버블이 부드럽게 노출되는 감지 로직 구현.
      - `load()` 시작 시 `data-loading="true"` 설정 및 완료 시 제거.
   2. 접근성: `prefers-reduced-motion: reduce` 지원으로 모션 최소화 환경에서 애니메이션 비활성화.
-- 검증 및 배포 상태: Node 단위 테스트(12건) 통과. 사용자 지시에 따라 릴리즈/태그 없이 HA 서버(`hassio@192.168.0.140`)의 `/config/custom_components/carrot_ha/frontend/`에 SSH/SCP로 직접 파일 동기화 완료.
+- 검증 및 배포 상태: Node 단위 테스트(12건) 통과. 사용자 지시에 따라 릴리즈/태그 없이 HA 서버의 `/config/custom_components/carrot_ha/frontend/`에 SSH/SCP로 직접 파일 동기화 완료.
   - HA 백업 경로: `/config/carrot_ha/deployment-backups/loading-indicators-42489a3/`
   - SHA-256 해시 검증 (로컬과 원격 100% 일치):
     * `carrot-vehicle-journal.js`: `f330ea7868a161ef678a6ff1f65f82e8da2e559e2ec565f64412d322e6459c46`

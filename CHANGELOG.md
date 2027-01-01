@@ -1,3 +1,9 @@
+## 2027-01-01 — 개인 환경 정보를 공개 문서에서 분리
+
+- 이유: 집 HA의 내부 SSH 주소, 키 파일 위치, 저장소 위치, 실제 기록 파일 ID가 공개 문서에 있어 사용자가 분리를 요청.
+- 변경: 값은 Git에 올리지 않는 `AGENTS.local.md`로 옮김. `AGENTS.md`에 이 파일을 먼저 읽는 규칙을 넣고, 금지 목록과 커밋 전 검사에 내부 주소·기록 파일 ID를 추가. 지침, 변경 기록, 분석 문서, 시험의 예시 주소를 일반 표현으로 바꿈.
+- 과거 커밋은 사용자 결정에 따라 그대로 둠. 실행 코드 변경과 HA 반영 없음.
+
 ## 2027-01-01 — 디버그·로그·터미널·파라미터 카드에도 당겨서 새로고침
 
 - 이유: 내 차와 차계부에만 있던 기능을 나머지 네 카드에도 넣어 달라는 사용자 요청.
@@ -695,7 +701,7 @@
 - 테스트: `tests/dashboard-ko-flow.test.mjs`(신규 5건), `tests/test_parking_address.py`(신규 5건), `tests/dashboard-lazy-runtime.test.mjs`에 디자인 선택 확인 추가. 기존 디자인의 CSS·마크업 문자열을 검사하던 테스트 6개는 `carrot-dashboard-ko-classic.js`를 검사하도록 변경(기존 디자인도 계속 제공). 숫자와 단위를 다른 요소로 나눈 새 마크업에 맞춰 주행 전비·충전 실제 금액·추정 주차 문구 검사 3건을 표시 텍스트 기준으로 조정.
 - 검증: JS 168건 중 156건 통과, 실패 12건은 변경 전과 같은 목록. Python `test_cloud_live`·`test_incremental_sync`·`test_history_cache`·`test_parking_address`·`test_charge_payment_api` 47건 통과(`PYTHONUTF8=1`). `test_direct_receiver`는 이 PC에 `aiohttp`가 없어 불러오지 못함(변경과 무관). 배포 파일을 복사한 프리뷰에서 5개 탭·충전 상태·트렁크 열림·디자인 선택 칸 확인, 콘솔 오류 없음(카메라 연결 오류는 프리뷰에 서버가 없어서 생김).
 - 미확인: 실제 HA 화면, 실제 카카오 주소 응답, 실제 기기 위치 권한 동작, iPhone HA 앱. 영어 대시보드는 이전 디자인 그대로라 한국어와 디자인이 다름(기능은 같음).
-- 배포: `main` 커밋 `c4e8732` 푸시. HA 서버(`192.168.0.140`)의 기존 5개 파일이 직전 커밋 `736a8ba`과 같음을 확인(`__init__.py`는 줄바꿈만 CRLF로 다르고 내용 동일)하고 `/config/carrot_ha/deployment-backups/56d7c0a/before/`에 백업(기존 한국어 대시보드 `carrot-dashboard-ko.js` `476a4b57…` 포함). 새 파일 4개는 서버에 없음을 확인한 뒤 9개 파일을 직접 반영하고 SHA256 일치 확인(`__init__.py` `600bec9f…`, `parking_ws.py` `378cc86c…`, `vehicle-3d.js` `23c860da…`, `carrot-charge-payment.js` `f152dc95…`, `carrot-dashboard-ko.js` `0f312a4c…`, `carrot-dashboard-ko-classic.js` `e2e95c51…`, `carrot-dashboard-runtime.js` `6cb54cf2…`, `carrot-flow-base-css.js` `966dc5ef…`, `carrot-flow-css.js` `f670a906…`). 서버 Python 구문 검사 통과, 새 화면 파일 HTTP 200, `/api/carrot_ha/frontend-version` `0.9.2-0112b49f1c94`.
+- 배포: `main` 커밋 `c4e8732` 푸시. HA 서버의 기존 5개 파일이 직전 커밋 `736a8ba`과 같음을 확인(`__init__.py`는 줄바꿈만 CRLF로 다르고 내용 동일)하고 `/config/carrot_ha/deployment-backups/56d7c0a/before/`에 백업(기존 한국어 대시보드 `carrot-dashboard-ko.js` `476a4b57…` 포함). 새 파일 4개는 서버에 없음을 확인한 뒤 9개 파일을 직접 반영하고 SHA256 일치 확인(`__init__.py` `600bec9f…`, `parking_ws.py` `378cc86c…`, `vehicle-3d.js` `23c860da…`, `carrot-charge-payment.js` `f152dc95…`, `carrot-dashboard-ko.js` `0f312a4c…`, `carrot-dashboard-ko-classic.js` `e2e95c51…`, `carrot-dashboard-runtime.js` `6cb54cf2…`, `carrot-flow-base-css.js` `966dc5ef…`, `carrot-flow-css.js` `f670a906…`). 서버 Python 구문 검사 통과, 새 화면 파일 HTTP 200, `/api/carrot_ha/frontend-version` `0.9.2-0112b49f1c94`.
   - 화면은 새로고침으로 적용. 주차 주소 API는 Python 변경이라 **사용자 HA 재시작 대기**이며, 재시작 전에는 주소 대신 좌표가 표시됨. 되돌리기: 설정에서 `대시보드 디자인 → 기존`, 또는 백업 폴더의 파일을 다시 복사. 실제 화면은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-26 — 주행 출발점 보정 적용 (빈 시작 구간을 추정 점선으로 표시)
@@ -726,7 +732,7 @@
 - 기존 썸네일: HA 재시작 전이라 서버에 만들어진 `thumb.jpg`가 없음을 확인(`/media/carrot_ha/parking_recordings`, `/media/nas`, `/share` 검색). 파일 이름은 그대로 둠.
 - 테스트: `tests/test_parking_recorder.py` 기대값을 중간 지점으로 갱신(300초 클립 → 150초, 2초 클립 → 1초)하고 2건 추가(3개 조각 720초 → 둘째 조각 60초, 중간 조각에 전방 파일이 없을 때 가장 가까운 전방 조각의 가운데). 테스트 작성 중 기대값 계산을 한 번 잘못해 고친 뒤 통과.
 - 검증: `python -m unittest tests.test_parking_recorder tests.test_camera_session tests.test_history_cache` 25건 통과, `py_compile`·`git diff --check` 통과. 실제 ffmpeg 추출은 HA 재시작 후 확인 필요.
-- 배포: `main` 커밋 `fa13e3c` 푸시. HA 서버(`192.168.0.140`)에 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/384156b/before/parking_recorder.py`, 이전 해시 `33602808…` = `7d319a0` 반영본) 후 직접 반영, SHA256 일치 확인(`parking_recorder.py` `3e00e201b376f712a16b6c61e41baeca020040185099030b6ed95a915e49ad8a`). 백엔드 변경이라 HA Core 재시작 후 적용되며 재시작은 사용자 대기. 릴리즈 발행 없음.
+- 배포: `main` 커밋 `fa13e3c` 푸시. HA 서버에 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/384156b/before/parking_recorder.py`, 이전 해시 `33602808…` = `7d319a0` 반영본) 후 직접 반영, SHA256 일치 확인(`parking_recorder.py` `3e00e201b376f712a16b6c61e41baeca020040185099030b6ed95a915e49ad8a`). 백엔드 변경이라 HA Core 재시작 후 적용되며 재시작은 사용자 대기. 릴리즈 발행 없음.
 
 ## 2026-12-20 — 주차 녹화 탭의 기존 차량 상세 상태·ID.4 진단 정보 항목 제거
 
@@ -745,7 +751,7 @@
   - `carrot-parking-nvr.js`: 마운트할 때 루트 요소의 `parking-nvr-root` 클래스가 사라졌으면 새 루트로 다시 그림(방어 코드).
 - 테스트: `tests/dashboard-view-state.test.mjs`에 회귀 테스트 1건 추가(수정 전 코드에서 실패·수정 후 통과 확인).
 - 검증: `node --check` 4개 파일, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs tests/camera-360-lifecycle.test.mjs` 33건 통과. 프리뷰(운영 모듈)에서 `주차 녹화 → 내 차 → 주차 녹화` 후 같은 NVR 루트가 호스트에 붙어 있고 차량 그림이 없음을 확인. 재생 중 대시보드 `render()`를 두 번 호출해도 같은 `<video>` 요소가 붙은 채 재생이 이어짐을 확인(1.21초 → 2.04초). 영어 대시보드는 같은 변경을 구문 검사만 함.
-- 배포: `40819d0`(이 수정)와 `4003aaf`(접이식 항목 제거) 푸시 후 HA 서버(`192.168.0.140`)에 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/96aa6ee/before/`, 이전 해시 `carrot-view-state.js` `8bb3c0b7…`, `carrot-dashboard-ko.js` `67e03fad…`, `carrot-dashboard-en.js` `7f5140bf…`, `carrot-parking-nvr.js` `c3d29038…` = `7d319a0` 반영본) 후 직접 반영, SHA256 일치 확인(`carrot-view-state.js` `c09ffaecbd78d3960310c216ed106cd29e42cd62f1627a3bba321eab14dd2fb3`, `carrot-dashboard-ko.js` `b4ea03935655cdcfa4585bedd192638111f1eaf544e09d2eba288a82edc5add3`, `carrot-dashboard-en.js` `b2ef31fe25d8c1f536818a27731e0e62047006410cff9df954a2d19b1c8df08f`, `carrot-parking-nvr.js` `5b51cffc2ba563f77e92c1ff8b4ae47757be520413e8920b5cf3e4af16c3b407`). 프론트엔드 전용이지만 같은 날 썸네일 API(`7d319a0`)를 위해 HA Core 재시작이 필요하며 재시작은 사용자 대기. 실제 HA 화면 확인은 재시작·`Ctrl+F5` 후 필요. 릴리즈 발행 없음.
+- 배포: `40819d0`(이 수정)와 `4003aaf`(접이식 항목 제거) 푸시 후 HA 서버에 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/96aa6ee/before/`, 이전 해시 `carrot-view-state.js` `8bb3c0b7…`, `carrot-dashboard-ko.js` `67e03fad…`, `carrot-dashboard-en.js` `7f5140bf…`, `carrot-parking-nvr.js` `c3d29038…` = `7d319a0` 반영본) 후 직접 반영, SHA256 일치 확인(`carrot-view-state.js` `c09ffaecbd78d3960310c216ed106cd29e42cd62f1627a3bba321eab14dd2fb3`, `carrot-dashboard-ko.js` `b4ea03935655cdcfa4585bedd192638111f1eaf544e09d2eba288a82edc5add3`, `carrot-dashboard-en.js` `b2ef31fe25d8c1f536818a27731e0e62047006410cff9df954a2d19b1c8df08f`, `carrot-parking-nvr.js` `5b51cffc2ba563f77e92c1ff8b4ae47757be520413e8920b5cf3e4af16c3b407`). 프론트엔드 전용이지만 같은 날 썸네일 API(`7d319a0`)를 위해 HA Core 재시작이 필요하며 재시작은 사용자 대기. 실제 HA 화면 확인은 재시작·`Ctrl+F5` 후 필요. 릴리즈 발행 없음.
 
 ## 2026-12-20 — 주차 녹화 탭 화면 개편·클립 썸네일 API
 
@@ -766,7 +772,7 @@
   - `custom_components/carrot_ha/parking_recorder_http.py`: 인증된 `GET /api/carrot_ha/v1/parking_recordings/{entry_id}/clips/{clip_id}/thumbnail` 추가(`image/jpeg`, `Cache-Control: private, max-age=86400`, 만들 수 없으면 404).
 - 테스트: `tests/test_parking_recorder.py`에 `ParkingThumbnailTests` 5건 추가(가짜 ffmpeg로 전방 우선·3초 지점·한 번만 실행·캐시, 실내 대체와 0초 재시도, 손상 미디어·미디어 없음·녹화 중·잘못된 ID·없는 클립, ffmpeg 없음, 동시 요청 시 1회 실행과 삭제 시 제거).
 - 검증: `python -m unittest tests.test_parking_recorder tests.test_camera_session tests.test_history_cache` 23건 통과, `py_compile` 통과, `node --check` 통과, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs tests/camera-360-lifecycle.test.mjs` 32건 통과, `git diff --check` 통과. 프리뷰 하네스에서 운영 모듈로 렌더링·재생·삭제 확인·잠금 클립 삭제 비활성화·썸네일 표시·설정 창 확인(콘솔 오류 0건). 실제 ffmpeg 실행은 이 PC에 ffmpeg가 없어 가짜 ffmpeg로만 검증. HA Core 컨테이너의 ffmpeg 존재와 실제 fMP4 디코딩은 배포 후 확인 필요. 영어 대시보드는 같은 모듈을 쓰며 화면은 확인하지 않음. 전체화면·360°는 기존 로직을 그대로 옮겼고 이번에 직접 눌러 보지 않음.
-- 배포: `main` 커밋 `7d319a0` 푸시. HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/c20cba4/before/`, 이전 해시 `carrot-parking-nvr.js` `09a998c9…`, `parking_recorder.py` `8c5ee58a…`, `parking_recorder_http.py` `9b6a52df…`) 후 직접 반영, SHA256 일치 확인(`carrot-parking-nvr.js` `c3d29038a8343de7e8f6c5a8c85034cbfe1d14168e3c651c0644797ff0a06ab8`, `parking_recorder.py` `3360280886e66108365bdd53ad83a0105a29976aebd03fd87d37403f707b9dae`, `parking_recorder_http.py` `a5e76709f7566ab8c4be03f1942a8cfba4b34949f16fb72d9c282009427ed776`). 첫 시도의 scp는 서버에서 연결이 닫혀 실패했고 파일은 바뀌지 않았으며, SSH 표준 입력으로 다시 반영. 썸네일 API는 백엔드 변경이라 HA Core 재시작 후 동작하며 재시작은 사용자 대기. 재시작 전에는 썸네일 자리가 비어 보임. 실제 HA 화면, ffmpeg 존재와 `thumb.jpg` 생성은 재시작 후 확인 필요. 릴리즈 발행 없음.
+- 배포: `main` 커밋 `7d319a0` 푸시. HA 서버 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/c20cba4/before/`, 이전 해시 `carrot-parking-nvr.js` `09a998c9…`, `parking_recorder.py` `8c5ee58a…`, `parking_recorder_http.py` `9b6a52df…`) 후 직접 반영, SHA256 일치 확인(`carrot-parking-nvr.js` `c3d29038a8343de7e8f6c5a8c85034cbfe1d14168e3c651c0644797ff0a06ab8`, `parking_recorder.py` `3360280886e66108365bdd53ad83a0105a29976aebd03fd87d37403f707b9dae`, `parking_recorder_http.py` `a5e76709f7566ab8c4be03f1942a8cfba4b34949f16fb72d9c282009427ed776`). 첫 시도의 scp는 서버에서 연결이 닫혀 실패했고 파일은 바뀌지 않았으며, SSH 표준 입력으로 다시 반영. 썸네일 API는 백엔드 변경이라 HA Core 재시작 후 동작하며 재시작은 사용자 대기. 재시작 전에는 썸네일 자리가 비어 보임. 실제 HA 화면, ffmpeg 존재와 `thumb.jpg` 생성은 재시작 후 확인 필요. 릴리즈 발행 없음.
 
 ## 2026-12-18 — 주차 원격 녹화 NVR (HA 직접 저장 · 최대 20시간 · 5분 fMP4 크래시 내성)
 
@@ -786,19 +792,19 @@
   - `openpilot` `test_camera_agent` + `test_camera_media`: 15/15 통과, `py_compile` 통과 (`test_camera_probe`는 Windows 환경의 Linux `fcntl` 부재로 생략).
   - `node --check` 3개 JS 파일 통과, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs tests/camera-360-lifecycle.test.mjs` 32건 전부 통과 (`tests/camera-360.test.mjs`는 기존 `vm` `import.meta` 오류로 변경 전과 동일하게 실패).
 - 배포 및 실차 검증:
-  - `carrot-ha`(`main`, 커밋 `b7f623c` + 폴링 중 `<video>` DOM 유실 수정 후속 커밋) HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/a8a3f38/before/`)·직접 반영·SHA256 일치 검증 후 HA Core 재시작 완료 (`carrot-parking-nvr.js` 최종 해시 `b4759f329ddf5e9acdafffd72c61ce93d057826cbf27925f25e1beed0c8856ef`).
+  - `carrot-ha`(`main`, 커밋 `b7f623c` + 폴링 중 `<video>` DOM 유실 수정 후속 커밋) HA 서버 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/a8a3f38/before/`)·직접 반영·SHA256 일치 검증 후 HA Core 재시작 완료 (`carrot-parking-nvr.js` 최종 해시 `b4759f329ddf5e9acdafffd72c61ce93d057826cbf27925f25e1beed0c8856ef`).
   - `openpilot`(`carrot-wip-model_selector-ha`, 커밋 `c6dc09ff5`) 콤마 원격 터미널에서 `git pull --ff-only` 및 기기 재부팅 완료.
   - 실차 E2E 검증 (`https://my-home.duckdns.org/i-d4/0` `주차 녹화` 탭): 프리셋 `수동 중지까지 (최대 20시간)` / `HAOS 로컬 (29.93 GB 여유)` 확인 → 수동 `[주차 녹화 시작]` → 39.55초 실시간 저장(`/media/carrot_ha/parking_recordings/rec_20261218_150527/part_0001_wide.mp4` 2.7MB + `part_0001_driver.mp4` 2.7MB) → `[녹화 중지]` → `전방+실내 분할` 및 `360° 통합` WebGL 실제 영상 재생·`4x` 배속·연속 타임라인 정상 동작 확인(콘솔 NVR/미디어 오류 0건). 릴리즈 발행 없음.
 
-- 후속 수정 (2026-12-19): `carrot-parking-nvr.js` — `전방 광각` / `실내 광각`을 WebGL 360° 셰이더 대신 원본 `<video>` 직접 출력 + `object-fit: contain`(잘림 없는 전체 화면)으로 전환, `Camera360Renderer.updateTexture(0/1, video)` 텍스처 유닛 인자 오류 수정(전방/실내 뒤바뀜·실내 공백 해결), `360° 뷰`를 별도 토글 스위치(기본값 OFF)로 분리해 HA 서버(`192.168.0.140`, 해시 `6b16716c…`)에 즉시 반영.
+- 후속 수정 (2026-12-19): `carrot-parking-nvr.js` — `전방 광각` / `실내 광각`을 WebGL 360° 셰이더 대신 원본 `<video>` 직접 출력 + `object-fit: contain`(잘림 없는 전체 화면)으로 전환, `Camera360Renderer.updateTexture(0/1, video)` 텍스처 유닛 인자 오류 수정(전방/실내 뒤바뀜·실내 공백 해결), `360° 뷰`를 별도 토글 스위치(기본값 OFF)로 분리해 HA 서버(`<HA 주소>`, 해시 `6b16716c…`)에 즉시 반영.
 
 - 후속 수정 (2026-12-19 — 주차 녹화 IR 램프 비활성화): `carrot-ha` (`camera_session.py`, `parking_recorder.py`)가 주차 녹화 시작 시 `no_ir: true`를 전달하고, `openpilot` (`f982ebdbf`, `pandad.cc`, `agent.py`, `capture.py`)이 주차 녹화 중에만 `/tmp/carrot-ha-no-ir` 플래그로 IR LED를 0% 소등(주행 중·일반 360° 실시간 모니터링은 기존 IR 자동 제어 유지).
 
-- 후속 수정 (2026-12-19 — 전체화면 NVR UI): `carrot-parking-nvr.js`에 `[전체화면]` 진입/축소(`ESC`·Fullscreen API + 오버레이 폴백), 반투명 상·하단 조작 HUD(3초 무조작 시 자동 숨김, 탭/마우스 이동 시 즉시 복원, 분할/전방/실내/360° 토글·연속 타임라인·`0.5x~16x` 배속 지원) 추가 및 HA 서버(`192.168.0.140`, 해시 `448e273b…`, 재시작 없음)에 즉시 반영.
+- 후속 수정 (2026-12-19 — 전체화면 NVR UI): `carrot-parking-nvr.js`에 `[전체화면]` 진입/축소(`ESC`·Fullscreen API + 오버레이 폴백), 반투명 상·하단 조작 HUD(3초 무조작 시 자동 숨김, 탭/마우스 이동 시 즉시 복원, 분할/전방/실내/360° 토글·연속 타임라인·`0.5x~16x` 배속 지원) 추가 및 HA 서버(`<HA 주소>`, 해시 `448e273b…`, 재시작 없음)에 즉시 반영.
 
 - 후속 수정 (2026-12-19 — 전체화면 포털·접이식 클립 서랍·15초 번쩍임 제거):
   - `carrot-parking-nvr.js`: 전체화면 시 `document.body` 포털(`#carrot-nvr-fs-portal`)로 마운트해 HA 사이드바/상단바(`57px`) 잘림 없이 `(0,0)`~`100vw×100dvh` 100% 전체화면 구현, 우측 접이식 클립 서랍(`클립 (N)` 토글 → 클립 선택 시 즉시 이동 후 자동 접힘) 추가, 영속 DOM 루트(`rootEl`) 유지로 백그라운드 갱신 시 화면 번쩍임 제거.
-  - `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`: `render()` 시 기존 `_parkingNvr` 인스턴스를 동기 재마운트해 15초/60초 주기 차량 상태 갱신 중에도 `<video>` 리로드·깜빡임이 없도록 개선. HA 서버(`192.168.0.140`, 재시작 없음)에 즉시 반영.
+  - `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`: `render()` 시 기존 `_parkingNvr` 인스턴스를 동기 재마운트해 15초/60초 주기 차량 상태 갱신 중에도 `<video>` 리로드·깜빡임이 없도록 개선. HA 서버(`<HA 주소>`, 재시작 없음)에 즉시 반영.
 
 ## 2026-12-16 — 차계부: 새 주유 기록 저장 후 이전 주유 비교 화면
 
@@ -817,7 +823,7 @@
 - 테스트: `tests/trip-ui.test.mjs`의 주행 요약 제목 기대값을 새 형식으로 갱신(한국어는 연도 포함 제목이 없음을 함께 확인).
 - 사전 프리뷰: `.preview/text-cleanup/`에서 실제 운영 모듈 복사본으로 현재·변경안을 나란히 비교하고 사용자가 항목별로 승인.
 - 검증: 반영 후 같은 하네스에서 운영 ko 모듈로 브랜드 줄·충전 설명·각주·날짜 범위 제거와 새 날짜 제목을 확인. `node --check` 3개 파일, `node --test tests/dashboard-live-loading.test.mjs tests/dashboard-lazy-runtime.test.mjs tests/dashboard-view-state.test.mjs` 25건 통과, `git diff --check` 통과. `tests/trip-ui.test.mjs`는 변경 전부터 `76% → 73%` SOC 표기 단언(61행)에서 실패하며, 이 단언만 건너뛴 임시 사본에서 새 제목 단언을 포함한 나머지가 통과. 전체 `tests/*.mjs` 중 실패 9개(`camera-360`, `charging-cost-display`, `charging-curve`, `dashboard-assist-stats`, `debug-freshness`, `frontend-revision-bootstrap`, `motion-status`, `range-c3-and-fixes`, `trip-ui`)는 변경 전 코드에서도 동일하게 실패함을 확인. 영어 대시보드는 구문 검사만 수행(화면 미확인). 실제 HA 화면 확인은 대기.
-- 배포: `main` 커밋(`e216f7e`) 푸시 및 HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/2c1c573/before/`, 이전 해시 ko `1f59edce…`·en `6f647b0c…` = `ac750b6` 반영본, battery-chart `ba0cb217…`)·직접 반영 완료(`carrot-dashboard-ko.js` `31f5a1a25dbd678b8b3de7d4a07b6a7f7cc9bfb1f7df9e5692069538c09037df`, `carrot-dashboard-en.js` `b09137105ffc804f73f90b10b845c8d638f79ed4ff4bf0e1c2b02c7b1f40277c`, `carrot-battery-chart.js` `8931b63d91d22142010e170e3b14a71065f4ecf720accc8ebeff158989d87a97`, `/api/carrot_ha/frontend-version`: `0.9.2-711d326abfb2`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
+- 배포: `main` 커밋(`e216f7e`) 푸시 및 HA 서버 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/2c1c573/before/`, 이전 해시 ko `1f59edce…`·en `6f647b0c…` = `ac750b6` 반영본, battery-chart `ba0cb217…`)·직접 반영 완료(`carrot-dashboard-ko.js` `31f5a1a25dbd678b8b3de7d4a07b6a7f7cc9bfb1f7df9e5692069538c09037df`, `carrot-dashboard-en.js` `b09137105ffc804f73f90b10b845c8d638f79ed4ff4bf0e1c2b02c7b1f40277c`, `carrot-battery-chart.js` `8931b63d91d22142010e170e3b14a71065f4ecf720accc8ebeff158989d87a97`, `/api/carrot_ha/frontend-version`: `0.9.2-711d326abfb2`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-16 — 충전 기록 행 고정 3줄 형식·행 중앙 정렬·입력 버튼 틴트 필
 
@@ -829,7 +835,7 @@
   - 직접 입력/수정 버튼을 작은 틴트 필로 변경(높이 25→21px, `⋮` 줄 높이 24→20px, 11.5px 굵은 글자). 수정: 다크 반투명 파랑 배경+`#dbeafe` 글자, 라이트 `#dbeafe` 배경+`#1e3a8a` 글자. 실제 금액 미입력 기록(`needs-input`)의 직접 입력: 테마 구분 없이 `#1d4ed8` 배경+흰색 글자 고정.
 - 사전 프리뷰: `.preview/charge-location-title/`에서 실제 모듈로 고정 3줄과 버튼 후보 3종(틴트 필·아이콘 링크·상태 구분)을 비교, 사용자가 틴트 필을 선택하고 직접 입력 글자 흰색 고정을 지정. 프리뷰 중 버튼 글자를 `<span>`으로 감싸면 기존 `.row span{color:var(--muted)}`가 덮어써 회색이 되는 문제를 발견해 운영 코드에는 `span` 없이 반영.
 - 검증: 캐시를 우회해 불러온 운영 ko·en 모듈을 다크·라이트에서 측정 — 모든 행에서 행·아이콘·금액 칸 중심 일치, 버튼 높이 21px, 글자 대비 수정 10.6(다크)·8.5(라이트), 직접 입력 6.7(흰색). 콘솔 오류 없음. `node --check` 2개 파일, `node --test` 대시보드 테스트 6개 파일 44건, `git diff --check` 통과. 실제 HA 화면 확인은 대기.
-- 배포: `main` 커밋(`ac750b6`) 푸시 및 HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/2a0f5d8/before/`, 이전 해시 ko `9ac7a432…`·en `20673b9c…` = `10f9d6f` 반영본)·직접 반영 완료(`carrot-dashboard-ko.js` `1f59edcecf361b2db6861bf7403f1f694a09a5d2112924e4a0af00c685945b90`, `carrot-dashboard-en.js` `6f647b0c82c004ba661a6f9983e424552bda1f844b39d9a4f866fc8d7e88b236`, `/api/carrot_ha/frontend-version`: `0.9.2-924142626869`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
+- 배포: `main` 커밋(`ac750b6`) 푸시 및 HA 서버 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/2a0f5d8/before/`, 이전 해시 ko `9ac7a432…`·en `20673b9c…` = `10f9d6f` 반영본)·직접 반영 완료(`carrot-dashboard-ko.js` `1f59edcecf361b2db6861bf7403f1f694a09a5d2112924e4a0af00c685945b90`, `carrot-dashboard-en.js` `6f647b0c82c004ba661a6f9983e424552bda1f844b39d9a4f866fc8d7e88b236`, `/api/carrot_ha/frontend-version`: `0.9.2-924142626869`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-16 — 충전 기록 행 제목을 충전 장소로 변경
 
@@ -840,7 +846,7 @@
   - 장소가 없는 기록은 기존처럼 시간 범위를 제목으로 표시. 배지·소요 시간·SOC·금액·버튼은 변경 없음.
 - 사전 프리뷰: `.preview/charge-location-title/`에서 실제 `carrot-dashboard-ko.js` 모듈로 현재·2줄 제한·1줄 제한을 다크/라이트·휴대폰 폭에서 비교하고 사용자가 1줄 제한을 선택.
 - 검증: 반영 후 같은 하네스에서 운영 모듈이 1줄 말줄임·칩 제거·장소 없는 기록의 시간 제목을 표시함을 확인(콘솔 오류 없음). `node --check` 2개 파일, `node --test` 대시보드 테스트 6개 파일 44건 통과, `git diff --check` 통과. 영어 대시보드는 같은 변경을 적용하고 구문 검사만 수행(화면 미확인). 실제 HA 화면 확인은 대기.
-- 배포: `main` 커밋(`10f9d6f`) 푸시 및 HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/d508b47/before/`, 이전 해시 ko `a089b163…`·en `7b40aa90…` = `d10baa2` 기준)·직접 반영 완료(`carrot-dashboard-ko.js` `9ac7a432051e5b2e4c0dff96d4dfae3150e8669ec08fc8eba575f809e78e46b8`, `carrot-dashboard-en.js` `20673b9cefa10818b21c730741e9ef983b592345056dd5950d9448c31e90b05f`, `/api/carrot_ha/frontend-version`: `0.9.2-7fd34454cd3c`). 아래 `814be22` 아이콘 정렬 수정도 이 파일들에 포함되어 함께 반영됨. 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
+- 배포: `main` 커밋(`10f9d6f`) 푸시 및 HA 서버 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/d508b47/before/`, 이전 해시 ko `a089b163…`·en `7b40aa90…` = `d10baa2` 기준)·직접 반영 완료(`carrot-dashboard-ko.js` `9ac7a432051e5b2e4c0dff96d4dfae3150e8669ec08fc8eba575f809e78e46b8`, `carrot-dashboard-en.js` `20673b9cefa10818b21c730741e9ef983b592345056dd5950d9448c31e90b05f`, `/api/carrot_ha/frontend-version`: `0.9.2-7fd34454cd3c`). 아래 `814be22` 아이콘 정렬 수정도 이 파일들에 포함되어 함께 반영됨. 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-16 — 충전 기록 급속/완속 아이콘 상하 중앙 정렬
 
@@ -861,7 +867,7 @@
   - 같은 파일 `_resolveDevice`: `device_id` 미지정이고 장치가 여러 개면 설정 스냅샷이 실제로 있는 첫 장치를 선택(카드 최초 연결 시 1회, 장치 수만큼의 조회).
   - `tests/params-card.test.mjs`: 일반 객체 오류 파싱, 스냅샷 없는 장치 건너뛰기, 동기화 대기, `502` 원인 표시 회귀 테스트 추가.
 - 검증: `node tests/params-card.test.mjs` 통과, `node --test tests/dashboard-live-loading.test.mjs` 21건 통과, `node --check` 통과. Playwright 기반 `tests/params-port-browser.cjs`·`params-write-recovery-browser.cjs`는 이 Windows PC에 `playwright`가 없어 실행하지 못함.
-- 배포: `main` 커밋(`d10baa2`) 푸시 및 HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/e3766a7/before/`, 이전 해시 `d32d1abc…`)·직접 반영 완료(`carrot-parameter-tuning-card.js` `a98fddd017d4bdcb0f4c84cb923f3e243093a8db94dfee700249eb64c980d3a5`, `/api/carrot_ha/frontend-version`: `0.9.2-b3507d5a3b52`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
+- 배포: `main` 커밋(`d10baa2`) 푸시 및 HA 서버 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/e3766a7/before/`, 이전 해시 `d32d1abc…`)·직접 반영 완료(`carrot-parameter-tuning-card.js` `a98fddd017d4bdcb0f4c84cb923f3e243093a8db94dfee700249eb64c980d3a5`, `/api/carrot_ha/frontend-version`: `0.9.2-b3507d5a3b52`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 적용. 실제 브라우저 화면 확인은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-10 — 터미널 카드 '원본 자동 동기화' 수동 다시 확인 버튼 추가
 
@@ -889,7 +895,7 @@
   - `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js` (`load`, `loadLive`, `disconnectedCallback`): 일시적 HA/네트워크 오류(`401`, `404`, `408`, `429`, `5xx`, 네트워크/abort 오류) 발생 시 경고 배너를 즉시 띄우지 않고 짧은 백오프(`1.5s`, `3s`)로 자동 재시도한 뒤 모두 실패할 때만 정확한 상태 코드·원인을 표시하도록 개선(`403` 등 비일시적 오류는 재시도 없이 즉시 표시, 부분 실패 시 실패한 리소스만 재시도, 카드 언마운트 시 대기 타이머 즉시 취소).
   - `tests/dashboard-live-loading.test.mjs`: `ko`/`en` 일시 오류 자동 재시도, `403` 즉시 표시, `502` 상태 코드 표시, `loadLive` `[object Object]` 방지, `disconnectedCallback` 타이머 취소 및 `formatApiError`/`isTransientApiError` 단위 테스트 11건 추가.
 - 검증: `node --check` 3개 모듈, `tests/dashboard-live-loading.test.mjs`·`dashboard-view-state.test.mjs`·`dashboard-battery-intervals.test.mjs`·`dashboard-calculation-regressions.test.mjs`·`dashboard-soc-truncate.test.mjs` 42건, `tests/dashboard-lazy-runtime.test.mjs`, `python -m unittest tests/test_frontend_revision.py`, `git diff --check` 통과(`tests/dashboard-dependency-version.test.mjs`는 이전 `carrot-battery-chart.js` 추가 시 의존성 수 `6` 미갱신으로 인한 기존 실패 2건).
-- 배포: `main` 커밋(`452179c`) 푸시 및 HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/4144b2e/before/`)·직접 반영 완료(`carrot-view-state.js` `1dbd067792e9a45a5c62df3a7054fea270bef9ded026e8b3ec38f29879813974`, `carrot-dashboard-ko.js` `dd981e4e37e246cc187d79d7975238f8e7768ac7703faa2e5a9d07045c243f0f`, `carrot-dashboard-en.js` `a3db6eb895eb345882c2014772818b4aa2318645bd5d2ee158224e99845f4edb`, `/api/carrot_ha/frontend-version`: `0.9.1-5c1346261811`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 즉시 적용.
+- 배포: `main` 커밋(`452179c`) 푸시 및 HA 서버 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/4144b2e/before/`)·직접 반영 완료(`carrot-view-state.js` `1dbd067792e9a45a5c62df3a7054fea270bef9ded026e8b3ec38f29879813974`, `carrot-dashboard-ko.js` `dd981e4e37e246cc187d79d7975238f8e7768ac7703faa2e5a9d07045c243f0f`, `carrot-dashboard-en.js` `a3db6eb895eb345882c2014772818b4aa2318645bd5d2ee158224e99845f4edb`, `/api/carrot_ha/frontend-version`: `0.9.1-5c1346261811`). 프론트엔드 전용 변경으로 HA 재시작 없이 브라우저 새로고침(`Ctrl+F5`)으로 즉시 적용.
 
 ## 2026-12-05 — 일일 배터리 잔량 선 그래프 선 굵기 상향 조정
 
@@ -940,11 +946,11 @@
 - 변경:
   - `carrot-charge-payment.js` (`openChargePayment`, `confirmChargeDeletion`): `#ccdSave`(`저장`)·`#ccdDelete`(`입력 삭제`) 버튼 내부에 진행 바(`.ccd-progress-fill`), 회전 스피너(`.ccd-spinner`), 완료 체크 SVG(`.ccd-check-icon`)를 추가해 클릭 즉시 진행 단계(`즐겨찾기 저장 중...` → `기록 저장 중...` → `저장 완료`, 삭제 시 `삭제 중...` → `삭제 완료`)를 표시하도록 개선. 진행 중 입력·닫기·취소·지도/즐겨찾기 조작을 잠그고 실패 시 버튼·입력 상태를 즉시 복구. 다크/라이트 및 블루 필(`border-radius: 999px; overflow: hidden`) 스타일 준수.
   - `tests/charge-payment.test.mjs`: 진행 상태 UI·문구 및 이모지 미사용 회귀 테스트 추가.
-- 상태: `node --check`, JS 회귀 38건, Python 회귀 56건(`PYTHONPATH=tests`, `test_direct_receiver.py`는 `aiohttp` 미설치로 제외), 헤드리스 Chrome 검증, `git diff --check` 통과. `main`(`912c618`) 커밋·푸시 및 HA 서버(`192.168.0.140`) 백업(`/config/carrot_ha/deployment-backups/5ddad14af8ef9e44e818794c0cba47cf44da1174/carrot-charge-payment.js`)·반영 완료(`SHA-256 d9b788ce590882da59d9cd75933aa6a71d37cae1656024d607875636c01b45d0`, `/api/carrot_ha/frontend-version`: `0.9.1-7cd9ab18b570`). 실사용 브라우저 확인은 새로고침 후 대기 중.
+- 상태: `node --check`, JS 회귀 38건, Python 회귀 56건(`PYTHONPATH=tests`, `test_direct_receiver.py`는 `aiohttp` 미설치로 제외), 헤드리스 Chrome 검증, `git diff --check` 통과. `main`(`912c618`) 커밋·푸시 및 HA 서버 백업(`/config/carrot_ha/deployment-backups/5ddad14af8ef9e44e818794c0cba47cf44da1174/carrot-charge-payment.js`)·반영 완료(`SHA-256 d9b788ce590882da59d9cd75933aa6a71d37cae1656024d607875636c01b45d0`, `/api/carrot_ha/frontend-version`: `0.9.1-7cd9ab18b570`). 실사용 브라우저 확인은 새로고침 후 대기 중.
 
 ## 2026-12-02 — HA 서버 전체 반영·재시작 및 라이브 대시보드 검증 완료
 
-- 배포: `custom_components/carrot_ha/__init__.py`, `blueprint_sync.py`, `blueprints/automation/carrot_ha/ev_charging_live_activity.yaml`, `vehicle_journal/favorite_visit.py`, `frontend/{carrot-charge-payment,carrot-dashboard-ko,carrot-dashboard-en,carrot-vehicle-journal}.js`를 HA 서버(`192.168.0.140`)에 백업(`/homeassistant/carrot_ha/deployment-backups/25fe0d8/before/`) 후 반영하고 SHA-256 일치 검증 및 Home Assistant Core 재시작 완료(`/api/carrot_ha/frontend-version`: `0.9.1-671908ec567a`).
+- 배포: `custom_components/carrot_ha/__init__.py`, `blueprint_sync.py`, `blueprints/automation/carrot_ha/ev_charging_live_activity.yaml`, `vehicle_journal/favorite_visit.py`, `frontend/{carrot-charge-payment,carrot-dashboard-ko,carrot-dashboard-en,carrot-vehicle-journal}.js`를 HA 서버에 백업(`/homeassistant/carrot_ha/deployment-backups/25fe0d8/before/`) 후 반영하고 SHA-256 일치 검증 및 Home Assistant Core 재시작 완료(`/api/carrot_ha/frontend-version`: `0.9.1-671908ec567a`).
 - 라이브 확인(`https://my-home.duckdns.org/i-d4/0`): `2026-11-29` 충전 목록(`5% → 100% (+95%)`) 및 `수정` 모달에서 기존 충전소 이름·주소·지도 핀 표시, `충전 세션 시간`·`충전 소요시간` 요약, `★ 자주 가는 충전소 3 ⌄` 토글, `이 위치로 핀 꽂기` 제거 동작 모두 정상 확인.
 
 ## 2026-12-02 — 로컬 충전 편집 프리뷰(`review-dashboard-charge-edit.html`) 최신 모달 동기화
@@ -1008,7 +1014,7 @@
   - `store.py`: 위치가 비어 있는 기록의 금액/메모 저장 시 `location_user_override`를 설정하지 않도록 수정.
   - `favorite_visit.py`: `continuous_parking_position()` 추가 및 `charge_edit_position()` 조회 범위를 10분에서 24시간으로 확대하고 `source_position` fallback 추가.
   - `carrot-vehicle-journal.js`: 좌표가 없는 자동 충전 기록 수정 시 `loadChargeEditHint()`를 호출해 지도 핀과 도로명 주소를 제안하도록 수정.
-- 상태: `test_favorite_visit.py`(17건), `test_location_search.py`(5건), `test_favorite_places.py`(6건), `py_compile`, `node --check` 통과(`test_automatic_locations.py`·`test_payment_sync.py`는 Windows 임시 SQLite 잠금 tearDown 오류 외 assertion 통과). `f69d5a4` `main` 푸시 후 HA 서버(`192.168.0.140`) 기존 4파일(`7e04e56`) 해시 확인 및 `/config/carrot_ha/deployment-backups/75ddbff/` 백업 후 직접 반영·SHA-256 일치/`py_compile` 검증 완료. 사용자 HA Core 재시작 및 브라우저 새로고침 대기(릴리즈 발행 없음).
+- 상태: `test_favorite_visit.py`(17건), `test_location_search.py`(5건), `test_favorite_places.py`(6건), `py_compile`, `node --check` 통과(`test_automatic_locations.py`·`test_payment_sync.py`는 Windows 임시 SQLite 잠금 tearDown 오류 외 assertion 통과). `f69d5a4` `main` 푸시 후 HA 서버 기존 4파일(`7e04e56`) 해시 확인 및 `/config/carrot_ha/deployment-backups/75ddbff/` 백업 후 직접 반영·SHA-256 일치/`py_compile` 검증 완료. 사용자 HA Core 재시작 및 브라우저 새로고침 대기(릴리즈 발행 없음).
 
 ## 2026-11-27 — 추세 차트 오버레이 스크롤 추적 및 연도별 보험·세금 X축 적용
 
@@ -1023,7 +1029,7 @@
 ## 2026-11-25 — 추세 탭 차트 방식 토글(꺾은선 | 막대), 시간순 막대·균일 두께 꺾은선 적용 (로컬 완료 · HA 반영 대기)
 
 - 변경: `carrot-journal-design.js`, `carrot-vehicle-journal.js`에서 추세 탭 지도 아래 `변동 있는 추세` 헤더 우측에 `월별 | 연도별`과 동일한 `.period-segmented` 스타일의 `[꺾은선 | 막대]` 토글을 추가하고 클라이언트별 `localStorage`(`carrot_journal_trend_chart_mode`, 미설정 시 기본값 `꺾은선`)로 저장하도록 구현했다. 꺾은선 모드는 `vector-effect="non-scaling-stroke"`로 `2.2px` 균일 선 두께를 유지하며, 막대 모드는 값 크기순 대신 시간순(`1일→31일`/`1월→12월`)으로 정렬한다. 상세는 `vehicle-journal/CHANGELOG.md`에 기록한다.
-- 상태: 로컬 프리뷰(데스크톱·390px 모바일, 새로고침 영속성 포함)·구문·diff 검사 완료 및 `main` 푸시(`1ea39a4`). HA 서버(`192.168.0.140`) 기존 3개 파일(`efficiency.py`, `carrot-journal-design.js`, `carrot-vehicle-journal.js`) 부모 해시 일치 확인 및 `/config/carrot_ha/deployment-backups/df15dc4-trends-ui` 백업 후 직접 반영·SHA-256/`py_compile` 검증 완료. 사용자 HA Core 재시작 및 브라우저 새로고침 대기. 태그·릴리즈 발행 없음.
+- 상태: 로컬 프리뷰(데스크톱·390px 모바일, 새로고침 영속성 포함)·구문·diff 검사 완료 및 `main` 푸시(`1ea39a4`). HA 서버 기존 3개 파일(`efficiency.py`, `carrot-journal-design.js`, `carrot-vehicle-journal.js`) 부모 해시 일치 확인 및 `/config/carrot_ha/deployment-backups/df15dc4-trends-ui` 백업 후 직접 반영·SHA-256/`py_compile` 검증 완료. 사용자 HA Core 재시작 및 브라우저 새로고침 대기. 태그·릴리즈 발행 없음.
 
 ## 2026-11-25 — 추세 카드 1줄 우상단 KPI·직선 추세 화살표·단가/주행거리 명칭 개선 (로컬 완료 · HA 반영 대기)
 
@@ -1815,7 +1821,7 @@
 ## 2026-11-02 — 설치 준비 중 순정 shallow Git 차이 보완
 
 - 후보 45899f4 Linux CI41444994340 및 기본 브랜치 e45592a 자동 갱신 자체 검증41444999717 success 확인.
-- 사용자 기기 SSH 키 재등록 후 iq@192.168.0.237 직접 로그인 성공. 실제 런타임 .iqpilot은 저장소 내부 일반 디렉터리로 확인.
+- 사용자 기기 SSH 키 재등록 후 SSH 직접 로그인 성공. 실제 런타임 .iqpilot은 저장소 내부 일반 디렉터리로 확인.
 - 실행 중인 순정은 그대로 두고 /data/iq-ha-install에 Git 후보를 clone. vendor 준비의 --reference가 순정 shallow 저장소를 거절해 중단됨(소스 전환/설정 복원/재부팅 없음).
 - install_from_stock.py에 --prepare-vendor 추가: Git --no-local --depth 1 복제와 absorbgitdirs로 얕은 순정도 독립 보관, 외부 IQ 원본 URL 유지. 활성화 시에도 얕은 준비 폴더를 reference로 삼지 않고 독립 Git 복제. 실제 임시 shallow 저장소 회귀 시험 추가.
 - 상태: 보완 로컬 시험 후 새 후보/CI 준비. 서버·차량 실행 소스·인증 설정은 아직 미전환. 비공개 키트는 Git에 포함하지 않음.
@@ -2621,7 +2627,7 @@
 ## 2026-10-26 — 저장소 위치 이동 및 여러 Mac 작업·시작 점검 규칙 문서화
 
 - 이유: 저장소가 iCloud 동기화 대상인 `~/Documents`에 있어 git 작업 중 `이름 2.js`·`api 2.py`·`CHANGELOG 2.md` 충돌 복사본이 생겼고(9월 19일의 `carrot-trip-days 2.js`도 확인), 같은 날 GitHub Desktop pull이 `driving-logs/` 충돌로 병합을 미완료로 남겨 303개 파일이 스테이징된 상태가 됐다.
-- 변경: 저장소를 `~/Documents/carrot-ha`에서 `~/Developer/carrot-ha`로 `mv` 이동했다(새로 클론하지 않음). 이동 전 `git bundle`로 `~/carrot-ha-backup.bundle`에 백업했다. 루트 `AGENTS.md`에 저장소 위치·여러 Mac 작업 순서·에이전트 시작 점검·이동 절차를 추가하고, 차계부 지침 2곳(`vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`)에 프리뷰 선행 규칙 보강과 HA 반영 전 해시 확인을 추가했다. `vehicle-journal/deployment.md`와 일회성 스크립트 `patch_dashboard.js`·`replace_charge_cards.js`의 옛 절대 경로를 갱신했다.
+- 변경: 저장소를 동기화되지 않는 폴더로 `mv` 이동했다(새로 클론하지 않음). 이동 전 `git bundle`로 백업했다. 루트 `AGENTS.md`에 저장소 위치·여러 Mac 작업 순서·에이전트 시작 점검·이동 절차를 추가하고, 차계부 지침 2곳(`vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`)에 프리뷰 선행 규칙 보강과 HA 반영 전 해시 확인을 추가했다. `vehicle-journal/deployment.md`와 일회성 스크립트 `patch_dashboard.js`·`replace_charge_cards.js`의 옛 절대 경로를 갱신했다.
 - 검증: 이동 후 `git status`/`git fsck --connectivity-only`, 브랜치 9개(로컬 전용 4개 포함)와 스태시 1개 보존, git에 없는 `cloudflare/wrangler.json`·`.preview/` 존재, 새 위치가 iCloud 동기화 폴더 밖임을 확인했다.
 - 미확인/후속: 두 번째 Mac의 클론·SSH 키·HA 키 등록은 사용자 작업이다. GitHub Desktop 저장소 경로와 Claude Code 프로젝트 경로는 새 위치로 다시 지정해야 한다. 추적되지 않은 `… 2.js` 복사본 4개는 삭제하지 않고 남겼다. 로컬 전용 브랜치 4개는 푸시하지 않았다.
 - 배포 상태: 문서·경로 변경만이며 HA·Comma 반영, 릴리즈 없음.

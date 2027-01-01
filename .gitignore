@@ -22,6 +22,9 @@ tools/vehicle3d/model/work/
 # Offline tool dependencies
 node_modules/
 
+# Personal environment notes (home network, key locations); never commit.
+AGENTS.local.md
+
 # Private clean-install recovery credentials; never commit.
 .private-recovery/
 
