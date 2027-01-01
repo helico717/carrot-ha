@@ -6,7 +6,9 @@
 - 파일: `carrot-vehicle-journal.js`, `carrot-journal-skin.js`(확인창에 세 번째 버튼), `carrot-back-close.js`.
 - 검증: 실제 기록 사본과 폰 크기 Chrome에서 수정·새 기록·위치만 지정·되돌림·저장·저장 안 함·계속 작성, 연속 뒤로 가기, NAS 폴더 단계를 확인. 저장 호출은 막고 보낼 값만 확인. `tests/dashboard-back-close.test.mjs` 7건.
 - 미확인: 실제 안드로이드 HA 앱.
-- 배포: 아래 커밋 후 HA 직접 반영 예정. 릴리즈 없음.
+- 배포: `967118c`를 푸시하고 HA에 SSH로 직접 반영(파일 11개, SHA-256 일치, 백업 `/config/carrot_ha/deployment-backups/967118cb0229/before/`). HA 재시작 불필요. 릴리즈 없음.
+- 반영 직후 운영 화면에서 오류 발견: HA가 폼의 `elements`를 바꿔 놓아 나열하면 `Method not implemented`가 나고, 기록 창을 다시 열 수 없거나 저장 확인이 나오지 않음. 입력란을 직접 찾도록 고친 `63350ebfedf3`을 이어서 반영(백업·SHA-256 확인). 미리보기 시험도 HA와 같은 조건으로 바꾸고 재발 방지 시험 1건 추가(모두 8건).
+- 수정 후 운영 화면 확인: 충전 기록의 메모를 바꾸고 뒤로 가기 → 저장 확인 → 저장 안 함 → 다시 열면 원래 내용 그대로, 뒤로 가기로 창만 닫힘. 저장은 하지 않음.
 
 ## 2027-01-01 — vehicle-journal: 화면 테마 설정, NAS 백업 삭제, 최근 기록 바로 수정 등 개편 후 보완
 

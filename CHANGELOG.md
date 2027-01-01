@@ -6,7 +6,8 @@
 - 연결: 주차 메모·메모 사진·차량 색상(`carrot-dashboard-ko.js`, `carrot-dashboard-en.js`), 충전 결제 수정·삭제 확인(`carrot-charge-payment.js`), 360도 카메라(`carrot-camera-360.js`), 주차 녹화 전체 화면·설정·폴더 선택·영상 이동(`carrot-parking-nvr.js`), 리플레이와 주행 이벤트 창(`carrot-replay.js`), 주행 로그 설정(`carrot-web-logs-card.js`), 차계부. `carrot-dashboard-runtime.js`는 새 파일을 미리 불러옴.
 - 검증: 폰 크기 Chrome에서 창마다 열기·뒤로·닫기 버튼·다시 열기와 방문 기록 수를 확인(한국어 전체, 영어는 메모·색상·카메라). `tests/dashboard-back-close.test.mjs` 7건 추가. 수정 전과 비교해 새로 실패한 시험 없음(기존 Windows 환경 실패 11건 동일).
 - 미확인: 실제 안드로이드 HA 앱. 주행 로그 설정 창은 화면에서 열어 보지 않음.
-- 배포: 아래 커밋 후 HA 직접 반영 예정. 릴리즈 없음.
+- 배포: `967118c`를 푸시하고 HA에 SSH로 직접 반영(파일 11개, SHA-256 일치, 백업 `/config/carrot_ha/deployment-backups/967118cb0229/before/`). HA 재시작 불필요. 릴리즈 없음.
+- 운영 화면 확인: 주차 메모를 연 채 뒤로 가기를 누르면 메모만 닫히고 대시보드에 머묾.
 
 ## 2027-01-01 — 차계부 개편 후 보완, 당겨서 새로고침을 차계부에도 적용
 

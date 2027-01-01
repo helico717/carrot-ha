@@ -4,7 +4,7 @@
 - 변경: `carrot-replay.js`의 자체 방문 기록 처리를 공통 모듈 `carrot-back-close.js`로 바꾸고 주행 이벤트 창을 연결. `carrot-web-logs-card.js`의 설정 창 연결.
 - 검증: 폰 크기 Chrome에서 리플레이 → 주행 이벤트 → 뒤로 두 번이 차례로 닫힘. 자세한 내용은 루트 `CHANGELOG.md`.
 - 미확인: 실제 안드로이드 HA 앱, 주행 로그 설정 창의 화면 동작.
-- 배포: 아래 커밋 후 HA 직접 반영 예정. 릴리즈 없음.
+- 배포: `967118c`를 푸시하고 HA에 SSH로 직접 반영(파일 11개, SHA-256 일치, 백업 `/config/carrot_ha/deployment-backups/967118cb0229/before/`). HA 재시작 불필요. 릴리즈 없음.
 
 ## 2027-01-01 — 리플레이 HUD의 왼쪽 깜빡이·BSD 위치 수정
 
