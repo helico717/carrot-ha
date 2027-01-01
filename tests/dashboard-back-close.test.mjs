@@ -56,4 +56,6 @@ test('a record with unsaved input asks before it closes',()=>{
   assert.match(s,/\$\('close'\)\.onclick=\(\)=>this\.closeRecord\(\)/);
   assert.match(s,/hasUnsavedRecord\(\)\)\{e\.preventDefault\(\);this\.closeRecord\(\);\}/);
   assert.match(s,/alt:'저장 안 함',no:'계속 작성'/);
+  // Home Assistant patches form.elements so that iterating it throws.
+  assert.doesNotMatch(s,/\[\.\.\.[^\]]*\.elements\]|of [\w.]+\.elements\)|Array\.from\([^)]*\.elements\)/);
 });

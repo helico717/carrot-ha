@@ -2245,7 +2245,8 @@ export class VehicleJournal extends HTMLElement {
   }
   draftContent(){
     const place=this.draftLocation||{},text=value=>String(value??'').trim();
-    const fields=[...this.$('recordForm').elements].filter(el=>el.name&&!['file','button','submit'].includes(el.type)).map(el=>[el.name,['checkbox','radio'].includes(el.type)?el.checked:text(el.value).replaceAll(',','')]);
+    // HA의 폼 elements는 이름으로만 읽을 수 있고 나열하면 오류가 나요.
+    const fields=[...this.$('recordForm').querySelectorAll('input,select,textarea')].filter(el=>el.name&&!['file','button','submit'].includes(el.type)).map(el=>[el.name,['checkbox','radio'].includes(el.type)?el.checked:text(el.value).replaceAll(',','')]);
     return JSON.stringify([fields,text(place.name),text(place.address),place.latitude??null,place.longitude??null,(this.selectedPhotos||[]).map(f=>[f.name,f.size]),[...(this.removedPhotoIds||[])],!!this.favoriteTouched]);
   }
   hasUnsavedRecord(){return this.$('recordDialog').open&&!this.$('save').disabled&&!this.refuelFlow&&!!this.draftDirty&&this.draftContent()!==this.openedDraft;}
