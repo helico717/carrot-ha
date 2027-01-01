@@ -126,7 +126,7 @@ Comma → HTTPS 차량 수신 애드온(영속 SQLite) → HA 로컬 동기화 �
 
 ## 구현·검증 중간 기록
 
-- 3c9e4f0 사전 계획 원격 게시 후 실행 코드 작성. 8303aae 독립 수신기/HA 직접 경로 게시.
+- 8f87323 사전 계획 원격 게시 후 실행 코드 작성. 427c2b9 독립 수신기/HA 직접 경로 게시.
 - 실제 HAOS 18.1/rpi4-64, 수신 애드온 저장소 등록·ARM64 빌드 및 실행 성공.
   독립 hostname/8099 health와 기존 DuckDNS/443의 /carrot-receiver/health 모두 200.
   Nginx Proxy Manager 공식 사용자 include에 경로 추가, HA 기존 / 응답 200 확인.

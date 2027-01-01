@@ -1,6 +1,6 @@
 # ID.4 추가 수집 신호 검토 (2026-09-22)
 
-검토 대상: 센서 추가 커밋 `7c65866`, 로컬 openpilot의
+검토 대상: 센서 추가 커밋 `e4308af`, 로컬 openpilot의
 `opendbc_repo/opendbc/dbc/vw_meb.dbc`, Volkswagen `carstate.py`, cereal `log.capnp` 및 hardwared.
 DBC에 정의된 신호를 해석할 수 있다는 것과 해당 차량/하네스/주차 상태에서 수신된다는 것은 다르다.
 이번 변경은 실차 수신·성능 검증 완료를 의미하지 않는다.

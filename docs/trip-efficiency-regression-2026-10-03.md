@@ -4,7 +4,7 @@
 
 ## Cause
 
-HA commit 939b101 rejects independently verified archive energy whenever daemon
+HA commit 2f08922 rejects independently verified archive energy whenever daemon
 trip_measurements.complete is false. Comma commit b9b49b4a introduced a 5-second
 boundary requirement, although collector.py samples CAN for up to 4 seconds and
 then sleeps 26 seconds. Valid boundaries can therefore fail completeness under

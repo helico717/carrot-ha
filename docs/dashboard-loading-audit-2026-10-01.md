@@ -4,7 +4,7 @@
 
 ## 조사 범위와 결론
 
-분석 기준: carrot-ha `abfa94d`부터 현재 `6c8b9fb`, openpilot `4448c79c`의 로컬 Git 이력과 코드.
+분석 기준: carrot-ha `5147e31`부터 현재 `c561977`, openpilot `4448c79c`의 로컬 Git 이력과 코드.
 관련 파일의 전체 로컬 이력을 수집하고, 캐시·상태 조회·동기화·이력 조회·무료 한도와 직접 관련된 변경을 추적했다. 하단은 재현 가능한 커밋 목록이다. 운영 ~~D1~~ Insights를 읽기 전용으로 조회하여 최근 rolling 24시간의 쿼리 비용도 확인했다. 운영 배포본 일치 여부와 실제 화면 지연은 미확인이다. 아래 운영 수치는 변경 전 기준이며, 변경 후 수치가 아니다.
 
 **9월 30일 변경에는 최신 정보를 늦게 표시하는 회귀가 있다. 전체 롤백보다 현재 상태와 이력의 대기 경로를 분리하는 것이 적절하다.**
@@ -15,18 +15,18 @@
 
 | 커밋 | 의도/변경 | 판단 |
 | --- | --- | --- |
-| `9fcf64b` | HA/Cloudflare 보존기간 및 삭제 | 유지. 저장공간 관리이며 현재 화면 조회 주기를 늘린 변경은 아님. 삭제도 ~~D1~~ 쓰기 예산에 포함해야 함. |
-| `6faf434` | localStorage 캐시, 현재 상태를 먼저 표시한 뒤 이력 조회 | 캐시는 최초 빈 화면을 줄임. 이 시점의 상태 우선 표시는 타당. 저장한 시각이 있어도 캐시 만료 제한은 없음. |
-| `7d5b6b1` | 오프라인 복구 이력을 현재 상태로 재생하지 않음 | 유지. 오래된 값으로 되돌아가는 오류 방지. |
-| `b930399` | Comma 최신 데이터 업로드 우선, 이력 실패에도 최신값 반영 | 유지. 회선 복구 시 중요한 개선. |
-| `19b936c`, `36c3d20` | 주행 거리/에너지 보정 및 조회 시 계산 | 데이터 품질 개선. 반복 조회 시 HA CPU/SQLite 비용도 발생. |
-| `fb22114`, `209da66`, `13d045d`, `abfa94d` | 주행 합치기·기간별 목록·SOC/에너지 표시 개선 | 기능은 유지하되 이 계산을 최신 상태 표시의 선행조건으로 두지 않아야 함. 최근 8일 주행은 100개씩 끝까지 읽음. |
-| `224482d` | `/api/latest-state` 추가, 주행 페이지 제한·재개 | 최신 상태는 장치 PK 조회 1개로 가벼움. 다만 HA에서 그 뒤 이력 처리를 같은 sync 실행에 묶음. |
+| `4380b16` | HA/Cloudflare 보존기간 및 삭제 | 유지. 저장공간 관리이며 현재 화면 조회 주기를 늘린 변경은 아님. 삭제도 ~~D1~~ 쓰기 예산에 포함해야 함. |
+| `31c7beb` | localStorage 캐시, 현재 상태를 먼저 표시한 뒤 이력 조회 | 캐시는 최초 빈 화면을 줄임. 이 시점의 상태 우선 표시는 타당. 저장한 시각이 있어도 캐시 만료 제한은 없음. |
+| `87d6d56` | 오프라인 복구 이력을 현재 상태로 재생하지 않음 | 유지. 오래된 값으로 되돌아가는 오류 방지. |
+| `20cca9d` | Comma 최신 데이터 업로드 우선, 이력 실패에도 최신값 반영 | 유지. 회선 복구 시 중요한 개선. |
+| `952ee3d`, `d810e01` | 주행 거리/에너지 보정 및 조회 시 계산 | 데이터 품질 개선. 반복 조회 시 HA CPU/SQLite 비용도 발생. |
+| `98c2a8d`, `b0671d5`, `d717cc9`, `5147e31` | 주행 합치기·기간별 목록·SOC/에너지 표시 개선 | 기능은 유지하되 이 계산을 최신 상태 표시의 선행조건으로 두지 않아야 함. 최근 8일 주행은 100개씩 끝까지 읽음. |
+| `73707cf` | `/api/latest-state` 추가, 주행 페이지 제한·재개 | 최신 상태는 장치 PK 조회 1개로 가벼움. 다만 HA에서 그 뒤 이력 처리를 같은 sync 실행에 묶음. |
 | `8475469` | ~~Worker~~ 실패 시 레거시 API 대체, 누락 테이블/경로 방어 | 복구 기능은 유효. 대체 `/api/json`은 더 무거움. 빠른 상태 조회에 반복적인 무거운 대체 호출을 넣으면 안 됨. |
-| `7a5c59e` → `f5ae59c` | 터미널 discovery를 KV에서 D1으로 이동 | 유지. 60초 publish는 하루 약 1,440회로 ~~KV~~ 무료 쓰기 1,000회/일을 넘길 수 있었음. |
-| `487f2b7` | 프런트 버전 파일 읽기를 HA executor로 이동 | 유지. HA 이벤트 루프 차단 방지. |
-| `448f369` | 캐시 복원/지도 안정화, 현재 상태와 모든 이력을 Promise.all로 결합 | **최신 상태 표시 회귀.** 기존에는 dashboard 응답 즉시 render, 이후 이력 조회. 변경 후 가장 느린 이력이 완료되어야 최신값 표시. 지도 lifecycle 수정은 유지 가능. |
-| `8a9fd10` | legacy snapshot/camera 엔티티 제거 | 불필요한 폴링을 줄이는 방향. 재도입할 이유 없음. |
+| `8847404` → `4c9ad77` | 터미널 discovery를 KV에서 D1으로 이동 | 유지. 60초 publish는 하루 약 1,440회로 ~~KV~~ 무료 쓰기 1,000회/일을 넘길 수 있었음. |
+| `0a3f159` | 프런트 버전 파일 읽기를 HA executor로 이동 | 유지. HA 이벤트 루프 차단 방지. |
+| `f283286` | 캐시 복원/지도 안정화, 현재 상태와 모든 이력을 Promise.all로 결합 | **최신 상태 표시 회귀.** 기존에는 dashboard 응답 즉시 render, 이후 이력 조회. 변경 후 가장 느린 이력이 완료되어야 최신값 표시. 지도 lifecycle 수정은 유지 가능. |
+| `7c53e25` | legacy snapshot/camera 엔티티 제거 | 불필요한 폴링을 줄이는 방향. 재도입할 이유 없음. |
 
 openpilot의 `07be35fe`는 수집기를 Git 관리 daemon으로 통합했다. 현재 코드의 업로드는 주행 30초/주차 60초 또는 상태 변경 시이며, CAN 샘플링 자체에도 약 30초 주기가 있다. `663fc996`, `e96fd20a`는 터미널/발견 경로이며 `ddd6ec74`~`4448c79c`의 카메라 변경은 현재 차량 값 표시 지연과는 다른 경로다.
 
@@ -153,89 +153,89 @@ AGENTS의 성능 계약을 이후 변경의 기준으로 삼는다. 측정된 �
 ### carrot-ha
 
 ```text
-6c8b9fb 2026-10-01 fix(frontend): expand mobile 360 camera modal, fix trip day picker crash, and strip charge time parentheses
-abfa94d 2026-10-01 feat: mobile camera modal fix, trip & charge badging improvements, entity categorization, and GPS stabilization (v0.8.5)
-448f369 2026-09-30 Improve dashboard loading and map stability
+c561977 2026-10-01 fix(frontend): expand mobile 360 camera modal, fix trip day picker crash, and strip charge time parentheses
+5147e31 2026-10-01 feat: mobile camera modal fix, trip & charge badging improvements, entity categorization, and GPS stabilization (v0.8.5)
+f283286 2026-09-30 Improve dashboard loading and map stability
 5059146 2026-09-30 feat(frontend): integrate 360 camera monitoring into ko and en main dashboards
-8a9fd10 2026-09-30 feat(camera): remove snapshot entities, purge legacy image/camera registry, and route 360 viewer directly to WSS
-b20de47 2026-09-30 feat(camera-360): support Option A image entities, PTZ controls, theme-adaptive loading, and SOC blue styling
-487f2b7 2026-09-30 fix: offload frontend version reads from HA event loop
-f5ae59c 2026-09-30 fix: move terminal discovery from KV to D1
-99226e9 2026-09-30 feat: convert camera to snapshot entity and upgrade 360 viewer to ultra-low-latency WebCodecs WSS
-13d045d 2026-09-30 fix: resolve trip energy rejection on short trips and preserve merged trip SoC and efficiency
+7c53e25 2026-09-30 feat(camera): remove snapshot entities, purge legacy image/camera registry, and route 360 viewer directly to WSS
+b255526 2026-09-30 feat(camera-360): support Option A image entities, PTZ controls, theme-adaptive loading, and SOC blue styling
+0a3f159 2026-09-30 fix: offload frontend version reads from HA event loop
+4c9ad77 2026-09-30 fix: move terminal discovery from KV to D1
+2c815dc 2026-09-30 feat: convert camera to snapshot entity and upgrade 360 viewer to ultra-low-latency WebCodecs WSS
+d717cc9 2026-09-30 fix: resolve trip energy rejection on short trips and preserve merged trip SoC and efficiency
 8475469 2026-09-29 Harden cloud sync and trip resilience
-7a5c59e 2026-09-29 feat: auto-bootstrap remote terminal discovery via worker without Comma file edits
-cdf1b5a 2026-09-29 feat: add parked reverse terminal relay
-224482d 2026-09-28 Add lightweight state and trip resume
-e47e97b 2026-09-27 Add experimental parked camera support
-da96aad 2026-09-27 Center battery icon vertically in charging SoC pill badges and bump version to 0.6.13
-eddde67 2026-09-27 Use ha-icon battery icons for SoC badges
-96368a2 2026-09-27 Switch default SoC capacity to Default Capacity
-209da66 2026-09-27 Fix trip timeline and SOC/energy merging
-fb22114 2026-09-27 Add trip merge, timeline UI, pagination & tests
-fddd252 2026-09-27 Add charge SoC enrichment and history UI
-f46fd29 2026-09-26 trip_repair: preserve energy & handle source changes
-19b936c 2026-09-25 Add trip distance derivation & repair tooling
-6d9c71e 2026-09-24 Fix lock icon alignment and bump version
-b930399 2026-09-24 Prioritize live telemetry recovery and sync
-7d5b6b1 2026-09-24 fix: prevent dashboard from replaying stale telemetry during offline recovery
-fb97c3f 2026-09-23 Dashboard: range/charging UI fixes & tests
-e6bfe92 2026-09-23 Add entity migration & mark estimated sensors
-811bcb6 2026-09-22 Add recent efficiency & default range estimation
-961ad1e 2026-09-22 Add optional vehicle telemetry & trip energy
-d2a0c16 2026-09-22 feat(backend): add ID.4 charging curve and 3-stage ETA smoothing to entities & main dashboard
-bfb10a0 2026-09-21 fix(collector): enforce idempotent param sync and safe ACK handling
-51389dc 2026-09-21 Confirm param writes and secure iframe bridge
-8fb2d6f 2026-09-21 Inline panda helpers into worker.js
-e704d37 2026-09-21 Add Carrot parameter sync and UI
-3cbeb23 2026-09-21 Sync battery/charge day; improve map markers
-ecd2bcf 2026-09-21 Fix trip dashboard day summary selection
-b07f8f0 2026-09-21 Compute SOC from battery_wh when present
-b69c6c9 2026-09-21 Add reinstall guide and charging metric fix
-6faf434 2026-09-21 Add local cache and improve dashboard status
-cd61c2d 2026-09-20 Fix parking duration and debug simulation
-4c83fd4 2026-09-19 Support battery Wh and direct SOC fallback for trip start and arrival SOC
-c09f345 2026-09-19 Fix date picker grid layout and refine trip SOC/efficiency badge UI
-70e7653 2026-09-19 Refine trip UI and efficiency hints
-fea83d4 2026-09-19 Include SOC% in archive; improve trip UI/icons
-4f6fad6 2026-09-19 Simplify vehicle status detection
-36c3d20 2026-09-19 Add trip energy enrichment and UI metrics
-c73aa64 2026-09-19 Clarify last-known vehicle state when measurements stop
-d115f25 2026-09-19 Fix charge metrics fallback and full-width card alignment in charging tab (v0.5.2)
-f5ee14e 2026-09-19 Merge main and resolve charging validation dashboard conflicts
-76baba3 2026-09-19 Revert comma charging validation changes after CAN fault diagnosis
-9fcf64b 2026-09-17 feat: implement database retention and purge policy across HA and Cloudflare (v0.5.1)
-4d1ce12 2026-09-16 feat(frontend): port 2-column overview layout, 50% wide mini-maps, and freshness indicators to core dashboard (v0.5.0)
-419f63a 2026-09-16 feat: add emergency charging binary sensor and 1kW debug option for ID.4
-a492cd9 2026-09-16 Highlight low battery SOC states
+8847404 2026-09-29 feat: auto-bootstrap remote terminal discovery via worker without Comma file edits
+6c04850 2026-09-29 feat: add parked reverse terminal relay
+73707cf 2026-09-28 Add lightweight state and trip resume
+63a526d 2026-09-27 Add experimental parked camera support
+94a29c0 2026-09-27 Center battery icon vertically in charging SoC pill badges and bump version to 0.6.13
+4ab2a35 2026-09-27 Use ha-icon battery icons for SoC badges
+72e21cf 2026-09-27 Switch default SoC capacity to Default Capacity
+b0671d5 2026-09-27 Fix trip timeline and SOC/energy merging
+98c2a8d 2026-09-27 Add trip merge, timeline UI, pagination & tests
+b9b2ceb 2026-09-27 Add charge SoC enrichment and history UI
+ac487c4 2026-09-26 trip_repair: preserve energy & handle source changes
+952ee3d 2026-09-25 Add trip distance derivation & repair tooling
+1bec338 2026-09-24 Fix lock icon alignment and bump version
+20cca9d 2026-09-24 Prioritize live telemetry recovery and sync
+87d6d56 2026-09-24 fix: prevent dashboard from replaying stale telemetry during offline recovery
+bdaed8c 2026-09-23 Dashboard: range/charging UI fixes & tests
+e81ba14 2026-09-23 Add entity migration & mark estimated sensors
+010e3f3 2026-09-22 Add recent efficiency & default range estimation
+0361ee8 2026-09-22 Add optional vehicle telemetry & trip energy
+28353e1 2026-09-22 feat(backend): add ID.4 charging curve and 3-stage ETA smoothing to entities & main dashboard
+ccb4ceb 2026-09-21 fix(collector): enforce idempotent param sync and safe ACK handling
+f40d35b 2026-09-21 Confirm param writes and secure iframe bridge
+1fee556 2026-09-21 Inline panda helpers into worker.js
+f449f78 2026-09-21 Add Carrot parameter sync and UI
+04dd79e 2026-09-21 Sync battery/charge day; improve map markers
+e5278f9 2026-09-21 Fix trip dashboard day summary selection
+15c63d1 2026-09-21 Compute SOC from battery_wh when present
+0a1983c 2026-09-21 Add reinstall guide and charging metric fix
+31c7beb 2026-09-21 Add local cache and improve dashboard status
+d89982a 2026-09-20 Fix parking duration and debug simulation
+f146e76 2026-09-19 Support battery Wh and direct SOC fallback for trip start and arrival SOC
+c9630f2 2026-09-19 Fix date picker grid layout and refine trip SOC/efficiency badge UI
+13e529e 2026-09-19 Refine trip UI and efficiency hints
+693a993 2026-09-19 Include SOC% in archive; improve trip UI/icons
+ea5f84b 2026-09-19 Simplify vehicle status detection
+d810e01 2026-09-19 Add trip energy enrichment and UI metrics
+3150776 2026-09-19 Clarify last-known vehicle state when measurements stop
+4a36fed 2026-09-19 Fix charge metrics fallback and full-width card alignment in charging tab (v0.5.2)
+4f6dca4 2026-09-19 Merge main and resolve charging validation dashboard conflicts
+579ac63 2026-09-19 Revert comma charging validation changes after CAN fault diagnosis
+4380b16 2026-09-17 feat: implement database retention and purge policy across HA and Cloudflare (v0.5.1)
+6b9e119 2026-09-16 feat(frontend): port 2-column overview layout, 50% wide mini-maps, and freshness indicators to core dashboard (v0.5.0)
+d0a23c9 2026-09-16 feat: add emergency charging binary sensor and 1kW debug option for ID.4
+3cb84af 2026-09-16 Highlight low battery SOC states
 4899180 2026-09-16 Frontend: theme, safety fixes, trips & version bump
-eeb041f 2026-09-16 Improve debug dashboard UX and charge history
-5fc7cc6 2026-09-16 Add trip analytics and debug dashboard
-4517ceb 2026-09-15 Improve dashboard charging visuals
-98e42dc 2026-09-15 Adjust EV charging marker styling
-1f4fba7 2026-09-15 feat(frontend): 충전 시 좌측통합/미충전 시 좌우분리, 상하 여백 격리 및 모바일 2x2 카드 복구 (v0.4.16)
+4250104 2026-09-16 Improve debug dashboard UX and charge history
+1f19af2 2026-09-16 Add trip analytics and debug dashboard
+3b3ae1f 2026-09-15 Improve dashboard charging visuals
+3625219 2026-09-15 Adjust EV charging marker styling
+e4960b6 2026-09-15 feat(frontend): 충전 시 좌측통합/미충전 시 좌우분리, 상하 여백 격리 및 모바일 2x2 카드 복구 (v0.4.16)
 4445763 2026-09-15 feat(frontend): 충전 시각화(80/100% 마커, 스윕 애니메이션, 동적 2x2 카드) 추가 (v0.4.15)
-8c40dac 2026-09-15 Add charging ETA and charging power fields
+2f55584 2026-09-15 Add charging ETA and charging power fields
 6994617 2026-09-15 Keep charging detection with 60s parking uploads
-018cf20 2026-09-14 feat(frontend): 위치 탭 주차/운행 상태별 UI 개선 및 차량 컨디션 카드 추가 (v0.4.12)
-cf9db39 2026-09-14 Normalize charge metrics and trip history
-6723be7 2026-09-14 fix(frontend): 상태 탭 아이콘 정렬 기준선 보정 및 테마 컬러 일치 (주황색 제거, v0.4.10)
+e643ccc 2026-09-14 feat(frontend): 위치 탭 주차/운행 상태별 UI 개선 및 차량 컨디션 카드 추가 (v0.4.12)
+25fcc20 2026-09-14 Normalize charge metrics and trip history
+ba78f3b 2026-09-14 fix(frontend): 상태 탭 아이콘 정렬 기준선 보정 및 테마 컬러 일치 (주황색 제거, v0.4.10)
 3333756 2026-09-14 feat(frontend): 상태 탭 카드형 아이콘 UI 개편 및 수신 데이터 전체 복사 기능 추가 (v0.4.9)
-ce4147e 2026-09-14 fix(frontend): 모바일 충전목록 줄바꿈 방지 및 프론트엔드 캐시 무효화 버전 0.4.8 갱신
-6a169c9 2026-09-14 fix(frontend): 충전 날짜 텍스트 왼쪽 정렬 강제 (병합 배지로 인한 우측 쏠림 해결)
-ebf05e5 2026-09-14 feat(frontend): 15분 이내 인접 충전 기록 자동 병합 및 병합 사유 표기
-bc1ebb2 2026-09-14 feat(frontend): 충전 탭 날짜별 필터 추가 및 완속/급속 UI·아이콘 시인성 개선
-9d85b63 2026-09-14 feat(frontend): 주행 탭 날짜별 필터링 및 UI 개편
-231fde6 2026-09-14 Validate inferred charging and report confirmed charging every 30 seconds
-80e0a64 2026-09-14 Reorder and relabel quick metrics in dashboard
-a1f0ca1 2026-09-14 Update charging tab tile layout: remove charging status and reorder metrics
-c182312 2026-09-14 Replace hatched pattern with gray gradient for parked and last-known battery bars
-a7fa25b 2026-09-14 Center charging bolt on the merged band and keep bar widths uniform
-be66e19 2026-09-14 Merge adjacent charging backgrounds in battery history chart
-d3f1145 2026-09-13 Load manifest in executor to avoid blocking
-cef66cc 2026-09-13 Add automatic frontend version loading
-c794d38 2026-09-13 English md added, Added English support for HA dashbaord card
-888fa99 2026-09-13 Fix repository folder structure
+132eca6 2026-09-14 fix(frontend): 모바일 충전목록 줄바꿈 방지 및 프론트엔드 캐시 무효화 버전 0.4.8 갱신
+4ca4ae0 2026-09-14 fix(frontend): 충전 날짜 텍스트 왼쪽 정렬 강제 (병합 배지로 인한 우측 쏠림 해결)
+2a3a2c5 2026-09-14 feat(frontend): 15분 이내 인접 충전 기록 자동 병합 및 병합 사유 표기
+c54c7de 2026-09-14 feat(frontend): 충전 탭 날짜별 필터 추가 및 완속/급속 UI·아이콘 시인성 개선
+0b7fe30 2026-09-14 feat(frontend): 주행 탭 날짜별 필터링 및 UI 개편
+edf49ea 2026-09-14 Validate inferred charging and report confirmed charging every 30 seconds
+6cd97a0 2026-09-14 Reorder and relabel quick metrics in dashboard
+7b709a3 2026-09-14 Update charging tab tile layout: remove charging status and reorder metrics
+d6a3df4 2026-09-14 Replace hatched pattern with gray gradient for parked and last-known battery bars
+ce6f1e2 2026-09-14 Center charging bolt on the merged band and keep bar widths uniform
+b0310bd 2026-09-14 Merge adjacent charging backgrounds in battery history chart
+e427ca7 2026-09-13 Load manifest in executor to avoid blocking
+9a330a2 2026-09-13 Add automatic frontend version loading
+5387a89 2026-09-13 English md added, Added English support for HA dashbaord card
+c8bc930 2026-09-13 Fix repository folder structure
 ```
 
 ### openpilot daemon

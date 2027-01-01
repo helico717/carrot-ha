@@ -45,7 +45,7 @@ Linux 빌드·Comma 왕복 전환을 검증하지 않았다. 구현 가능성과
 
 로컬 openpilot 분석 기준: `carrot-wip-model_selector-ha`,
 `baf47a6facfe692bf27b1084931b7dd04ea39f40`.
-로컬 carrot-ha 기준: `main`, `b01012c`.
+로컬 carrot-ha 기준: `main`, `bf1d839`.
 원격 Actions 최신 성공 여부, 기기 설치 SHA, 실제 토큰 저장 위치는 미확인이다.
 비밀 파일이나 토큰 값은 읽거나 기록하지 않았다.
 

@@ -36,7 +36,7 @@ HA는 HACS beta.3 설치 및 재시작. Comma는 게시된 carrot-wip-model_sele
 
 ### 발행 확인 — 2026-10-04 15:53 KST
 
-- HA main 및 v0.8.12-beta.3: 209ad96ed84197813790b2756fce0e5360309a80.
+- HA main 및 v0.8.12-beta.3: 4a23d862ca0d216e7502fd0e96bc8e313f19b8a0.
 - Release: https://github.com/helico717/carrot-ha/releases/tag/v0.8.12-beta.3 (pre-release=true).
 - HACS Release Actions 성공: https://github.com/helico717/carrot-ha/actions/runs/37183984702 . API published_at=2026-10-04T06:50:36Z (15:50:36 KST).
 - Comma 원격: fe7f59539121abb6400b1823cdf7d271856aac2b. 원격 자동 동기화 e170586f 위로 이번 변경만 재적용했고 force push 없이 게시. 재적용 후 충전 관련 12개 테스트 통과.

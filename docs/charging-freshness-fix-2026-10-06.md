@@ -38,7 +38,7 @@ HA296tests(4skip) 통과, 충전 집중56tests 통과, 최신/lazy/view-state/�
 
 ## Release verification: 2026-10-06 10:59 KST
 
-- Release/tag commit: `e4cc98ead1e4084cabc063a768821697fa9a8639`.
+- Release/tag commit: `1e969f1d9667c9f7a302593a07c354b56bfba766`.
 - [Stable v0.8.12](https://github.com/helico717/carrot-ha/releases/tag/v0.8.12): id404232702, draft=false, prerelease=false; published10:59:28 KST.
 - [HACS Release Actions](https://github.com/helico717/carrot-ha/actions/runs/37401910280): completed/success, matching tag/SHA. Tagged manifest version0.8.12 verified via GitHub API.
 - Main/new tag pushes succeeded; no existing tags overwritten. Initial fetch --tags rejected the previously moved beta.9 tag locally; origin/main was current and stable tag publication was unaffected.

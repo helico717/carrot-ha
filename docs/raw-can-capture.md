@@ -94,6 +94,6 @@ HA SSH. Vehicle CAN transmission was not added. Physical CPU/control latency
 was not measured in this check; actual driving and charging decoding remain
 future analysis, rather than requirements to declare file capture working.
 
-Published HA release: v0.8.12-beta.6, commit fd89975959a26978cf4757fb69bc72c1cf5c5e49.
+Published HA release: v0.8.12-beta.6, commit a2eeb869653852bf1a0e0fcd0ad2c60a37890a28.
 Release Actions run 37198420749 succeeded. Comma branch published/verified commit:
 9c4f15803c6d895fe75907864cb51806c64745dc. Worker/D1 unchanged.

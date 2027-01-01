@@ -30,7 +30,7 @@
 - Raspberry Pi HAOS 운영 DB는 **읽기 전용**으로 1,000건만 읽고 메모리에서 테스트했다. 원문 및 SQL 계산값 동일. 마지막 표본: 일반 파싱 831.01ms, 계산 projection 154.04ms, SQL 측정값 조회 104.04→30.07ms. 전체 원문 복원은 1380.73ms, 압축 비용 2.631ms/건. 이는 단일 표본이며 실제 전체 HA 지연이나 장시간 보증이 아니다.
 - 대량 계산에서 원문을 중복 파싱하던 초기 구현은 Pi 성능 측정 후 제거했다. 원문 조회에는 여전히 복원 비용이 있다. 1,000건 일반 history 조회가 계산 전용 경로와 동일한 속도라는 주장은 하지 않는다.
 - 자동 회귀: 전체 Python 검사, 새 압축/복원 검사, dashboard-live-loading/lazy-runtime/view-state 등 JS 검사, ~~Worker~~ incremental/benchmark, Comma param_polling. 최종 집계와 Actions 링크는 아래 배포 기록에 추가한다.
-- 기존 `tests/motion-status.test.mjs`: parked/unknown 기대값 충돌. 변경 전 `637a7ef` 사본에서도 동일 실패 재현. 이 변경에서 frontend는 수정하지 않았으며 기존 실패를 압축 기능의 성공으로 숨기지 않는다.
+- 기존 `tests/motion-status.test.mjs`: parked/unknown 기대값 충돌. 변경 전 `57d9226` 사본에서도 동일 실패 재현. 이 변경에서 frontend는 수정하지 않았으며 기존 실패를 압축 기능의 성공으로 숨기지 않는다.
 
 ## 적용 계획 — 사용자는 HACS 설치·재시작만
 
@@ -98,7 +98,7 @@ python3 scripts/restore_archive_json.py current.sqlite3 restored.sqlite3
 
 ### 실제 발행 확인 — 2026-10-04
 
-- 기능 커밋: `68d6a28c` (main push 및 원격 새 태그 확인).
+- 기능 커밋: `0ba2d3cd` (main push 및 원격 새 태그 확인).
 - 태그/manifest: `v0.8.12-beta.2` / `0.8.12-beta.2`.
 - GitHub Release: https://github.com/helico717/carrot-ha/releases/tag/v0.8.12-beta.2
 - 한국 시간 15:39:45 게시, `prerelease=true`, `draft=false`, 지정 릴리즈 노트 존재 확인.

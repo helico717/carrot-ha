@@ -21,4 +21,4 @@
 
 한국어 정리 후 저장소의 `ev-zero-base.html` SHA-256:
 `02342ddb4fd4c1c2e409feadd1029f94745e77d162d6c2f975decbf7a60b0847`.
-원문은 최초 보관 커밋 `c0db509`에서 확인할 수 있다. 사용자 Downloads 파일·ZIP은 변경하지 않았다.
+원문은 최초 보관 커밋 `41fb5d6`에서 확인할 수 있다. 사용자 Downloads 파일·ZIP은 변경하지 않았다.

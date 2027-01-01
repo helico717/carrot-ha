@@ -4,7 +4,7 @@
 
 ## 발견 및 조치
 
-- 앞선 커밋 49a5536 후에도 entities의 last_sync/comma_online 설명, 차계부 요구사항·하위 지침의 cloud/D1/KV 규칙, 현행 검증 계획의 Worker 테스트가 남았다. 수신기 기준으로 수정하고 comma_online이 물리 전원이나 WebSocket 연결의 직접 판정이 아님을 명시했다.
+- 앞선 커밋 b74d928 후에도 entities의 last_sync/comma_online 설명, 차계부 요구사항·하위 지침의 cloud/D1/KV 규칙, 현행 검증 계획의 Worker 테스트가 남았다. 수신기 기준으로 수정하고 comma_online이 물리 전원이나 WebSocket 연결의 직접 판정이 아님을 명시했다.
 - README의 과거 파라미터 설계 링크를 과거 기록으로 표시하고 카메라 엔티티 설치 설명을 현재 영상 경로로 수정했다. 출처 문구에서도 폐기된 서버와 현재 앱을 구분했다.
 - PARAMETERS_0_6_1 전체를 과거 기록으로 명시했다. 당시 Worker 배포·차량 파일 교체 명령은 현재 실행하지 않는다. 과거 릴리즈·사건·changelog·라이선스의 이름과 ID는 보존했다.
 - 단독 HTML도 별도 검색했다. `preview/trip_candidates/index.html`에 `Cloudflare · ok`라는 합성 프리뷰 문구가 1곳 남아 있다. 운영 연결 증거가 아니며 이번 문서 수정에서 UI 프리뷰는 바꾸지 않았다. 이 파일을 현행 연결 시연 자료로 사용해서는 안 된다.

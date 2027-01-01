@@ -50,7 +50,7 @@ CAN 송신/UDS·수신주기·업로드주기·raw20GB·Worker/D1 변경 없음.
 
 ## 발행 확인
 
-- HA 코드/태그: `b9dfffaa88f0ad494498257d9aa0e4ff5fc08575`, `v0.8.12-beta.9`.
+- HA 코드/태그: `2d6cf054ea336f089e62c83dd58143e75df0ef01`, `v0.8.12-beta.9`.
 - [GitHub Release](https://github.com/helico717/carrot-ha/releases/tag/v0.8.12-beta.9):
   prerelease=true,draft=false, 태그 manifest=0.8.12-beta.9 확인.
 - [Actions 37273042735](https://github.com/helico717/carrot-ha/actions/runs/37273042735): completed/success, 코드SHA 일치.
@@ -73,7 +73,7 @@ frontend-version cache key에 build metadata로 추가한다. manifest/HACS 버�
 오늘 AC/DC 분석 보고서와 본 적용 기록은 이미Git에 저장되어 있다. 사용자 실차 메모 원문은 커밋하지 않는다.
 Comma 변경과 Worker/D1 배포 없음. 기존beta.9를 설치한 사용자는 HACS다시다운로드·HA재시작이 필요하다.
 
-동일 beta.9 수정 발행 확인: 태그 커밋 `92880152d2401dd6f4ee63aec487a8342c9620ee`,
+동일 beta.9 수정 발행 확인: 태그 커밋 `3307d57478ed03b423e1a0d5b3f3da971d47cf86`,
 [Actions 37276095961](https://github.com/helico717/carrot-ha/actions/runs/37276095961) completed/success.
 기존Release ID403428880을 유지하고 수정 노트가 반영됨을 확인했다. 새버전·새Release는 만들지 않았다.
 HA293건(4skip) 실패0, 관련JS19건 및Chrome8조합 검증통과. 다운로드 ZIP의 manifest는beta.9로 유지한다.
@@ -90,7 +90,7 @@ manifestbeta.9와 기존Release를 유지한다. 원격기기코드·Worker/D1 �
 
 사용자 요청에 따라 데스크톱의 수정/직접 입력과 ⋮ 메뉴를 금액 윗줄에 나란히 배치한다.
 금액까지 첫 줄에 놓던 데스크톱 grid만 제거하고 메뉴의 전용 여백 및 모바일 swipe를 유지했다.
-원격 `33fea8a`의 동일 버전 캐시 bootstrap 수정을 보존했다. manifest는 `0.8.12-beta.9` 그대로다.
+원격 `24de2f2`의 동일 버전 캐시 bootstrap 수정을 보존했다. manifest는 `0.8.12-beta.9` 그대로다.
 Chrome 한글/영문·밝은/어두운·390/1200px 8조합에서 버튼/메뉴 수직 중심 일치,
 금액 위 배치, 행 높이(한글 105.1875px, 영문 116px), 결제 수정/0원/삭제/실패,
 기록 삭제/취소 및 비동기 스크롤·입력 상태 유지 통과. 관련 JS 19건 및 HA live/history 12건 통과.
@@ -99,7 +99,7 @@ legacy fixture 치환 실패(duplicate measurements_json)로 실패했다. 두 �
 bootstrap JS 검사는 python3 실행 권한 오류로 이 환경에서 실행되지 않았다.
 Comma 코드와 Worker/D1 변경·배포 없음. 기존 beta.9 설치자는 HACS 다시 다운로드 후 HA 재시작한다.
 
-17:16 KST 재발행 검증: 수정 커밋 `57b693c3ff4e07f04a2ab10abcf4c1e7334dbdaf`가
+17:16 KST 재발행 검증: 수정 커밋 `bc0771abc394278e36bd5f180ddd807b223bfefc`가
 main과 기존 `v0.8.12-beta.9` 태그에 반영됐다. 기존 Release ID `403428880` 유지,
 prerelease=true/draft=false 및 수정 노트 확인.
 [Actions 37282556011](https://github.com/helico717/carrot-ha/actions/runs/37282556011) completed/success.

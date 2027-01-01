@@ -5,7 +5,7 @@
 
 ## 현재 배포 상태 — 2026-11-18
 
-- 구현 `7923235b696249cead464f08e2a92c6cae7e8ca0` main 푸시 완료.
+- 구현 `e240caeb9a5ac01a0cfd1172724ae0e1558d989b` main 푸시 완료.
 - 사용자 승인 화면과 Python 관측기를 HA에 직접 반영했다. 설치 전 기준 해시를 다시
   검사하고 `/config/carrot_ha/deployment-backups/github-actions-7923235b6962`에 기존
   3파일·manifest·deployment.json·rollback.sh를 보존했다. 최초 일반 사용자 쓰기는

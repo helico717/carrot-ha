@@ -8,7 +8,7 @@
 - 변경: `carrot-replay.js`의 자체 방문 기록 처리를 공통 모듈 `carrot-back-close.js`로 바꾸고 주행 이벤트 창을 연결. `carrot-web-logs-card.js`의 설정 창 연결.
 - 검증: 폰 크기 Chrome에서 리플레이 → 주행 이벤트 → 뒤로 두 번이 차례로 닫힘. 자세한 내용은 루트 `CHANGELOG.md`.
 - 미확인: 실제 안드로이드 HA 앱, 주행 로그 설정 창의 화면 동작.
-- 배포: `967118c`를 푸시하고 HA에 SSH로 직접 반영(파일 11개, SHA-256 일치, 백업 `/config/carrot_ha/deployment-backups/967118cb0229/before/`). HA 재시작 불필요. 릴리즈 없음.
+- 배포: `62548bb`를 푸시하고 HA에 SSH로 직접 반영(파일 11개, SHA-256 일치, 백업 `/config/carrot_ha/deployment-backups/967118cb0229/before/`). HA 재시작 불필요. 릴리즈 없음.
 
 ## 2027-01-01 — 예전 경로 표기와 리플레이 가져오기 기본값 정리
 
@@ -40,7 +40,7 @@
 - 셀 밸런싱: "코드 2" 대신 준비 중(0)·작동(1)·꺼짐(2). 뜻은 공개 MEB 해석 코드 Battery-Emulator를 따름. 정의되지 않은 값은 "코드 n". HA에 보관된 1,864분을 읽기만 해서 확인: 작동(1)은 한 주행의 3분에서 모두 19행(5Hz, 합계 약 4초)뿐이고 나머지 542,823행은 꺼짐.
 - 검증: 12-27·12-29 주행으로 1920×1080·820×1180·412×915·360×780·915×412에서 가로 넘침 없음, 밝은 화면 확인, 폰 크기 재생에서 밀린 화면 없음. 리플레이 시험 19개 통과. 다른 대시보드 시험 112개 통과, 기존 실패 2건 동일.
 - 배포: HA에 SSH로 직접 반영(백업 `/config/carrot_ha/deployment-backups/driving-logs-hud-<커밋>/before/`). HA 재시작 없이 새로고침으로 적용. 콤마 변경·릴리즈 없음.
-- 반영 결과: 커밋 `65a9515`의 5개 파일 설치, SHA256 일치.
+- 반영 결과: 커밋 `9bea96c`의 5개 파일 설치, SHA256 일치.
 - 밸런싱이 작동으로 기록된 때: 2026-12-21 12:32:06~11, 12:34:22, 12:34:24. 모두 SOC 약 93%, 출력 35~41kW, 셀 전압 차 10~12mV. 실제 밸런싱인지 순간 판정인지는 미확인.
 - 미확인: 로그인한 HA 화면, 실제 픽셀 8a·iPhone.
 
@@ -54,7 +54,7 @@
 - 조사: 2026-12-27 원본 로그의 ABS·TCS 구간 13분에서 모든 CAN 비트를 비교했으나 바퀴별 신호를 찾지 못함. `0xFD`의 ABS·ASR는 차 전체 신호, `0x20A`의 몇 비트는 개입 여부만 따라감.
 - 검증: 실제 12-27·12-31·12-29 주행으로 1920×1080부터 360×780까지 넘침·잘림 없음. 폰 크기 재생에서 밀린 화면 없음. 실제 기록 행으로 바퀴 판단 시험 추가.
 - 배포: HA에 SSH로 직접 반영(백업 `/config/carrot_ha/deployment-backups/driving-logs-hud-<커밋>/before/`). 화면 파일이라 HA 재시작 없이 새로고침으로 적용. 콤마 변경·릴리즈 없음.
-- 반영 결과: 커밋 `a1dc597`의 8개 파일 설치, SHA256 일치. HA가 내보내는 화면 코드와 그림이 커밋과 같은 것도 확인. 로그인한 HA 화면에서의 재생은 미확인.
+- 반영 결과: 커밋 `4366a50`의 8개 파일 설치, SHA256 일치. HA가 내보내는 화면 코드와 그림이 커밋과 같은 것도 확인. 로그인한 HA 화면에서의 재생은 미확인.
 - 미확인: 실제 픽셀 8a·iPhone. 기록이 1초에 5번이라 더 빠른 ABS 동작은 일부만 보임.
 
 ## 2027-01-01 — 콤마의 예전 상세 로그 전송 코드 제거 (openpilot `07cbcca22`)
@@ -104,7 +104,7 @@
 - 검증: 새 시험 `tests/test_replay_logs.py` 포함 관련 Python 30개, 화면 관련 JS 43개 통과. 전체 시험에서 남는 실패는 변경 전 코드와 같은 항목(이 PC의 구성 요소 부족과 Windows 차이). 제품 코드로 띄운 화면에서 목록·영상·HUD 확인.
 - 데이터: 기존 상세 로그 4.95GB와 분석 결과는 삭제하지 않음. 새 화면을 HA에서 확인한 뒤 사용자에게 다시 확인받고 삭제.
 - 속도(HA 컴퓨터 실측): 1분 기록을 바꾸는 데 1.0~1.3초. 142분 주행의 주행 요약은 처음에 약 3분 걸릴 것으로 예상되며 화면에 진행 구간 수가 표시됨.
-- HA 반영: `bd1fda9`(설치 16개, 제거 161개)와 이후 개선 2건을 SSH로 설치. 설치 전 파일은 `/config/carrot_ha/deployment-backups/driving-logs-hud-<커밋>/before/`. SHA256 전부 일치, HA가 제공하는 화면 파일도 일치. 통합 코드가 바뀌어 HA 재시작 필요(사용자 작업). 릴리즈 없음.
+- HA 반영: `d5b7322`(설치 16개, 제거 161개)와 이후 개선 2건을 SSH로 설치. 설치 전 파일은 `/config/carrot_ha/deployment-backups/driving-logs-hud-<커밋>/before/`. SHA256 전부 일치, HA가 제공하는 화면 파일도 일치. 통합 코드가 바뀌어 HA 재시작 필요(사용자 작업). 릴리즈 없음.
 - 재시작 확인(16:12 시작, 16:15 확인): 통합 `loaded`, 새 `replay` 모듈 불러옴, 관련 오류 없음(카메라 설정이 꺼져 있다는 기존 경고 1건만). 예전 전송 스위치는 사라지고 리플레이 전송 스위치만 남음. 보관 기록 1,820분, 로그인하지 않은 로그 목록 요청은 403. 기존 상세 로그 311분 그대로.
 - 미확인: 로그인한 실제 HA 화면·썸네일·HUD, iPhone, HA의 zstd 사용 여부.
 
@@ -114,8 +114,8 @@
 - 원본: 1,461분은 PC에 있었고, 빠져 있던 343분의 `rlog`(4.1GB)는 콤마의 당근웹에서 읽기 전용으로 받음. 콤마 파일은 바꾸지 않음.
 - 교체: HA의 `pt.json.gz`만 바꿈. 영상·HUD·정보·요약과 `index.json`은 그대로라 `index.json`의 크기 합계는 실제보다 약 14MB 작음. 이전 파일 1,804개는 저장소 옆 `<entry>-replaced/20261231-nerd/`에 보관(14.2MB).
 - 검증: 1,804분 모두 기존 열의 값이 같고, 달라진 것은 기어 D→B(469,943행)뿐. 새 값이 빠진 구간 없음. 교체 후 SHA-256 1,804개 일치.
-- 화면: 이미 본 기록이 브라우저에 하루 동안 남아 새 값이 안 보일 수 있어, `carrot-replay.js`가 `pt.json.gz`를 항상 새로 받게 함(커밋 `0dd380a`).
-- 배포: 상단 겹침 수정 `9894859`와 `0dd380a` 푸시, HA에 백업 후 반영, SHA-256과 HA 제공 파일 일치. HA 재시작 불필요, 릴리즈 없음.
+- 화면: 이미 본 기록이 브라우저에 하루 동안 남아 새 값이 안 보일 수 있어, `carrot-replay.js`가 `pt.json.gz`를 항상 새로 받게 함(커밋 `4f74be3`).
+- 배포: 상단 겹침 수정 `9894859`와 `4f74be3` 푸시, HA에 백업 후 반영, SHA-256과 HA 제공 파일 일치. HA 재시작 불필요, 릴리즈 없음.
 - 콤마: HA에 남은 보고로 확인. 12:53부터 원격 최신 `f5468dbb8`(변환기 `f1b8b1462` 포함)이고, 14:22~14:26에 전원이 꺼졌다 켜져 새 코드로 시작함. 터미널로는 확인하지 못함(콤마 오프라인). 새 주행의 전송 결과와 실제 iPhone 화면은 미확인.
 
 ## 2026-12-31 — 리플레이 데이터를 당근웹 로그 화면에 맞춰 쓰는 프리뷰 (제품 코드 변경 없음)
@@ -177,7 +177,7 @@
 - 부하(PC 측정, 실제 주행 8분): 변환 CPU가 1분당 0.47~0.79초에서 0.55~0.70초. `pt` 파일은 1분당 약 3KB에서 9~11KB로, 전체 전송량 증가는 1% 이하. 실제 콤마의 부하는 미측정.
 - 테스트: openpilot 리플레이 36개(WSL), HA Python 11개, 리플레이·화면 관련 JS 46개 통과. 변환 결과의 기존 값·HUD·정보는 이전 변환기와 동일(8분). `ruff`는 PC에 없어 실행하지 않음.
 - 화면 확인(내장 브라우저, 실제 `carrot-replay.js`와 12-29 주행 159분): 320~3840px 넘침 없음, 밝은·어두운 화면, 영어, 재생 중 연속 전환, 동작 줄이기, 예전 기록, 닫기. 320px 영어 화면에서는 긴 이름 5개가 `…`로 줄어듦. 실제 iPhone과 HA 앱은 미확인.
-- 배포: `main` `619b0d6`, openpilot `f1b8b1462` 푸시. HA의 `carrot-replay.js`가 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/619b0d6/before/`에 백업한 뒤 반영. SHA256 `ca3ceeb1…`이 설치 파일과 HA 제공 파일에서 일치. HA 재시작 불필요(새로고침), 릴리즈 없음.
+- 배포: `main` `0f288b7`, openpilot `f1b8b1462` 푸시. HA의 `carrot-replay.js`가 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/619b0d6/before/`에 백업한 뒤 반영. SHA256 `ca3ceeb1…`이 설치 파일과 HA 제공 파일에서 일치. HA 재시작 불필요(새로고침), 릴리즈 없음.
 - 남은 것: 콤마의 깃풀·재부팅은 사용자 작업. 그 뒤 새 주행부터 값이 채워짐. 지난 기록 다시 변환은 사용자 결정으로 제외.
 
 ## 2026-12-31 — 배터리 출력 게이지의 고정 범위와 제한 구간 점선 프리뷰 (제품 코드 변경 없음)
@@ -230,7 +230,7 @@
 - 변경(`carrot-replay.js`): 현재 위치 앞뒤 1분을 벗어난 요청은 취소. 끄는 동안에는 0.15초 머문 위치만 요청. 데이터를 기다리는 동안 "주행 데이터 불러오는 중" 표시. 실패하면 2초 뒤 다시 시도.
 - 검증: 같은 주행의 실제 데이터와 4MB/s로 늦춘 로컬 서버에서 50분 구간을 끌었을 때 값이 나오기까지 6.7초 → 1.0초. 수정 전 화면에서 보고와 같은 상태 재현. `tests/dashboard-replay.test.mjs` 12건 통과(2건 추가).
 - 별개로 남는 것: 출발 직후 첫 1분에는 앞 2~8초의 HUD 값이 없는 주행이 많음(변환한 구간을 훑어 확인). 콤마가 켜지는 중이라 원본에 기록이 없다.
-- 배포: `main` 커밋 `c3f638a` 푸시. HA 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/c3f638a/before/`에 백업한 뒤 반영. SHA256 `47dc548c…` 일치. 재시작 불필요(새로고침). iPad 확인 전.
+- 배포: `main` 커밋 `483e814` 푸시. HA 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/c3f638a/before/`에 백업한 뒤 반영. SHA256 `47dc548c…` 일치. 재시작 불필요(새로고침). iPad 확인 전.
 
 ## 2026-12-31 — PC에서 넣은 리플레이 영상이 검게 나오던 문제 수정
 
@@ -260,7 +260,7 @@
 - 변경: `carrot-params-card`, `carrot-parameter-tuning-card`, `carrot-logs-card`가 새 화면을 연다. 기존 대시보드 설정은 바꿀 필요가 없다.
 - HA가 재시작 전이면 로그 카드는 기존 로그 화면을 계속 연다(세션 응답의 `modern`으로 구분). 만료된 로그 화면의 요청은 401이 아닌 403으로 답해 HA의 로그인 실패 경고를 만들지 않는다.
 - 검증: 관련 JS 시험 5개 파일과 Python 시험 2개 파일 통과. 실제 등록 경로의 프리뷰에서 재시작 전·후 로그 화면과 파라미터 연속 변경 확인.
-- 배포: `36296af`를 HA에 직접 반영했다. 바꾼 두 파일은 `/config/carrot_ha/deployment-backups/36296af/before/`에 백업했고, 18개 파일의 SHA-256이 커밋과 같다. HA 재시작은 사용자 작업으로 남아 있다. 실제 HA 화면, 실제 차량 값 변경, HA에서의 그림 생성은 미확인이다.
+- 배포: `2b4abdc`를 HA에 직접 반영했다. 바꾼 두 파일은 `/config/carrot_ha/deployment-backups/36296af/before/`에 백업했고, 18개 파일의 SHA-256이 커밋과 같다. HA 재시작은 사용자 작업으로 남아 있다. 실제 HA 화면, 실제 차량 값 변경, HA에서의 그림 생성은 미확인이다.
 
 ## 2026-12-31 — 새 당근웹 화면의 파라미터·로그 카드를 HA 데이터에 연결 (미등록, HA 미반영)
 
@@ -285,14 +285,14 @@
 - 변경(`carrot-replay.js`, `brakeTint`·`brakeAhead`): 이미 저장된 예정 가감속 9개를 경로의 앞쪽 지점에 하나씩 대응시키고, 그보다 먼 곳은 마지막 값을 사용. −0.17m/s²까지 파랑, −0.2부터 주황, −1에서 빨강. 오픈파일럿이 가감속을 제어하지 않으면 기존 색 유지.
 - 표본 30분에서 오픈파일럿이 제어한 시간 중 −0.2 미만 감속 예정은 4.4%, −1 미만은 0.2%.
 - 검증: 리플레이 JS 테스트 10개 통과, 전체 JS 193개 통과·기존과 같은 수의 실패 11개. 시험 화면에서 실제 주행의 감속 계획 값과 이를 조정한 값을 한 장면에 넣어 PC와 390px 크기로 확인(그 장면의 원래 계획은 아님). 이전 주행에도 적용되며 콤마 변경 없음. 실제 HA 화면과 휴대전화 앱은 미확인.
-- 배포: `6f5ca1d` 푸시 후 HA 파일이 직전 배포와 같음을 확인하고 `/config/carrot_ha/deployment-backups/6f5ca1d/before/`에 백업한 뒤 직접 반영. SHA-256과 HA 제공 파일 일치. HA 재시작 불필요, 릴리즈 없음.
+- 배포: `04c354d` 푸시 후 HA 파일이 직전 배포와 같음을 확인하고 `/config/carrot_ha/deployment-backups/6f5ca1d/before/`에 백업한 뒤 직접 반영. SHA-256과 HA 제공 파일 일치. HA 재시작 불필요, 릴리즈 없음.
 
 ## 2026-12-30 — 리플레이 HUD: OP 바가 항상 비어 있던 문제 수정
 
 - 증상(사용자 보고): HUD의 OP 바가 움직이지 않음. 원인: 요구 가감속(HUD 행 8번 값) 대신 부가 정보의 `accel`(경로 앞쪽 예정 가감속 목록)을 숫자로 읽어 항상 0으로 그림.
 - 수정(`carrot-replay.js`, `demand`): 오픈파일럿이 가감속을 제어할 때 8번 값을 그대로 사용. 실제 30분 표본에서 요구값의 90%가 ±0.25m/s² 이내여서 눈금을 ±3에서 ±1.2m/s²로 변경. 가속은 위로 파랑, 감속은 아래로 주황.
 - 검증: 리플레이 JS 테스트 9개 통과, 전체 JS 192개 통과·기존과 같은 수의 실패 11개. 실제 주행에서 가속(+0.97)과 감속(−0.92) 장면을 PC와 390px 크기로 확인. 이전 주행에도 적용되며 콤마 변경 없음. 실제 HA 화면과 휴대전화 앱은 미확인.
-- 배포: `c1cf5be` 푸시 후 HA 파일이 직전 배포와 같음을 확인하고 `/config/carrot_ha/deployment-backups/c1cf5be/before/`에 백업한 뒤 직접 반영. SHA-256과 HA 제공 파일 일치. HA 재시작 불필요, 릴리즈 없음.
+- 배포: `e07d975` 푸시 후 HA 파일이 직전 배포와 같음을 확인하고 `/config/carrot_ha/deployment-backups/c1cf5be/before/`에 백업한 뒤 직접 반영. SHA-256과 HA 제공 파일 일치. HA 재시작 불필요, 릴리즈 없음.
 
 ## 2026-12-30 — 리플레이: PC에서 변환해 HA에 넣는 도구, 콤마는 HA에 있는 구간 건너뛰기
 
@@ -312,7 +312,7 @@
 - 제거한 문구: 'HUD는 영상 프레임에 맞춘 주행 로그입니다…', '눈금 −20 ~ 60°C', '최근 10초 전비'.
 - 검증: 실제 변환 코드로 원본 5분(시내)을 변환해 기존 값이 모두 같고 1분당 1~8KB(0.04~0.31%)만 늘어남을 확인. 영상의 여러 장면에서 바 위치가 실제 차와 일치. 390px·PC 크기, 한국어·영어, 밝은·어두운 화면 확인. `side`가 없는 기존 주행도 오류 없이 재생. 콤마 관련 단위 테스트 40개, 리플레이 JS 테스트 8개 통과. 전체 JS 테스트의 실패 11건은 기존 목록과 같음.
 - 한계: 옆 차 표시는 콤마 깃풀·재부팅 이후 새로 변환되는 주행부터 나온다. 이미 변환된 주행은 다시 변환하지 않음. 고속 주행, 실제 휴대전화 앱, 콤마 실기는 미확인.
-- 배포: `ce0a938` 푸시 후 HA 서버 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/ce0a938/before/`에 백업한 뒤 `carrot-replay.js`를 직접 반영. SHA-256과 HA가 제공하는 파일 일치. HA 재시작 불필요, 릴리즈 발행 없음. 콤마는 `89ca85fea` 푸시까지 완료, 깃풀·재부팅 전.
+- 배포: `09e5e96` 푸시 후 HA 서버 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/ce0a938/before/`에 백업한 뒤 `carrot-replay.js`를 직접 반영. SHA-256과 HA가 제공하는 파일 일치. HA 재시작 불필요, 릴리즈 발행 없음. 콤마는 `89ca85fea` 푸시까지 완료, 깃풀·재부팅 전.
 
 ## 2026-12-30 — 상세 주행기록 14일 표시와 이전 7일 화살표
 
@@ -322,7 +322,7 @@
 - 함께 수정: 기록 없는 날에서 다른 날로 옮기면 지도 위에 '주행 기록이 없습니다' 문구가 남던 문제.
 - HA 보관 기간은 바꾸지 않음(경로 14일, 주행 요약 90일). 리플레이도 14일 범위에서 버튼이 표시된다. 이전 디자인(classic)과 디버그 화면은 7일 그대로.
 - 검증: 344·390·1360px, 한국어·영어, 밝은·어두운 화면에서 가로 넘침·콘솔 오류 0. 새로고침 뒤 선택 유지, 이전 주 요청 1회 확인. 새 테스트 4개 통과, 전체 JS 테스트의 실패 항목은 기존과 같음.
-- 배포: `a19facc` 푸시 후 HA 서버의 4개 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/a19facc/before/`에 백업한 뒤 직접 반영. SHA-256과 HA가 제공하는 파일 일치. 재시작 불필요, 릴리즈 발행 없음. 실제 HA 화면과 휴대전화 앱은 미확인.
+- 배포: `b237356` 푸시 후 HA 서버의 4개 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/a19facc/before/`에 백업한 뒤 직접 반영. SHA-256과 HA가 제공하는 파일 일치. 재시작 불필요, 릴리즈 발행 없음. 실제 HA 화면과 휴대전화 앱은 미확인.
 
 ## 2026-12-30 — 리플레이: 주행별 재생 버튼과 전용 화면, 게이지·HUD 개선, 휴대전화 구성
 
@@ -335,7 +335,7 @@
 - 휴대전화(폭 620px 이하, 가로 휴대전화): 속도, 배터리 사용, 속도 그래프, SOC, 배터리 온도, 공조·보조, 외기 온도만 표시. PC·태블릿 구성은 유지.
 - 검증: 320·344·390·820·1360px에서 가로 넘침 0. 한국어·영어, 밝은/어두운 화면, 병합·개별 주행, 부호·SOC 색 경계값, 콘솔 오류 0. 전체 JS 테스트의 실패 항목은 변경 전 코드와 같음(새 실패 없음), 수신 테스트 9개 통과.
 - 한계: 달력이 없어져 상세 주행기록을 14일로 늘리기 전에는 최근 7일 주행만 열 수 있음. 깜빡이·BSD 동시 점등은 실제 장면이 없어 가상 신호로 확인. 실제 휴대전화 앱은 미확인.
-- 배포: `75cc225` 푸시 후 HA 서버의 5개 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/75cc225/before/`에 백업한 뒤 직접 반영. SHA-256과 HA가 제공하는 파일 일치. HA 재시작·콤마 업데이트 불필요, 화면 새로고침으로 적용. 릴리즈 발행 없음.
+- 배포: `15ab6e0` 푸시 후 HA 서버의 5개 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/75cc225/before/`에 백업한 뒤 직접 반영. SHA-256과 HA가 제공하는 파일 일치. HA 재시작·콤마 업데이트 불필요, 화면 새로고침으로 적용. 릴리즈 발행 없음.
 
 ## 2026-12-30 — 리플레이 변환기 푸시 (검증 주행 준비)
 
@@ -361,7 +361,7 @@
 
 ## 2026-12-30 — 리플레이 14일 제한 적용과 실차 변환·전송 확인
 
-- HA 직접 반영 `4d9e27d`(파일 1개, SHA-256 일치), 콤마 `9624aee5f`는 사용자가 깃풀·재부팅, HA도 재시작.
+- HA 직접 반영 `62bec37`(파일 1개, SHA-256 일치), 콤마 `9624aee5f`는 사용자가 깃풀·재부팅, HA도 재시작.
 - 실차 확인(18:23~18:29): 콤마 대상 원본이 3,504분에서 1,789분으로 줄어 14일 제한이 적용됨. HA의 14일 지난 311분은 정리됨.
 - 첫 실제 변환 47초 구간: 13.4초, 메모리 최대 120MB, 여유 메모리 2.4GB, 약 40°C. HUD 939줄이고 출력·기어·SOC·온도 열이 채워짐. 11분 변환, 실패 0.
 - 전송: HA 재시작으로 끊긴 뒤 자동으로 이어졌고 오늘 주행부터 순서대로 도착. 구간당 약 5초에서 50초 이상으로 연결 속도에 따라 다름.
@@ -378,7 +378,7 @@
 
 ## 2026-12-30 — 리플레이 HA 직접 반영
 
-- 커밋 `9ec8603`(HA)·`fcbceda9d`(openpilot) 푸시. HA 파일 9개를 충돌 검사·백업 후 설치했고 SHA-256이 모두 일치한다. 백업: `/homeassistant/carrot_ha/deployment-backups/driving-logs-hud-9ec86030ba03/before`.
+- 커밋 `e307325`(HA)·`fcbceda9d`(openpilot) 푸시. HA 파일 9개를 충돌 검사·백업 후 설치했고 SHA-256이 모두 일치한다. 백업: `/homeassistant/carrot_ha/deployment-backups/driving-logs-hud-9ec86030ba03/before`.
 - 이미 변환해 둔 과거 311분(750MB)을 `/media/carrot_ha/replay/`에 넣고 전체 해시 일치를 확인했다. 사용자 요청에 따라 자동 전송은 켠 상태로 준비했다.
 - 남은 사용자 작업: HA 재시작, 콤마 Git Pull·재부팅. 재시작 전이므로 실제 HA에서의 재생과 콤마의 변환·전송은 미확인이다. 릴리즈 발행 없음.
 
@@ -557,7 +557,7 @@
 
 ## 2026-11-02 — 최종 후보 706bc97 준비 완료·사용자 설치 대기
 
-- carrot-ha e0f20eb, iq-ha 706bc979c49b17710f584ef426aa3af59e63ce49 게시. Linux CI41445761367 success. 이전 후보45899f4 CI41444994340 및 기본 브랜치 e45592a 자동 갱신41444999717 success.
+- carrot-ha f9e0cb7, iq-ha 706bc979c49b17710f584ef426aa3af59e63ce49 게시. Linux CI41445761367 success. 이전 후보45899f4 CI41444994340 및 기본 브랜치 e45592a 자동 갱신41444999717 success.
 - 실제 자동 갱신 도구 --force로 새 후보 조립·시험·커밋 재현. 58개 고유 시험(기본/기록/실 IQ CAN 계약) 통과, CAN 별도 실행 전 중복 발견의 3개 skip은 별도 실제 입력 실행으로 통과. shallow 보완 시험 포함.
 - 기기 /data/iq-ha-install은 706bc97, vendor=11fcd742 준비 완료. --no-local Git 복제로 shallow 원본 재사용 성공. 기기에서 source-only 11개 체크 및 installer validate 통과(INSTALL_READY_NO_SOURCE_SWITCH).
 - 저장소 사용자 설치·재시작 원칙에 따라 크롬 IQ 터미널에 활성화 명령만 입력하고 Enter 실행은 사용자에게 넘김. 현재 실행 저장소 순정 및 연결 설정은 아직 변경하지 않음. 사용자 실행 결과·복원·재부팅·HA 수신을 이어 확인할 예정.
@@ -605,7 +605,7 @@
 
 ## 2026-11-02 — Claude IQpilot HA 후속 변경 검토
 
-- a7d1107 및 후보 a35b564 검토. 상세: docs/IQPILOT_HA_REVIEW_2026-11-02.md.
+- 58cbd6e 및 후보 a35b564 검토. 상세: docs/IQPILOT_HA_REVIEW_2026-11-02.md.
 - 복귀 스크립트의 Params 누락 시 전환 허용(P1)을 로컬 Git fixture로 재현. 설치 안내의 로고 화면 기반 OS 상태 단정(P2) 확인.
 - 복귀 8, 갱신 helper 2, 일시중지 3, Node 6 시험 통과. 공개 후보 CI41396971640 success 확인. 실차·OS 복귀·신규 IQ 자동 갱신 미검증.
 - 실행 코드 수정·차량/HA 반영·재부팅·릴리즈 없음. 검토 문서와 조사 기록만 추가. P1 수정 후 재검토 필요.
@@ -631,7 +631,7 @@
 - docs/IQPILOT_HA_INSTALL_AND_RETURN.md: 단계별 기대 결과·문제 대응표·Mac 보고 방법·FastSleep 끄기·일시중지 기능 설명으로 보강. 후보 SHA 25d213b로 갱신.
 - 배포 상태: HA 설치본(0.9.0)의 대상 파일이 저장소 HEAD와 동일함을 SSH로 확인한 뒤 UI 승인을 받았다. HACS pre-release 미발행 — 다음 pre-release에 포함할 미발행 변경이다. 실기 미검증.
 - HA 직접 반영(사용자 승인 후): 커밋 fdb0c5a의 7개 파일을 scripts/deploy_driving_logs_ha.py로 반영. 사전 충돌 검사 통과, 기존 5개 파일 백업 /homeassistant/carrot_ha/deployment-backups/driving-logs-hud-fdb0c5a8730c/before, 설치 SHA256 7개 일치(별도 재확인 포함), Python 4개 AST 통과. HA 재시작은 사용자 작업이며 아직 미확인. 현재 Comma는 당근이므로 재시작 후에도 화면 변화 없음이 정상. pre-release 미발행.
-- 별도 발견(조치 안 함): 추적 파일 custom_components/carrot_ha/frontend/carrot-trip-days 2.js(커밋 5fc7cc6)는 iCloud 복사본 형식 이름이다. 사용자 확인 전 삭제하지 않는다.
+- 별도 발견(조치 안 함): 추적 파일 custom_components/carrot_ha/frontend/carrot-trip-days 2.js(커밋 1f19af2)는 iCloud 복사본 형식 이름이다. 사용자 확인 전 삭제하지 않는다.
 
 ## 2026-11-02 — IQ.OS→당근 복귀 위험 확인, 복귀 판정·Git 복귀 스크립트, 사용자 설치·복귀 절차
 
@@ -727,7 +727,7 @@
 
 ## 2026-10-30 — v0.9.0 정식 발행 완료 확인
 
-- 태그 대상 ca6f6e12c27e22cfff260cdf315848110a3ce90b, 새 annotated tag v0.9.0 원격 일치. 준비 CI 40985016234 및 HACS Release 40985134385 모두 success.
+- 태그 대상 22c9314871d82e2d8a34dbdd4d7355b6e17ddd6f, 새 annotated tag v0.9.0 원격 일치. 준비 CI 40985016234 및 HACS Release 40985134385 모두 success.
 - https://github.com/helico717/carrot-ha/releases/tag/v0.9.0 공개 확인: draft=false, prerelease=false, 2026-10-30 10:19:27 KST 발행. 본문에 승인된 14개 분야 전체와 누적 Git 대조 링크·운영 검증·한계·업데이트 안내 존재 확인.
 - Git 배포 ZIP에서 manifest 0.9.0과 기본 vehicle.glb SHA-256 61914d35…를 확인했다. HACS 설치 후 패키지 모델을 기본 사용하며 명시적 사용자 모델 URL은 유지된다.
 - 운영 파일 추가 반영·HA/Comma 재시작·HACS 업데이트는 실행하지 않았다. 사용자가 HACS 0.9.0 다운로드 후 HA 전체 재시작 및 브라우저 새로고침한다. 수신 앱/Comma 업데이트는 별도 대상이다. 이 후속 문서 커밋은 발행된 태그의 실행 코드를 변경하지 않는다.
@@ -735,7 +735,7 @@
 ## 2026-10-30 — 사용자 승인 정식 v0.9.0 누적 발행 준비
 
 - 사용자가 현재 사용에 불만 없음을 확인하고 정식 0.9.0 발행 및 앞서 제시한 14개 분야 전체 변경 목록 포함을 명시 승인했다. 이전 베타 승인 재사용이 아니다.
-- 기준 정식 v0.8.12, 최신 베타 v0.9.0-beta.1, 기능 기준 b69da6c. 정식 이후 383커밋/502파일 및 베타 이후 183커밋을 Git log/diff와 네 변경 기록으로 대조했다. .github/release-notes/v0.9.0.md에 14개 분야 전체 기능·수정·문서·검증/제약·업데이트를 기록하고 docs/releases/0.9.0-audit.md에 전체 커밋/파일/변경 기록 제목을 보존한다.
+- 기준 정식 v0.8.12, 최신 베타 v0.9.0-beta.1, 기능 기준 38f587e. 정식 이후 383커밋/502파일 및 베타 이후 183커밋을 Git log/diff와 네 변경 기록으로 대조했다. .github/release-notes/v0.9.0.md에 14개 분야 전체 기능·수정·문서·검증/제약·업데이트를 기록하고 docs/releases/0.9.0-audit.md에 전체 커밋/파일/변경 기록 제목을 보존한다.
 - manifest를 0.9.0으로 변경. 현재 HA와의 3D 차이는 동일 모델의 기본 재질 내장이며 메모리 bake SHA-256 완전 일치로 해소했다. HACS 설치 시 패키지 모델을 기본 사용하고 명시적인 사용자 모델 URL은 유지한다. UI 실행 코드 수정 없음.
 - 운영 확인: 통합 loaded, 전송 OFF API 활성화 및 begin/chunk/commit 403. 최신 코드 CI 40982887630 success. 발행 준비 커밋 CI·태그·GitHub 정식 Release/Actions 결과는 후속 기록으로 확정한다. HA/Comma 재시작·기기 소스 수정·운영 자료 변경 없음.
 
@@ -795,7 +795,7 @@
 
 ## 2026-10-28 — beta.2 준비 현재 HA 로그 보관·분석 실행 흔적 재점검
 
-- 사용자 요청으로 현재 HA를 읽기 전용 조사했다. 기준 main `b258662`. 로그 실행 코드·화면 파일은 최신 main과 동일하며 `http.py`, 카드, generated/logs.js, logs.html의 바이트 차이는 CRLF/LF 줄바꿈뿐이다.
+- 사용자 요청으로 현재 HA를 읽기 전용 조사했다. 기준 main `338ecaa`. 로그 실행 코드·화면 파일은 최신 main과 동일하며 `http.py`, 카드, generated/logs.js, logs.html의 바이트 차이는 CRLF/LF 줄바꿈뿐이다.
 - 현재 HA 5GB 제한, 8주행/276완료 세그먼트/예약 4,386,224,883바이트. NAS 99주행/2940완료 세그먼트/46,168,798,964바이트, replica_verified 2940. HA 276개 전부 NAS manifest 일치, 누락/불일치 0, HA 주행의 NAS 형제 누락 0. 저장 원본·기기 ID·GPS는 출력/문서에 보존하지 않았다.
 - 무료 로컬 분석 결과 reports 8개, segments 캐시 1500개 확인. 코드 설치뿐 아니라 결과 생성 흔적이 있으므로 이전의 일괄 운영 미확인 보고를 정정한다. 실제 Gemini 생성 성공과 자동 스케줄 실행의 개별 경로는 이번에 확인하지 않았다.
 - 관련: `scripts/inspect_driving_log_storage.py`, HA 설치 driving_logs/ 및 frontend/carrot_logs/. 기존 검사 도구 집계와 소스 SHA-256/텍스트 대조. 실행 코드 변경 없음.
@@ -803,7 +803,7 @@
 
 ## 2026-10-27 — 전체 문서 연결 방식 재점검 및 잔존 표현 보완
 
-- 내용/이유: 앞선 49a5536 이후 전체 추적 문서를 다시 검색했다. 현행 엔티티/차계부 요구사항·지침/검증 계획/README의 잔존 cloud·D1/KV·Worker 설명을 수신기 기준으로 보완하고 과거 파라미터 안내의 문서 전체를 역사 기록으로 명시했다.
+- 내용/이유: 앞선 b74d928 이후 전체 추적 문서를 다시 검색했다. 현행 엔티티/차계부 요구사항·지침/검증 계획/README의 잔존 cloud·D1/KV·Worker 설명을 수신기 기준으로 보완하고 과거 파라미터 안내의 문서 전체를 역사 기록으로 명시했다.
 - 관련 파일/근거: docs/connection-document-audit-2026-10-27.md에 전체 파일 목록·검색 범위·잔존 이유를 기록했다. 독립 HTML 프리뷰에 남은 합성 Cloudflare 문구 1곳은 현행 연결 안내가 아니며 UI 수정 범위에서 제외했다.
 - 검증/한계: 문서 검색·상대 링크·diff 검사. 과거 사건·라이선스·changelog 및 호환 식별자는 보존. 운영 연결 검증·실행 코드 변경·배포·재시작·릴리즈 없음. 문서 전용 커밋·main 푸시로 반영한다.
 
@@ -819,7 +819,7 @@
 - 변경: `ai.py`에 `read_limited`를 두어 EOF까지 조각별로 읽고 기존 크기 제한과 오류 코드를 유지한다. 주행 로그 패키지는 상위 패키지 import 없이 독립 로드되므로(테스트도 이 방식) 같은 6줄 도우미를 패키지 안에 둔다.
 - 관련 파일: `custom_components/carrot_ha/driving_logs/ai.py`.
 - 검증: aiohttp 3.14 환경에서 `tests.test_driving_logs_local` 7건 통과, `tests.test_driving_logs_ai` 8건 중 7건 통과(실패 1건은 로컬 numpy 미설치로 인한 cereal 하위 프로세스 검사로 이번 변경과 무관). 도우미 단독 검사(조각 결합·초과 시 `None`) 통과. 실제 Gemini 호출은 미확인.
-- 배포 상태: 커밋 `2730a920f993e7fc4e37dbabf8c4a0ba437b3044`. HA 기존 파일 해시가 직전 커밋과 일치함을 확인하고 `/config/carrot_ha/deployment-backups/2730a920f993e7fc4e37dbabf8c4a0ba437b3044/driving_logs/ai.py`에 백업한 뒤 직접 반영했다. 설치 SHA-256 `94368985a28b76cbf4cc047d3b31842602d2af6ebabbaed11671d613379de5b1`이 커밋 파일과 일치한다. 사용자 HA 재시작 필요, 실제 Gemini 호출 미확인. 버전·태그·릴리즈 없음.
+- 배포 상태: 커밋 `ad7997250e7d5e1b9e0bcb976c87394b1c6df74a`. HA 기존 파일 해시가 직전 커밋과 일치함을 확인하고 `/config/carrot_ha/deployment-backups/2730a920f993e7fc4e37dbabf8c4a0ba437b3044/driving_logs/ai.py`에 백업한 뒤 직접 반영했다. 설치 SHA-256 `94368985a28b76cbf4cc047d3b31842602d2af6ebabbaed11671d613379de5b1`이 커밋 파일과 일치한다. 사용자 HA 재시작 필요, 실제 Gemini 호출 미확인. 버전·태그·릴리즈 없음.
 
 ## 2026-10-19 — 마지막 주행 무료 자동 분석·추천 및 기존 메뉴 통합 구현 완료
 
@@ -856,10 +856,10 @@
 - 검증/배포: 구현 및 합성 회귀 검사 진행 중이며 아직 본 기능 운영 반영/실제 Gemini 분석 성공은 미확인. 버전/태그/Release·Comma 변경·HA 재시작 없음. 기존 별도 조향 분석 기록은 보존한다.
 - 로컬 검증 완료: Python3.14 로그 관련41건(40통과/기존1skip), Python3.12 신규AI8건 통과. full cereal 합성 bz2/zstd 로그를 실제 자식 프로세스가 읽고 좌표/파일명/기기 식별을 제외함을 확인. 즉시 취소/전송 후 취소/예약 예산 재로딩/정수·범위·근거 없는 추천 제거 및 실제 HTTP 세션·차량별 격리를 검사했다. Chromium 신규AI/기존설정/날짜제거3종과 기존대시보드Node10건 통과. 무료 안내·동의 후 수동 시작·취소·키 입력 비우기·모델 조회·최대8·결과의 HTML 비실행·근거 V2 연결·모바일/light overflow를 확인했다. 외부 Gemini 생성 요청은 없었다.
 - 문서 `docs/GEMINI_DRIVING_ANALYSIS.md`에 현재 계정 관측/Pro와 API 구분/AI Studio와 Cloud 키/키 연결·비용·데이터 전송·분석 제한을 기록했다. 공식 혜택 페이지는 프로그램 참여 안내를 표시했으며 크레딧 활성화·약관 수락·결제 변경은 하지 않았다. 이번 프론트엔드 파일은 실제 모듈 기준 회귀이며 앞선 프리뷰와 구분한다.
-- HA 직접 설치 완료: `985d60af088da1b52816912f84c1bee654c43303` main 푸시. SSH preflight10파일 충돌 없음→기존 파일 백업→설치10파일 SHA256 전부 일치. 백업 `/homeassistant/carrot_ha/deployment-backups/driving-logs-hud-985d60af088d/before` (`/config` 실제 경로). 사용자 HA 재시작·키 입력 대기이며 실행 중 API 활성화/실제 Gemini 생성 성공은 아직 검증하지 않았다. Linux CI39139867781 진행 중.
+- HA 직접 설치 완료: `153d5146962b3897a682de204443e4d7d6f0c7db` main 푸시. SSH preflight10파일 충돌 없음→기존 파일 백업→설치10파일 SHA256 전부 일치. 백업 `/homeassistant/carrot_ha/deployment-backups/driving-logs-hud-985d60af088d/before` (`/config` 실제 경로). 사용자 HA 재시작·키 입력 대기이며 실행 중 API 활성화/실제 Gemini 생성 성공은 아직 검증하지 않았다. Linux CI39139867781 진행 중.
 - 운영 파일 검증: 설치 Python5파일 구문 해석 통과, HA 정적 HTTP의 카드/AI모듈/탐색기/HTML4파일 모두200·실행 커밋 SHA256 일치. Linux/AlpinePython3.14 CI39139867781 success 확인 (https://github.com/helico717/carrot-ha/actions/runs/39139867781).
 - 알리미 추가 조사: Publish의 마스킹 관리 키와 실제 Cloud Run 컨테이너의 `GEMINI_API_KEY` 연결 확인. 배포는 일반 API 프로젝트와 다른 Google 관리 Starter 환경이며 Credentials 목록은 비어 있고 서비스 계정 조회 권한은 없다. 무료 API 프로젝트 관측을 이 별도 배포 키의 등급으로 일반화하지 않는다. 정확한 과금 계정/키 한도는 여전히 미확인. 신규 키의 점 포함 형식을 지원하도록 HA 키 입력 검증을 보완하고 합성 키로 회귀한다. 실제 키를 코드·문서·Git에 넣지 않는다.
-- 최종 키 형식 보완: `ae1c4dce167383ad7451a73e2bf5667f7a12ade0` main 푸시, Python3.14 신규AI8건 재통과. HA1파일 preflight/백업/설치·SHA256 일치. 백업 `/homeassistant/carrot_ha/deployment-backups/driving-logs-hud-ae1c4dce1673/before`. 최종CI39140215571 진행 중이며 이전 전체 구현 CI는 성공했다. 사용자 재시작·HA 전용 키 입력·실제 Gemini 분석은 대기 상태를 유지한다.
+- 최종 키 형식 보완: `97e98ebbe8c1b3e59cdd944e0c16d5fea54856c5` main 푸시, Python3.14 신규AI8건 재통과. HA1파일 preflight/백업/설치·SHA256 일치. 백업 `/homeassistant/carrot_ha/deployment-backups/driving-logs-hud-ae1c4dce1673/before`. 최종CI39140215571 진행 중이며 이전 전체 구현 CI는 성공했다. 사용자 재시작·HA 전용 키 입력·실제 Gemini 분석은 대기 상태를 유지한다.
 - 최종 원격 검증: CI39140215571의 regression 및 radar-ha-python 두 작업 모두 success. https://github.com/helico717/carrot-ha/actions/runs/39140215571 . HA 직접 설치·백업·정적 응답/구문·Git 원격 검증을 마쳤으며, 운영 활성화/외부 API 결과는 사용자 재시작·키 연결 후 확인 대상이다. 버전/태그/Release/Comma 소스 변경과 HA 재시작은 수행하지 않았다.
 
 ## 2026-10-18 — 사용자 요청: 로그 날짜 선택기 제거 및 HA 직접 반영
@@ -869,7 +869,7 @@
 - AI 프리뷰 보존: 운영 UI 변경 전 현재 프론트엔드 전체를 대화 전용 프리뷰 폴더의 `frontend-snapshot/`으로 복사하고 프리뷰 서버를 이 스냅샷에 고정한다. 날짜 선택기는 기존 AI 프리뷰에 그대로 유지한다.
 - 로컬 검증: 날짜 컨트롤 DOM 제거, 과거 세션 날짜가 있어도 전체 주행 표시, calendar/from/to 요청 제거, visibility 복귀 후 목록 유지와 V2 메뉴·모바일 너비를 Chromium에서 통과했다. 기존 로그 목록·선택·정렬·영상 플레이어·닫기 및 저장 설정/NAS 상태·소유자 격리 브라우저 회귀도 모두 통과했다. 실제 HA SSH 연결과 설치 JS/CSS/HTML 원본 해시를 읽기 전용으로 확인했다.
 - 프리뷰 보존 검증: 스냅샷 원본 카드·날짜 탐색·합성 영상 썸네일·설정, 신규 AI 수동 분석·취소·추천·근거 구간·키 미설정/한도 상태, desktop/mobile/light 및 overflow 검증 통과. 실제 AI·외부 네트워크·라이브 소켓 호출은 없었다.
-- 운영 반영: 실행 코드 `68bf37df44ddc36bf1c79ebf349faaabb07ae17e`를 main에 푸시하고 원격 커밋 일치를 확인했다. HA 설치4파일 충돌 검사·원본 백업·직접 설치·SHA-256 전부 일치. 백업: `/homeassistant/carrot_ha/deployment-backups/driving-logs-hud-68bf37df44dd/before` (`/config`의 실제 경로).
+- 운영 반영: 실행 코드 `981c23c3974e88e662e4f58ad6a9dd0b40590cbb`를 main에 푸시하고 원격 커밋 일치를 확인했다. HA 설치4파일 충돌 검사·원본 백업·직접 설치·SHA-256 전부 일치. 백업: `/homeassistant/carrot_ha/deployment-backups/driving-logs-hud-68bf37df44dd/before` (`/config`의 실제 경로).
 - 운영 검증: HA가 제공하는 `ha_log_explorer.js`, `ha_layout.css`, `logs.html` HTTP200 응답의 SHA-256이 실행 커밋과 모두 일치한다. 제공 JS의 날짜 DOM/달력 로직 제거 및 HTML의 `20261018-no-date` 캐시 버전을 확인했다. 정적 파일 변경이므로 사용자 브라우저 새로고침으로 적용되며 HA/Comma 재시작·태그/릴리즈·실차 소스 수정은 수행하지 않았다. Linux `Direct receiver validation` CI 39137247044 성공 확인: https://github.com/helico717/carrot-ha/actions/runs/39137247044 .
 - 사용자 화면 확인: 사용자가 날짜 선택기가 남아 있다고 보고해 일반/gzip 정적 응답·압축 형제 파일·카드 iframe 경로를 재조사했다. 설치본과 HTTP 응답은 최신이며 날짜 컨트롤은 없었고, 확인 도중 사용자가 “이제 없어졌다”고 실제 화면 반영을 확인했다. 사용자 브라우저 내부 캐시는 직접 계측하지 않았으므로 확정 원인으로 보고하지 않으며 추가 실행 코드 변경은 하지 않았다.
 
@@ -951,7 +951,7 @@
 - pycapnp2.2.4 재검증: Python30건 전부 통과. 설정/NAS 상태 Chromium도 통과. V2 영상 seek 검증은 영상 Blob fixture에서1.5초와 렌더링 픽셀 확인. 원본 HTTP Range는 NAS-only 포함별도206 검사 유지. 기본 보관5GB/30일 및 저장 데이터에는 이번 변경 없음.
 - 실행 코드57d5a6a79459c2127c2050247c1df13414de9f19 main 푸시 후 HA13파일 충돌검사·백업·직접 설치·SHA256 전부 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-57d5a6a79459/before. HA HTTP 지도JS/CSS/V2 HTML/JS4개200 확인. Linux 전체 회귀38700280073 success (https://github.com/helico717/carrot-ha/actions/runs/38700280073), 새 원본엔진 subprocess 검사도 포함. 아직 사용자 재시작 전이며 backend 활성화/운영 분석 완료로 보고하지 않는다.
 - 마지막 스크린샷 점검에서 모바일 지도 toolbar 줄바꿈으로 상태 footer가320px 패널 밖에 숨을 수 있는 문제를 보완했다. toolbar를 한 줄로 고정하고 지도 최소 높이를120px로 조정, footer가패널 안에 들어오는 assertion 추가. 이 좁은 화면 보완을 추가검증·커밋 후 재반영한다. 앞선 모바일 검증은 가로 overflow 중심이었고 세로 footer를 놓친 한계를 기록한다.
-- **최종 직접 반영:** 모바일 보완 c2560c4c123a32633477cedc60b320180d35eb33 main 푸시, Chromium 지도 재검증 통과·스크린샷 footer 직접 확인. HA CSS1파일 충돌검사/백업/설치/SHA256 일치, 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-c2560c4c123a/before. 실제 HA HTTP200 및320px/toolbar 보완 문자열 확인. Linux 전체 회귀38700585160 success (https://github.com/helico717/carrot-ha/actions/runs/38700585160).
+- **최종 직접 반영:** 모바일 보완 664a826caaf07e8bc4ca571d99ca493c6c878004 main 푸시, Chromium 지도 재검증 통과·스크린샷 footer 직접 확인. HA CSS1파일 충돌검사/백업/설치/SHA256 일치, 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-c2560c4c123a/before. 실제 HA HTTP200 및320px/toolbar 보완 문자열 확인. Linux 전체 회귀38700585160 success (https://github.com/helico717/carrot-ha/actions/runs/38700585160).
 - **사용자 단계/미확인:** 새 분석 의존성과 HTTP 경로 활성화를 위해 사용자 HA 재시작 후 브라우저 강력 새로고침 필요. 에이전트 재시작·Comma 수정·외부 원작자 서버 접근·릴리즈/태그 발행 없음. 실 운영 rlog의 GPS/레이더 신호와60초 전체 분석 시간, HA 의존성 설치·실제 외부 도구 실행은 아직 검증하지 않았다. 파일 배포/합성 검증/실운영 검증을 구분한다.
 
 ## 2026-10-15 — 날짜 탐색·실제 GPS 지도·분석 연결 작업 중
@@ -966,7 +966,7 @@
 - 반복 지도 파일 조회가 전체 목록/용량 rglob를 매번 수행하지 않도록 BrowserView는 routes/recent에서만 페이지를 만든다. 기존 파일 인증/범위 응답/보관 정책은 유지한다. GPS worker Node 회귀를 기존 Linux CI에 추가. docs/DRIVING_LOG_NAS.md·SOURCE.md에 데이터 경로/외부 타일/기록 분석과 서버 재계산 차이를 기록한다.
 - 최종 로컬 검증: Python29건, JS13건(기존 dashboard12 + GPS worker), 탐색/설정/HUD Chromium 3시나리오 모두 통과. 원본 UI/로딩 시나리오도 앞서 통과. GPS worker 검사는 stub 선택서비스 검사 외 실제 raw_capnp schema에 합성 Event/GpsLocationData wire(위도37.5/경도127/hasFix)를 넣어 builder 전체 decoding을 통과시켰다. 운영 원본 GPS가 아니라 합성 좌표이며 실제 로그 공개/추출 없음.
 - 아직 운영 표시/실제 영상 분석/실제 GPS 자료의 신호 유무는 미확인. 합성 지도 타일 이미지로 기본 vector 위치·비어 있지 않음·모바일 배치를 검증했으며 실제 외부 지도 서비스의 연결 성공과 구분한다. 달력·기간 필터 Python 새 코드 활성화에는 사용자 HA 재시작 필요. 에이전트 재시작 없음.
-- **배포 완료:** 실행 코드 6f6a69444d01b4663b84d777d1124a004848668c main 푸시. 기존0d6d2e0 대비 HA 변경10파일 충돌 검사 통과·백업·직접 설치·SHA256 전부 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-6f6a69444d01/before. HTML/explorer/bridge/replay-loader/GPS-worker/Leaflet JS/CSS 실제 HA HTTP 경로7개 모두200 확인. 원본 로그/NAS index·보관 설정·차계부·Comma 변경 없음.
+- **배포 완료:** 실행 코드 f33a8fa9cfebc49c1c0f01de1b97133503ddd612 main 푸시. 기존0d6d2e0 대비 HA 변경10파일 충돌 검사 통과·백업·직접 설치·SHA256 전부 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-6f6a69444d01/before. HTML/explorer/bridge/replay-loader/GPS-worker/Leaflet JS/CSS 실제 HA HTTP 경로7개 모두200 확인. 원본 로그/NAS index·보관 설정·차계부·Comma 변경 없음.
 - **Linux CI 성공:** Direct receiver validation 38695754426 success (https://github.com/helico717/carrot-ha/actions/runs/38695754426), 기존 전체 Python 회귀와 새 GPS wire Node 검사를 포함한 JS13건 실행. 로컬 브라우저 검사와 구분한다. 프리릴리즈/새 태그/버전 발행 없음.
 - **활성화/미확인:** 사용자 HA 재시작 후 Ctrl+F5 필요. 날짜 API 활성화·운영 rlog GPS 존재/지도 타일 연결·실제 NAS-only 주행 분석 화면 재생은 이후 운영 확인 대상이다. 원본 리플레이 HUD/기록 분석 연결은 구현했지만 첨부 Carrot Routes 서버 production 레이더 재계산 엔진 이식은 별도 미구현으로 명확히 남긴다. 사용자 동의 없는 서버 접근/시험 업로드 없음.
 
@@ -987,7 +987,7 @@
 - 로컬 Python 주행 로그 28건 통과. 인증 없는 storage 조회401, NAS-only 상태/보관량/검증수/공간, thumbnail204 및 빈 응답 검증 추가. NAS 연결 단절 상태는 NAS 미연결로 표시하고 HA 캐시 조회를 유지한다.
 - Chromium 설정 검사 통과: 제목 옆 용량·분류 전환·NAS 상태·수동 새로고침·ESC·desktop/mobile 경계·가로 overflow 없음·다른 frame/entry 메시지 거부. 원본 로그 UI 검사도 통과하며 지연된 영상 응답에서 실제 원본 logsThumbSweep 애니메이션 확인, HA Driving Log 표시 없음, 영상 프레임 준비 후 실제 썸네일 표시 확인. 스크린샷 작업 임시 폴더 보관, 개인 원본 영상/GPS 내보내기 없음.
 - 최종 재검사: Python 28건, 원본 UI/로딩·HUD GPU Chromium 2개 시나리오, 기존 dashboard live/lazy/view-state JS 10건 통과. 설정 창 스크린샷 desktop/mobile 직접 검토: 제목/행/긴 경로/스크롤 정상. HA ha-icon(mdi) 사용이며 테스트용 독립 페이지에는 HA 아이콘 구현이 없어 아이콘 버튼 내부 렌더는 실 HA 확인 대상으로 구분한다.
-- **커밋/배포 완료:** 9e79eff76c506ed99274b6a1eac494b796dbb4df main 푸시. 기존 설치 기준 58db756 대비 변경7파일 preflight 통과·백업·직접 설치·SHA256 전부 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-9e79eff76c50/before. 정적5파일(card/settings/ha_layout/bridge/thumbnails) 실제 HA HTTP 경로200 확인. 기존 데이터·NAS 설정·차계부·Comma 수정 없음.
+- **커밋/배포 완료:** 2cd4cbd47ae99f190cc6a43410ec0391a44b858d main 푸시. 기존 설치 기준 a62022a 대비 변경7파일 preflight 통과·백업·직접 설치·SHA256 전부 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-9e79eff76c50/before. 정적5파일(card/settings/ha_layout/bridge/thumbnails) 실제 HA HTTP 경로200 확인. 기존 데이터·NAS 설정·차계부·Comma 수정 없음.
 - **CI:** 최종 실행 코드 Linux 전체 Direct receiver validation 38674294274 success (https://github.com/helico717/carrot-ha/actions/runs/38674294274). 새 버전/태그/Release 발행 없음.
 - **사용자 활성화 단계:** 새 화면은 강력 새로고침(Ctrl+F5). 이번 추가 NAS 상세 storage API와 빈 thumbnail 응답은 Python 변경이므로 사용자 HA 재시작1회가 필요하다. 재시작 전 설정은 기존 routes 응답으로 기본 상태만 표시하고 상세 정보 재시작 필요를 안내한다. 에이전트는 HA를 재시작하지 않았다. 실제 운영 설정 메뉴/상세값/원본 로딩 표시 확인은 새로고침 및 사용자 재시작 후 대기. 이번 전 단계의 5GB 전체 주행 회수/추가 과거 로그 수신은 실제 확인 완료 상태다.
 
@@ -1004,22 +1004,22 @@
 - 운영 NFS dry-run: nas_mount=verified/devices=1. 사용자 소유 NAS로 318세그먼트 복사·SHA256 읽기 재검증 진행 중. 현재 HA index는 수정하지 않으며 5GB 축소는 새 코드의 사용자 재시작 후 유지 작업에서 수행한다. 새 태그/Release/Comma 소스 변경 없음.
 - 운영/복구 문서 docs/DRIVING_LOG_NAS.md 추가, CLEAN_INSTALL_RECOVERY.md/DEVELOPMENT_WORKFLOW.md에 현재 직접 반영 예외와 복구 연결 기록. HA 백업에 NAS share/media가 중복 포함되는지 사용자의 백업 설정 확인이 필요하며 자동 제외를 주장하지 않는다.
 - 최종 주행 로그 검사 25건 전부 통과(생략 없음). 복원 유지 작업은 파일시스템 복사 시 파일 단위 fsync + 전체 SHA256 commit/읽기 재검증을 사용해 HTTP 청크마다 fsync하는 수신 경로와 분리했다. 사용자 재시작/옵션 reload는 기존 executor 인덱스 쓰기 종료까지 기다려 중복 writer를 방지한다. 진행 중 초기 운영 복사 프로세스는 시작 시점 코드를 그대로 실행하며 변경된 코드로 중복 실행하지 않는다.
-- c68bb6b 커밋/main 푸시 완료. HA base 4efda17 비교 preflight 통과, 변경 10파일 백업·직접 설치·SHA256 전부 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-c68bb6b5c385/before. 재시작하지 않았으므로 실행 활성화 대기. CI 38671493431 진행 중.
+- f81c643 커밋/main 푸시 완료. HA base 7f8cf02 비교 preflight 통과, 변경 10파일 백업·직접 설치·SHA256 전부 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-c68bb6b5c385/before. 재시작하지 않았으므로 실행 활성화 대기. CI 38671493431 진행 중.
 - 설치 후 최종 코드 재검토에서 NAS 경로 확인/파일 stat의 이벤트 루프 blocking 가능성을 발견해 보완 중: 업로드 경로 확인은 entry 로그 lock 아래 executor, replay 크기는 검증 manifest를 사용한다. NAS-only 파일→합성 원작자 프로토콜 서버 전송 회귀 검사를 추가한다. 실제 원작자 서버로 시험 로그를 전송하지 않는다.
-- 보완 완료: defbf47 커밋/main 푸시, 주행 로그 26건 전부 통과. HA c68bb6b 대비 보완 2파일 직접 설치·해시 일치, 백업 driving-logs-hud-defbf47dfff9/before. HA 재시작 없음. 첫 코드 c68bb6b의 Linux 전체 CI 38671493431 success 확인(https://github.com/helico717/carrot-ha/actions/runs/38671493431). defbf47 최종 CI는 후속 확인한다. NAS 복사 145/318, 2,269,381,593바이트 검증 시점까지 오류 없음.
-- defbf47 Linux 전체 CI 38671747018 success 확인(https://github.com/helico717/carrot-ha/actions/runs/38671747018).
+- 보완 완료: 155418e 커밋/main 푸시, 주행 로그 26건 전부 통과. HA f81c643 대비 보완 2파일 직접 설치·해시 일치, 백업 driving-logs-hud-defbf47dfff9/before. HA 재시작 없음. 첫 코드 c68bb6b의 Linux 전체 CI 38671493431 success 확인(https://github.com/helico717/carrot-ha/actions/runs/38671493431). 155418e 최종 CI는 후속 확인한다. NAS 복사 145/318, 2,269,381,593바이트 검증 시점까지 오류 없음.
+- 155418e Linux 전체 CI 38671747018 success 확인(https://github.com/helico717/carrot-ha/actions/runs/38671747018).
 - 마지막 안전성 보완: NAS 복제의 수신 complete와 HA 원본 회수 허용 replica_verified를 별도 영속 기록한다. 읽기 재검증 실패 후 다른 파일의 catalog 갱신으로 실패한 복제까지 회수 허용되는 위험을 막는다. 기존 marker 없는 복제는 유지 작업에서 다시 읽어 검증한다. 현재 실행 중 초기 seed는 이전 코드라 marker가 없고, HA 재시작 후 안전 재검증을 거친 뒤에만 5GB로 줄어든다. 재검증 실패/기존 marker 이행 회귀 검사 추가.
-- 743b75c 커밋/main 푸시 완료, 28개 주행 로그 검사 전부 통과. HA tiered.py 1파일 추가 직접 반영·해시 일치, 백업 driving-logs-hud-743b75c769d5/before. HA Core 내부 마운트 추가 확인을 위한 docker ps 읽기 검사는 SSH 앱 Protection mode로 거절됨. 보호 모드를 끄거나 우회하지 않았다. SSH 앱에서 NFS 실제 마운트 검증 및 NAS 복사 정상과 구분하며, Core 새 코드 활성화/마운트·혼합 목록 운영 확인은 사용자 재시작 후 대기한다.
-- 최종 실행 코드 743b75c Linux 전체 CI 38672082538 success 확인(https://github.com/helico717/carrot-ha/actions/runs/38672082538). 프리릴리즈/버전/태그 변경 없음. inspect 도구에 읽기 전용 NAS 개수·용량·파일 해시 개수 집계를 추가해 초기 복사 후 독립 대조에 사용한다.
+- e6464c4 커밋/main 푸시 완료, 28개 주행 로그 검사 전부 통과. HA tiered.py 1파일 추가 직접 반영·해시 일치, 백업 driving-logs-hud-743b75c769d5/before. HA Core 내부 마운트 추가 확인을 위한 docker ps 읽기 검사는 SSH 앱 Protection mode로 거절됨. 보호 모드를 끄거나 우회하지 않았다. SSH 앱에서 NFS 실제 마운트 검증 및 NAS 복사 정상과 구분하며, Core 새 코드 활성화/마운트·혼합 목록 운영 확인은 사용자 재시작 후 대기한다.
+- 최종 실행 코드 e6464c4 Linux 전체 CI 38672082538 success 확인(https://github.com/helico717/carrot-ha/actions/runs/38672082538). 프리릴리즈/버전/태그 변경 없음. inspect 도구에 읽기 전용 NAS 개수·용량·파일 해시 개수 집계를 추가해 초기 복사 후 독립 대조에 사용한다.
 - **운영 NAS 초기 복사 완료:** 1,170초, 11주행/318세그먼트/5,022,909,521바이트, 954파일 SHA256 검증 및 NAS 게시본 읽기 재검증 성공. /share/CarrotJournalBackup/driving-logs 전용 소유 NAS에만 복제. seed 종료 코드 0, settings=saved, ha_index=untouched. 기존 차계부·surveillance와 원작자 서버는 변경하지 않았다.
 - **독립 대조:** inspect 실행 종료 0. HA 318 complete/0 incomplete/11주행, NAS 318 complete/11주행/동일 5,022,909,521바이트/954개 파일 해시. HA complete와 NAS manifest 318개 전부 일치, 누락·불일치 0. HA index/floor 및 원본 파일을 초기 복사 도구가 변경하지 않았고 현재 디스크 5,022,963,059바이트 유지. 설치 소스 LIMIT=5,000,000,000 확인. 기존 HA 사용량이 아직 5GB보다 큰 것은 재시작 전 원본을 유지한 의도된 상태다.
-- **현재 설치/활성화 구분:** 실행 코드 최종 커밋 743b75c. 첫 10파일 설치 후 defbf47 2파일·743b75c 1파일 보완 모두 백업/해시 일치. 초기 base 4efda17 대비 최종 10파일 preflight도 통과. /config/carrot_ha/driving-logs-settings.json에 기기별 NAS 경로 저장 완료. 사용자 HA 재시작 후 유지 작업이 legacy replica를 안전 재검증한 뒤 최신 전체 주행 묶음만 5GB 이내 캐시로 남긴다. 오래된 묶음은 NAS 30일 보관 창에서 계속 조회한다.
+- **현재 설치/활성화 구분:** 실행 코드 최종 커밋 e6464c4. 첫 10파일 설치 후 155418e 2파일·e6464c4 1파일 보완 모두 백업/해시 일치. 초기 base 7f8cf02 대비 최종 10파일 preflight도 통과. /config/carrot_ha/driving-logs-settings.json에 기기별 NAS 경로 저장 완료. 사용자 HA 재시작 후 유지 작업이 legacy replica를 안전 재검증한 뒤 최신 전체 주행 묶음만 5GB 이내 캐시로 남긴다. 오래된 묶음은 NAS 30일 보관 창에서 계속 조회한다.
 - **미확인/사용자 단계:** HA Core 재시작은 수행하지 않았다. Core 내 실제 NFS 접근, 혼합 목록/실제 NAS 리플레이, 5GB 자동 회수, 신규 Comma 전송·과거 30일 backfill 및 실 클린 설치 복구는 사용자 재시작 후 운영 확인 대상이다. 합성 검사 통과와 실운영 완료를 혼동하지 않는다. NAS 공유 내용의 HA 백업 포함 여부는 별도 백업 설정 확인 항목이다. Comma Git/source 변경·기기 접속/재부팅 없음. 새 Release/태그/버전 발행 없음.
 
 ## 2026-10-14 — v0.9.0-beta.1 실제 발행 확인
 
 - Release: https://github.com/helico717/carrot-ha/releases/tag/v0.9.0-beta.1
-- 태그/manifest 0.9.0-beta.1 일치, 대상 3098f4d25248d7ca63d10d2db69dc754345ba033.
+- 태그/manifest 0.9.0-beta.1 일치, 대상 f884fa0ce4d789d978722c9ce82a84dac49fcd08.
   draft=false, prerelease=true, 본문 11,417자 및 v0.8.12 이후 누적/438건 검증 내용 실제 포함 확인.
 - HACS Release Actions 38579281964 성공:
   https://github.com/helico717/carrot-ha/actions/runs/38579281964
@@ -1036,7 +1036,7 @@
 ## 2026-10-14 — v0.9.0-beta.1 발행 전 최종 검증 확정
 
 - 사용자 요청 범위 구현/전수 문서/쉬운 복구 안내 완료. 기존 Markdown 103개 + 신규 6개 = 109개 재검토.
-- Linux CI 38578662800 (bdfc63f) 성공: Python 438건 + 대시보드 12건, 실패/생략 없음.
+- Linux CI 38578662800 (1727049) 성공: Python 438건 + 대시보드 12건, 실패/생략 없음.
   포함: HA 47 suites, 차계부 62건, 게시 Comma 직접 연결/시작/polling 11건,
   실제 CAN wire/파일 송신/WLV1 영상 소켓·H.264 복원·인증·주행 촬영 차단.
   링크: https://github.com/helico717/carrot-ha/actions/runs/38578662800
@@ -1082,7 +1082,7 @@
 
 ## 2026-10-14 — 배포 전 Linux 검사 실행 환경 보완
 
-- main 게시 ceeb00c, Comma 게시 d5879396da460d8fde85171f88d90cfde0d721d4 확인.
+- main 게시 4754a70, Comma 게시 d5879396da460d8fde85171f88d90cfde0d721d4 확인.
 - Linux CI 38576620969는 충전 순수 함수 검사에서 HA 통합 초기화를 잘못 불러
   Home Assistant 미설치 import 오류로 중단. 운영 코드 결함으로 단정하지 않음.
 - tools/run-unit-suite.py로 실제 단위 검사 대상 모듈을 실행하되 HA 통합 시작만 분리.
@@ -1196,7 +1196,7 @@
   Nginx Proxy Manager가 443을 처리하며 사용자 include 경로 존재 확인.
 - 사용자 지시: Comma는 별도 답장 전까지 오프라인으로 간주. 연결 시도/실기 검증 없음.
 - 현재: 애드온 실제 설치·독립 HTTPS 경로·HA 코드 반영 준비 단계. 전환 완료 아님.
-- 설치 진행: 8303aae 수신기 저장소 기반 ARM64 빌드/실행 성공, 애드온 slug
+- 설치 진행: 427c2b9 수신기 저장소 기반 ARM64 빌드/실행 성공, 애드온 slug
   874ccb4c_carrot_receiver. 기존 프록시 사용자 include로 /carrot-receiver 경로 추가,
   독립 health 및 HA 기존 root 경로 모두 외부 HTTPS 200 확인.
 - HA 소스 62개 기존 백업·SHA-256·문법 확인 후 반영(54 변경/8 동일). 사용자 재시작과
@@ -1206,7 +1206,7 @@
   Comma 직접 설정 4/polling 4 검증 통과. 원격 기기 실행은 아직 미검증.
 - 기능 보존: 충전 74/주행 73/카메라 17(1 skip)/터미널 4/파일 로그 15(1 skip),
   ~~Worker~~ 기존 증분/benchmark 통과. 차계부 환경 제약은 별도 CHANGELOG에 기록.
-- 자동 설정 967beff main 게시 후 HA 최종 소스 63개 hash/문법 확인. 자체 서버
+- 자동 설정 d2a6713 main 게시 후 HA 최종 소스 63개 hash/문법 확인. 자체 서버
   실제 HTTPS provisioning 200과 장치/새 credential 내부 대조 성공(원문 미출력).
   HA 비공개 일회 source 설정 준비, 기존 terminal_enabled와 직접 HA 주소 보존 확인.
 - Comma 원격 58553e23 및 명시적 rollback 보정 b5e73218 게시·브랜치 SHA 확인.
@@ -1273,7 +1273,7 @@
 - 정책: 완성 구간 즉시 직접 업로드+주차/연결 후 누락 보충. 실제 기록 시각 최신부터
   최대 5GB. Worker/D1/KV에 원본을 중계·저장하지 않는다.
 - 관련 파일: `docs/driving-log-ha-implementation-plan-2026-10-14.md`.
-- 게시: 계획서 커밋 `18adfa0`, 원격 main 반영 확인.
+- 게시: 계획서 커밋 `dd96290`, 원격 main 반영 확인.
 - 한계: 프록시 유효 업로드 제한·실차 성능·분석 ARM64 실행은 당시 미검증.
 
 ## 2026-10-14 — 실제 로그 수신·조회 첫 단계 구현
@@ -1417,7 +1417,7 @@
   `measurements_json` 중복 마이그레이션 오류에서 실패(해당 코드 변경 없음).
 - UTF-8 모드에서 cloud-live 6건 통과. 로그 HTTP 검사에 미인증 summary 거부·
   인증된 원본 크기 요약·다른 엔트리 작업 ID 조회 거부를 추가했다.
-- Git 게시: 실행 코드 커밋 `136592135652322184764ab4c61d34531dbf6ccc`를 main에 푸시했다.
+- Git 게시: 실행 코드 커밋 `4bf5e95c1ec67b0997b7a36efac2c64fcf49fbd2`를 main에 푸시했다.
 - HA 사전 검사에서 기존 설치 파일이 수정 전 Git 내용과 일치함을 확인한 뒤 코드·자산
   107개를 직접 설치했다. 모든 설치 파일 SHA-256 일치 확인. 백업:
   `/config/carrot_ha/deployment-backups/driving-logs-hud-136592135652/before`
@@ -1439,7 +1439,7 @@
 - Comma·~~Worker~~·D1/KV·manifest 변경 없음. 버전 상승·태그·Release 발행 없음.
 - 새 replay-source API 활성화를 위해 사용자 HA 재시작 1회와 강력 새로고침이 필요하다.
   운영 8번 대시보드에서 수정 리플레이를 확인한 것은 아직 아니다.
-- 코드 게시: HA 첫 단계 `4d16902`, 썸네일·목록·리플레이 보정 `5d082d2`를 원격 main에
+- 코드 게시: HA 첫 단계 `63d617c`, 썸네일·목록·리플레이 보정 `b2df4a6`를 원격 main에
   푸시한 결과 확인. 기본 작업 폴더도 해당 변경으로 fast-forward 반영했으며 기존
   차계부·manifest 등 다른 작업의 staged/unstaged 변경은 유지했다.
 - 이 후속 기록은 Git 게시·작업 폴더 반영 결과를 추가하는 문서 변경이다. 운영 코드
@@ -1459,7 +1459,7 @@
 - 합성 ~~Worker~~ storage/history/incremental/benchmark, HA live 6·incremental 5·history 1,
   dashboard 10건 통과. Windows에서 Comma 전체 69건 중 fcntl 부재 2·symlink 권한 1·
   기존 workflow bash 경로 1 실패. 실행 코드 배포·운영 DB 변환은 아직 진행 전이다.
-- Git 게시: HA/Worker 구현 `83ed541`, Comma 기능 `e9c9f4cd`와 동시 upstream을
+- Git 게시: HA/Worker 구현 `7cda41c`, Comma 기능 `e9c9f4cd`와 동시 upstream을
   보존한 병합 `0522a86662ecf48949dd37cb1a2aedcd573486b9` 원격 확인.
 - 운영 복구: 호환 모드 ~~Worker~~ dee4175f 배포 후 54,950행 무손실 본문 압축 적용.
   DB bytes 499,998,720→274,784,256. 원문/행/커서 삭제 없음. 이어 additive
@@ -1494,7 +1494,7 @@
   telemetry 송신9~13ms. 작은 snapshot 나머지는 JSON+immutable context 참조로
   저장해 매건 gzip 비용을 줄이고, 큰 나머지/반복 context/기존 이력은 gzip을 유지한다.
   HA beta.7 복원기는 JSON/gzip을 이미 지원하므로 추가 HA 버전 상승은 필요 없다.
-- 최종 게시/배포: ~~Worker~~ ed8b0f6 코드·dff4cdad-9c35-49fc-bb79-15ca3a884e3e 배포,
+- 최종 게시/배포: ~~Worker~~ 1f3c601 코드·dff4cdad-9c35-49fc-bb79-15ca3a884e3e 배포,
   POST telemetry4~9ms/200 표본 확인. 새 JSON 경로의 missing-context 회귀가 검증 중
   실패해 guard를 추가하고 storage/history/sync/benchmark 및 HA 복원·ACK·history·
   dashboard 검사를 다시 통과했다. 민감 자료 없는 일시 tail은 모두 종료했다.
@@ -1547,11 +1547,11 @@
   미확인으로 남긴다. 장기 잔존 행은 운영 집계로 확인했다.
 - 조사 완료 후 HA 원격 터미널 연결 해제. 복구·DB 삭제·보관 정책 변경·코드 배포는
   이번 원인 분석 요청에서 수행하지 않았다. 조사 문서만 커밋·푸시 대상이다.
-- 과거 다이어트 범위 대조: 2026-10-04 `68d6a28`은 HA 로컬 archive_codec/storage
+- 과거 다이어트 범위 대조: 2026-10-04 `0ba2d3c`은 HA 로컬 archive_codec/storage
   압축 구현이며 ~~Cloudflare~~ 파일 변경 없음. docs/sqlite-lossless-compression.md에도
   ~~Worker~~·~~D1~~·Comma 변경/배포 없음이 명시돼 있다. 운영 HA 압축 결과는 약
   415MB→213MB로 별도 기록돼 있다. ~~Cloudflare~~ 압축의 배포 누락으로 해석하지 않는다.
-- 별도 보관 정책 커밋 `9fcf64b`(2026-09-17)은 HA와 ~~Worker~~ purge를 추가했다.
+- 별도 보관 정책 커밋 `4380b16`(2026-09-17)은 HA와 ~~Worker~~ purge를 추가했다.
   운영 ~~Worker~~ 배포 조회 최신은 2026-10-03 02:25:46 KST,
   version d73bcf6c-1ac4-48cd-84ae-0eaeec74a866. 원격 예약 실제 설정은 미확인.
 
@@ -1585,7 +1585,7 @@
 - 수정: manifest에서 외부 zstandard 필수 항목을 제거한다. 별도 radar_runner의 Python3.14 실행에 한정해 표준 compression.zstd.ZstdFile로 원본의 ZstdDecompressor.stream_reader 호출을 연결한다. HA 프로세스의 모듈/기존 패키지를 변경하지 않으며 원본 엔진 zip/실차/보관 데이터는 그대로 둔다. Python3.12 개발 경로는 기존 외부 패키지 유지. 공식 PyPI에는 musllinux cp314 wheel도 있지만 실제 HA 설치기는 거부했으므로 wheel 부재/네트워크/인덱스 원인을 추가 단정하지 않는다.
 - 검증: 로컬 Python3.14 별도 의존성 폴더에 외부 zstandard를 설치하지 않고 연속2개 zstd 프레임으로 압축한 합성 rlog→원본 엔진→캐시 정리 통과(2건). Python3.12 주행 로그 전체31건 통과. GitHub CI에 python:3.14-alpine 컨테이너·binary-only numpy/pycapnp·외부 zstandard 부재 확인·동일 실제 엔진 검사를 추가했다. 이전 Ubuntu3.12 검증만으로 운영 호환성을 판단한 검증 공백을 보완한다.
 - 다음 단계: 수정 커밋/main 푸시·직접 HA2파일 교체/백업/해시·Alpine CI 확인. 사용자 재시작 전 복구 완료를 주장하지 않는다. 로그 API401 우회/보호 모드 변경/HA 재시작/릴리즈 없음.
-- **수정 배포 완료/활성화 대기:** c4f59bb305c5bb7d4a51d20026e12602e9fdd615 main 푸시, HA manifest/runner2파일 충돌 검사·백업·직접 교체·SHA256 전부 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-c4f59bb305c5/before. GitHub Linux 회귀 및 신규 Alpine Python3.14 실제 압축 엔진 검사38702092731 success (https://github.com/helico717/carrot-ha/actions/runs/38702092731). 실행 중 HA의 기존 setup 실패를 다시 시도하려면 사용자 재시작이 필요하다. 운영 두 대시보드 복구/실제 V2 분석은 재시작 후 확인 대상이다. 신규 릴리즈/태그 없음.
+- **수정 배포 완료/활성화 대기:** 5ab68bc56829eba923e8bfe2b613ebfc79925b5f main 푸시, HA manifest/runner2파일 충돌 검사·백업·직접 교체·SHA256 전부 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-c4f59bb305c5/before. GitHub Linux 회귀 및 신규 Alpine Python3.14 실제 압축 엔진 검사38702092731 success (https://github.com/helico717/carrot-ha/actions/runs/38702092731). 실행 중 HA의 기존 setup 실패를 다시 시도하려면 사용자 재시작이 필요하다. 운영 두 대시보드 복구/실제 V2 분석은 재시작 후 확인 대상이다. 신규 릴리즈/태그 없음.
 ## 2026-10-15 — V2 분석 실패 수정·세그먼트 탐색·지도 폐기 요청
 
 - 사용자: V2 레이더 분석 실패 및 하단 그래프 미표시, V2 내부 이전/다음·드롭다운 세그먼트 탐색 요청. 주행 지도 시스템은 폐기/삭제한다. 날짜 검색과 기존 차량 대시보드의 지도는 제거 대상이 아니다. 원인 로그 확인과 V2 데이터 경로를 조사하며 운영 반영/실제 성공은 별도 기록한다. 릴리즈 금지·직접 HA 반영·사용자 재시작 유지.
@@ -1593,7 +1593,7 @@
 - 수정: 별도 자식 프로세스 안에서 표준 압축 모듈이 없을 때 시스템 libzstd streaming API를 ctypes로 호출하는 제한 크기 fallback. 연속 프레임/손상·잘림/무진행/해제512MiB 상한·native context 해제를 처리한다. HA 필수 패키지를 다시 늘리지 않는다. 원본 엔진과 private 로그는 변경/내보내지 않는다.
 - 지도 폐기: 주행 로그의 Leaflet/타일/상시 지도·경로 선택·V1 지도 버튼·gpsOnly Worker 모드·해당 테스트 제거, 원본 전체 폭 목록/영상 클릭 동작 복구. 날짜와 기존 차량 지도는 보존. V2 navigation.js가 같은 주행 세그먼트 메타데이터를 페이지 조회해 정렬·현재 구간·이전/다음 경계·드롭다운을 제공하며 선택한 세그먼트만 읽는다. 새 backend 경로는 필요 없다.
 - 로컬 검증: 주행 로그 Python32건(31통과/Linux-only native1 skip), Python3.14 원본 압축 엔진2통과/native1 skip. Chromium 날짜/지도 DOM·Leaflet 요청0·GPS Worker0/전체 너비/V2 메뉴, V2 실제 합성 영상 픽셀·seek·하단 그래프·센서 변경·이전/다음/드롭다운/처음·끝 경계·현재 구간 표시·모바일 가로 overflow 통과. 기존 원본 전송/영상 UI 및 HUD GPU 회귀 통과. native fallback은 Linux CI와 실제 HA 검증 전까지 완료로 보지 않는다.
-- 배포: c8493891e6050faef510755345e56c5b8959939c main 푸시, HA8파일 충돌 검사·백업·직접 설치·SHA256 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-c8493891e605/before. Linux 전체 회귀/Alpine Python3.14(압축 모듈 차단 후 native로 실제 원본 엔진 실행 포함)38704921410 success (https://github.com/helico717/carrot-ha/actions/runs/38704921410). 실제 내부IP/외부 HA URL 모두 새 map-free JS 제공 확인. 운영 UI의 브라우저 캐시 및 실제 분석 결과는 이어서 확인 중.
+- 배포: 7a9f9955e60c790f167d5b74ff81e41e4c2e1641 main 푸시, HA8파일 충돌 검사·백업·직접 설치·SHA256 일치. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-c8493891e605/before. Linux 전체 회귀/Alpine Python3.14(압축 모듈 차단 후 native로 실제 원본 엔진 실행 포함)38704921410 success (https://github.com/helico717/carrot-ha/actions/runs/38704921410). 실제 내부IP/외부 HA URL 모두 새 map-free JS 제공 확인. 운영 UI의 브라우저 캐시 및 실제 분석 결과는 이어서 확인 중.
 - 실제 HA V2는 구간 드롭다운/이전·다음2개 기록 표시를 확인했으나 분석은 여전히 실패했다. 시스템 로그 상세에서 ModuleNotFoundError가 아니라 새 native_zstd_reader의 no-progress ValueError로 바뀐 것을 확인했다(요약 목록은 첫 오류를 보여 최신 오류와 다름). 압축 output block이128KiB 경계에 맞을 때 마지막 빈 flush를 손상으로 잘못 처리한 분기 순서를 수정한다. 합성 테스트의3개 짧은 이벤트만으로 실제 압축 block 경계를 놓친 한계를 기록하고128KiB/256KiB/2MiB 난수 회귀를 추가한다.
 - 실제 Git libzstd DLL을 로컬 Python3.14 테스트에만 연결해 native fallback 회귀를 활성화했다. 프레임 종료0 직후 빈 호출이 새 프레임 header 힌트로 바뀌는 경우도 처리해 native/표준/원본 엔진3건 전부 통과했다. 패키지 추가/HA 시스템 라이브러리 교체는 하지 않는다.
 - **운영 분석 성공 확인:** 경계 보완5ab94b59751f337ee013b0560586ffa0ef2668cf main 푸시·HA runner/HTML2파일 백업/직접 설치/해시 일치. Linux/Alpine CI38705602425 success (https://github.com/helico717/carrot-ha/actions/runs/38705602425). 실제 HA 세그먼트에서1095프레임·영상 동기화 완료 문구, 영상과 레이더 차선/비전 표시, 하단 거리·속도·가속도 유색 시계열을 스크린샷으로 직접 확인했다. 원본 로그/분석 결과 파일을 로컬로 내보내지 않았다. 초기 분석에는 준비 시간이 있으며 완료 전 빈 그래프와 완료 후 결과를 구분한다.

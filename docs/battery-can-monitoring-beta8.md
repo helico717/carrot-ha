@@ -56,5 +56,5 @@ Comma 브랜치 `carrot-wip-model_selector-ha`: `62d4da12`. HA 릴리즈 `v0.8.1
 
 2026-10-05 발행 확인: [beta.8 Release](https://github.com/helico717/carrot-ha/releases/tag/v0.8.12-beta.8),
 [Release Actions 성공](https://github.com/helico717/carrot-ha/actions/runs/37225869509).
-HA 태그 커밋 `32ec24dbbc431f155c709f73892cb8d304dcda01`, 공개 manifest0.8.12-beta.8 및
+HA 태그 커밋 `e10ac527863e81dc1db6dfbb2ef766064c9b806a`, 공개 manifest0.8.12-beta.8 및
 prerelease=true/draft=false 확인. Comma 원격 `62d4da12a26479084b97e5f73bb7fec97e7b8671` 확인.

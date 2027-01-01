@@ -41,7 +41,7 @@ Comma 코드, Worker/D1/KV를 변경하지 않았고 파일 시험 업로드도 
 | 외부 프록시 | Nginx Proxy Manager, HTTPS 도메인→HTTP `192.168.0.140:8123` | 읽기 전용 DB 및 생성 설정 조회 |
 | 프록시 사용자 추가 제한 | 대상 proxy의 advanced_config에 업로드 제한 지시문 없음 | 기본 include의 유효 제한은 미확인 |
 | HA 관리 CLI | core/apps 조회가 API 인증 오류로 실패 | SSH 성공과 Supervisor CLI 권한은 별개 |
-| 로컬 소스 기준 | carrot-ha `851ce3e`, openpilot HA 브랜치 `baf47a6f` | 조사 시점 HEAD; 별도 미커밋 작업 존재 |
+| 로컬 소스 기준 | carrot-ha `b9f200e`, openpilot HA 브랜치 `baf47a6f` | 조사 시점 HEAD; 별도 미커밋 작업 존재 |
 
 외부 호스트는 사용자가 제공한 `https://my-home.duckdns.org/`이다.
 인증정보·개인키·config entry 원문·GPS 원문은 조회 결과나 계획서에 넣지 않는다.
