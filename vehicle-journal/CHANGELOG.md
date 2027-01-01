@@ -9,7 +9,8 @@
 - 시험: `test_charge_across_midnight_keeps_unit_price_on_both_days_and_across_months`, `tests/journal-classic.test.mjs` 추가. 문구가 바뀐 `record-edit-layout.cjs`, `vehicle-management.cjs` 기대값 수정.
 - 검증: 차계부 Python 164건, 저장소 Python 532건, `tests/*.test.mjs`의 실패 목록이 수정 전과 같음(기존 Windows 환경 실패 포함). 스키마 검증 통과. 실제 기록 사본으로 전기차·내연차, 밝은·어두운 화면, 폰·PC에서 팝업 48~49장면 확인. 작성 중 내용이 갱신 뒤에도 유지되고 새 버전 적용이 막히는 것, 예전 화면이 열리는 것을 제품 파일로 확인. 실제 기록에서 2026-12-04 단가 2,668원/kWh → 335원/kWh.
 - 미확인: 실제 폰의 키패드, 실제 카카오 지도, 차량 가져오기 미리보기 창. Playwright가 없어 `.cjs` 브라우저 시험은 실행하지 않음.
-- 배포: 커밋·푸시 후 HA에 직접 반영(결과는 다음 기록). 충전 단가는 HA 재시작 후 적용. 릴리즈 없음.
+- 배포: `c2ef3c6`을 푸시하고 HA에 SSH로 직접 반영. 반영 전 HA 파일이 직전 커밋과 같음을 확인하고 `/config/carrot_ha/deployment-backups/c2ef3c6bcfb6/`에 백업. 파일 12개의 SHA-256, 화면 파일 10개의 HTTP 응답 일치. 화면 버전 `0.9.2-f219beba7ada`. 릴리즈 없음.
+- 대기: 충전 단가와 `?design=classic`은 사용자의 HA 재시작 후 적용. 로그인이 필요해 운영 HA 화면은 직접 확인하지 못함.
 
 ## 2026-12-31 — vehicle-journal: 주소 찾기 단계를 따로 나눔 (차계부 동작은 그대로)
 
