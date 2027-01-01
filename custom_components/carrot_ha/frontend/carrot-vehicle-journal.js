@@ -2460,12 +2460,40 @@ export class VehicleJournal extends HTMLElement {
     if(closeBtn)closeBtn.onclick=e=>{
       e.stopPropagation();
       card.hidden=true;
+      this.trendsPicked=null;
       if(this.$('trendsMap')){
         for(const wrap of this.$('trendsMap').querySelectorAll('.trends-map-dot-wrap')){
           wrap.classList.remove('active');
         }
       }
     };
+  }
+  // 가까운 곳은 한 점으로 묶고, 누르면 묶인 곳이 모두 보이게 확대해요.
+  drawTrendsDots(L){
+    const map=this.trendsMapInstance,mapBox=this.$('trendsMap'),zoom=map.getZoom(),color='var(--j-accent)',groups=[],same=p=>!!p&&!!this.trendsPicked&&p.kind===this.trendsPicked.kind&&p.id===this.trendsPicked.id;
+    for(const m of this.trendsMapMarkers||[])m.remove();this.trendsMapMarkers=[];
+    for(const p of this.trendsPlaces||[]){
+      const at=map.project([p.location.latitude,p.location.longitude],zoom),near=zoom<16&&groups.find(g=>Math.hypot(g.x-at.x,g.y-at.y)<22);
+      if(near){const n=near.list.push(p);near.x+=(at.x-near.x)/n;near.y+=(at.y-near.y)/n;}else groups.push({x:at.x,y:at.y,list:[p]});
+    }
+    for(const g of groups){
+      const many=g.list.length>1,p=g.list[0],kind=this.isCombustion()?'주유소':'충전소',placeName=p.location.name||p.location.address||(p.kind==='refueling'?'주유소':'충전소');
+      const icon=L.divIcon({className:'trends-map-leaflet-marker',html:`<div class="trends-map-dot-wrap${!many&&same(p)?' active':''}"><div class="trends-map-dot${many?' many':''}" style="--c:${color}" title="${esc(many?`${kind} ${g.list.length}곳`:placeName)}">${many?g.list.length:''}</div></div>`,iconSize:[30,30],iconAnchor:[15,15]});
+      const marker=L.marker(map.unproject([g.x,g.y],zoom),{icon,zIndexOffset:many?1000:0}).addTo(map);this.trendsMapMarkers.push(marker);
+      marker.on('click',e=>{
+        if(e?.originalEvent)e.originalEvent.stopPropagation();
+        for(const wrap of mapBox.querySelectorAll('.trends-map-dot-wrap'))wrap.classList.remove('active');
+        if(many){
+          this.trendsPicked=null;if(this.$('trendsPlaceCard'))this.$('trendsPlaceCard').hidden=true;
+          map.flyToBounds(L.latLngBounds(g.list.map(x=>[x.location.latitude,x.location.longitude])),{padding:[56,56],maxZoom:17,duration:0.7});
+          return;
+        }
+        this.trendsPicked=p;marker.getElement()?.querySelector('.trends-map-dot-wrap')?.classList.add('active');
+        this.showTrendsPlaceCard(p,placeName,p.effective_krw??((p.actual_krw!=null&&p.actual_krw>0)?p.actual_krw:(p.estimated_krw??0)),p.visits||1,color);
+        // Zoom in on the pin; never zoom back out when the user is already closer.
+        map.flyTo([p.location.latitude,p.location.longitude],Math.max(map.getZoom(),15),{duration:0.7});
+      });
+    }
   }
   async initTrendsMap(){
     const mapBox=this.$('trendsMap');
@@ -2490,6 +2518,7 @@ export class VehicleJournal extends HTMLElement {
           attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
         }).addTo(this.trendsMapInstance);
         this.trendsMapInstance.on('click',()=>{
+          this.trendsPicked=null;
           if(this.$('trendsPlaceCard'))this.$('trendsPlaceCard').hidden=true;
           for(const wrap of mapBox.querySelectorAll('.trends-map-dot-wrap')){
             wrap.classList.remove('active');
@@ -2498,43 +2527,14 @@ export class VehicleJournal extends HTMLElement {
       }else{
         setTimeout(()=>{if(this.trendsMapInstance)this.trendsMapInstance.invalidateSize();},60);
       }
-      if(this.trendsMapMarkers){
-        for(const m of this.trendsMapMarkers)m.remove();
-      }
-      this.trendsMapMarkers=[];
       const places=this.data?.station_stats?.places||[];
       const locatedPlaces=places.filter(p=>p.location?.latitude!=null&&p.location?.longitude!=null);
       if(this.$('placeStatisticsBasis')){
         this.$('trendsMapTitle').textContent=this.isCombustion()?'방문한 주유소':'방문한 충전소';
         this.$('placeStatisticsBasis').textContent=locatedPlaces.length?`방문한 장소 ${locatedPlaces.length}곳`:`이 기간에 방문한 ${this.isCombustion()?'주유소':'충전소'}가 없어요.`;
       }
-      for(const p of locatedPlaces){
-        const lat=p.location.latitude;
-        const lon=p.location.longitude;
-        const color=this.categoryColor(p.kind||'charging');
-        const placeName=p.location.name||p.location.address||(p.kind==='refueling'?'주유소':'충전소');
-        const totalKrw=p.effective_krw??((p.actual_krw!=null&&p.actual_krw>0)?p.actual_krw:(p.estimated_krw??0));
-        const visits=p.visits||1;
-        const icon=L.divIcon({
-          className:'trends-map-leaflet-marker',
-          html:`<div class="trends-map-dot-wrap"><div class="trends-map-dot" style="--c:${color}" title="${esc(placeName)}"></div></div>`,
-          iconSize:[30,30],
-          iconAnchor:[15,15]
-        });
-        const marker=L.marker([lat,lon],{icon}).addTo(this.trendsMapInstance);
-        this.trendsMapMarkers.push(marker);
-        marker.on('click',e=>{
-          if(e?.originalEvent)e.originalEvent.stopPropagation();
-          for(const wrap of mapBox.querySelectorAll('.trends-map-dot-wrap')){
-            wrap.classList.remove('active');
-          }
-          const wrap=marker.getElement()?.querySelector('.trends-map-dot-wrap');
-          if(wrap)wrap.classList.add('active');
-          this.showTrendsPlaceCard(p,placeName,totalKrw,visits,color);
-          // Zoom in on the pin; never zoom back out when the user is already closer.
-          this.trendsMapInstance.flyTo([lat,lon],Math.max(this.trendsMapInstance.getZoom(),15),{duration:0.7});
-        });
-      }
+      this.trendsPlaces=locatedPlaces;this.drawTrendsDots(L);
+      if(!this.trendsZoomBound){this.trendsZoomBound=true;this.trendsMapInstance.on('zoomend',()=>this.drawTrendsDots(L));}
     }catch(e){
       if(this.$('trendsMapNotice')){
         this.$('trendsMapNotice').hidden=false;
