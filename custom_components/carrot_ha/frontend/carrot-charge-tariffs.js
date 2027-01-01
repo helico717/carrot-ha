@@ -13,6 +13,7 @@ const styles = `
   .tariff-place{min-width:0;overflow-wrap:anywhere}.tariff-place strong{display:block;font-size:15px;font-weight:650;line-height:1.35;margin-bottom:2px}.tariff-place small,.tariff-unset{font-size:13px;color:var(--j-sub)}
   .tariff-current{display:flex;align-items:baseline;gap:3px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--j-ink)}.tariff-current b{font-size:26px;font-weight:600;line-height:1;letter-spacing:-.04em}.tariff-current small{font-size:13px;color:var(--j-sub)}
   .tariff-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}.tariff-controls{display:flex;gap:8px}#favoriteTariffPane .tariff-delete{color:var(--j-red);background:var(--j-red-bg)}
+  #favoriteTariffPane .tariff-forget{margin-left:auto;background:transparent;color:var(--j-sub)}
   .tariff-status{margin:12px 0 0;color:var(--j-sub);overflow-wrap:anywhere}.tariff-status:empty{display:none}
   @media(max-width:600px){.tariff-default-form{gap:12px 10px}.tariff-actions .tariff-input{width:100%}#favoriteTariffPane .tariff-controls button{min-height:46px!important}}
 `;
@@ -138,7 +139,8 @@ export function installChargeTariffs(card) {
       saveDefaults.disabled = false;
     }
   };
-  pane.append(heading, autoLocCard, defaultsTitle, defaults, element('h4', 'tariff-section-title', '즐겨찾기 충전 단가'), list, status);
+  card.$('vehicleManageList').after(autoLocCard);
+  pane.append(heading, defaultsTitle, defaults, element('h4', 'tariff-section-title', '자주 가는 충전소'), list, status);
   card.$('vehicleManageDialog').querySelector('.settings-content').append(pane);
 
   async function render(message = '') {
@@ -158,7 +160,7 @@ export function installChargeTariffs(card) {
         return;
       }
       list.replaceChildren(...favorites.map(favorite => renderFavorite(favorite, entry)));
-      if (!favorites.length) list.append(element('p', 'note', '이 차량에 등록된 즐겨찾기 충전소가 없어요.'));
+      if (!favorites.length) list.append(element('p', 'note', '등록된 자주 가는 충전소가 없어요.'));
     } catch (error) {
       status.textContent = error.message || '즐겨찾기 충전소를 불러오지 못했어요.';
     }
@@ -191,6 +193,9 @@ export function installChargeTariffs(card) {
       remove.classList.add('tariff-delete');
       actions.append(remove);
     }
+    const forget = button('즐겨찾기 삭제', confirmForget);
+    forget.classList.add('tariff-forget');
+    actions.append(forget);
     const editor = element('form', 'tariff-actions');
     editor.hidden = true;
     const label = element('label', 'tariff-input');
@@ -238,6 +243,22 @@ export function installChargeTariffs(card) {
       if (!await card.ask(`${name}의 고정 단가를 삭제할까요? 이미 기록에 적용된 단가는 보관돼요.`)) return;
       control.disabled = true;
       try { await update(null); } finally { control.disabled = false; }
+    }
+
+    // 즐겨찾기 자체를 지운다. 단가만 지우는 것과 다르며 이미 저장한 기록은 바꾸지 않는다.
+    async function confirmForget(event) {
+      const control = event.currentTarget;
+      const rate = price == null ? '' : '정해 둔 단가도 더는 적용되지 않아요. ';
+      if (!await card.ask(`${name} 즐겨찾기를 삭제할까요?\n${rate}이미 저장한 기록은 그대로예요.`)) return;
+      control.disabled = true;
+      try {
+        await card.call('favorite/delete', {entry_id: entry, favorite_id: favorite.id});
+        if (entry === card.entry) card.favorites = (card.favorites || []).filter(item => item.id !== favorite.id);
+        await render(`${name} 즐겨찾기를 삭제했어요.`);
+      } catch (error) {
+        status.textContent = error.message || '자주 가는 충전소를 삭제하지 못했어요.';
+        control.disabled = false;
+      }
     }
 
     async function update(value) {

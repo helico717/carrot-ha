@@ -1,7 +1,7 @@
 // Pull down at the top of the dashboard to load the page again, as the iOS app does by itself.
 // Android only: desktops have a refresh key and iOS would refresh twice. A reload is enough to get new code,
 // because every module address carries the version that HA reports for the installed files.
-const START=64,MAX=104,BUSY='.map,.mini-map,.vehicle3d,.parking-nvr-host,.hours,input,select,textarea,dialog,[contenteditable]';
+const START=64,MAX=104,BUSY='.map,.mini-map,.vehicle3d,.parking-nvr-host,.hours,.trends-map-wrapper,.jx-pop,input,select,textarea,dialog,[contenteditable]';
 export const pullSupported=()=>/Android/i.test(navigator.userAgent)&&matchMedia('(pointer:coarse)').matches;
 const up=node=>node.assignedSlot||node.parentNode||node.host;
 const atTop=node=>{for(;node;node=up(node))if(node.nodeType===1&&node.scrollTop>0)return false;return !(window.scrollY>0)};
@@ -22,7 +22,7 @@ export function enablePull(card){
   const start=e=>{
     reset();if(busy||e.touches.length!==1||!atTop(card))return;
     const path=e.composedPath();if(path.some(n=>n.nodeType===1&&n!==card&&n.matches(BUSY)))return;
-    if(card.shadowRoot.querySelector('details[open],dialog[open]')||card.shadowRoot.activeElement?.matches('input,select,textarea'))return;
+    if([...card.shadowRoot.querySelectorAll('details[open],dialog[open]')].some(e=>e.checkVisibility())||card.shadowRoot.activeElement?.matches('input,select,textarea'))return;
     // A list that is scrolled inside the card keeps its own gesture.
     if(path.some(n=>n.nodeType===1&&n.scrollTop>0))return;
     from=[e.touches[0].clientX,e.touches[0].clientY];

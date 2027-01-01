@@ -80,6 +80,25 @@ class FactsTests(unittest.TestCase):
         unrelated=directory/'ha-backup.tar';unrelated.write_bytes(b'keep')
         with patch('custom_components.carrot_ha.vehicle_journal.nas_backup.verify',return_value=proof):store.write_run([('entry',content)],datetime(2027,1,1,3,tzinfo=ZoneInfo('Asia/Seoul')))
         self.assertEqual(unrelated.read_bytes(),b'keep')
+    def test_delete_removes_only_the_chosen_owned_snapshot(self):
+        self.fuel('2026-01-01',1000,40);content=export_snapshot(self.j,{'vehicle_id':self.j.vehicle,'device_id':'car','title':'Synthetic','fuel':'diesel','timezone':'Asia/Seoul'})
+        directory=Path(self.temp.name)/'vehicle-journal';store=ManagedStore(directory);start=datetime(2026,1,1,3,tzinfo=ZoneInfo('Asia/Seoul'))
+        for day in (0,1):store.write_run([('entry',content)],start+timedelta(days=day))
+        names=sorted(store.load()['objects'],key=lambda n:store.load()['objects'][n]['created_at']);keep=directory/'HA.tar';keep.write_bytes(b'keep')
+        for bad in ('HA.tar','index.json','../x','snapshot-'+'0'*36+'-'+'0'*32+'.zip'):
+            with self.assertRaises(ValueError):store.delete(bad)
+        unlink=Path.unlink
+        def busy(path,missing_ok=False):
+            if path.name==names[1]:raise PermissionError
+            return unlink(path,missing_ok=missing_ok)
+        with patch.object(Path,'unlink',busy):
+            with self.assertRaises(ValueError):store.delete(names[1])
+        self.assertTrue((directory/names[1]).exists())
+        self.assertIn(names[1],store.load()['objects'])
+        index=store.delete(names[1]);self.assertEqual(list(index['objects']),[names[0]]);self.assertEqual(store.load(),index)
+        self.assertFalse((directory/names[1]).exists());self.assertEqual(keep.read_bytes(),b'keep');self.assertEqual(store.read(names[0]),content)
+        self.assertNotIn(names[1],json.dumps(index['generations']))
+        store.delete(names[0]);self.assertEqual(store.load()['objects'],{});self.assertTrue(store.write_run([('entry',content)],start+timedelta(days=3))['restore_verified'])
     def test_path_rejects_local_and_unowned_directory(self):
         with self.assertRaises(ValueError):network_path('/tmp/vehicle-journal')
         directory=Path(self.temp.name)/'occupied';directory.mkdir();(directory/'HA.tar').write_bytes(b'keep')

@@ -28,7 +28,7 @@ export async function mountJournalPanel(panel,loadedVersion){
       for(const [id,x,y] of saved.inside||[]){const node=card.$(id);if(node){node.scrollLeft=x;node.scrollTop=y;}}
     }));};card.addEventListener('journal-rendered',restore);
   }
-  panel.shadowRoot.querySelector('main').append(card);if(panel._hass)card.hass=panel._hass;panel.onTheme=()=>panel.dataset.theme=panel._hass?.themes?.darkMode===false?'light':'dark';panel.onTheme();
+  panel.shadowRoot.querySelector('main').append(card);if(panel._hass)card.hass=panel._hass;panel.onTheme=()=>panel.dataset.theme=card.dataset.theme||'dark';card.addEventListener('journal-theme',panel.onTheme);panel.onTheme();
   panel.shadowRoot.getElementById('settings').onclick=()=>card.openVehicleManagement();
   panel.shadowRoot.getElementById('menu').onclick=()=>panel.dispatchEvent(new CustomEvent('hass-toggle-menu',{bubbles:true,composed:true}));
   panel.shadowRoot.getElementById('apply').onclick=()=>{

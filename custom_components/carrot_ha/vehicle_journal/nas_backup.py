@@ -113,6 +113,22 @@ class ManagedStore:
         content=path.read_bytes()
         if sha256(content).hexdigest()!=index['objects'][name]['sha256']:raise ValueError('백업 체크섬 검증에 실패했어요.')
         verify(content);return content
+    def delete(self,name):
+        """Remove one owned snapshot and every generation pointer to it; nothing outside the index is touched."""
+        index=self.load()
+        if name not in index['objects'] or not FILE.fullmatch(name):raise ValueError('이미 삭제됐거나 없는 백업이에요.')
+        path=self.directory/name;before=(self.directory/'index.json').read_bytes()
+        if path.is_symlink():raise ValueError('백업 파일을 확인해 주세요.')
+        del index['objects'][name]
+        for groups in index['generations'].values():
+            for period,vehicles in list(groups.items()):
+                groups[period]={key:item for key,item in vehicles.items() if item!=name}
+                if not groups[period]:del groups[period]
+        atomic(self.directory/'index.json',json.dumps(index,ensure_ascii=False).encode())
+        try:path.unlink(missing_ok=True)
+        except OSError:
+            atomic(self.directory/'index.json',before);raise ValueError('NAS에서 백업을 삭제하지 못했어요.') from None
+        return index
 
 
 class NasBackup:
@@ -139,7 +155,11 @@ class NasBackup:
                 self.manager.backup_state=self.status;await self.manager.persist();raise ValueError(self.status['message']) from None
     async def listing(self):
         index=await self.manager.hass.async_add_executor_job(self.io,'load')
-        return {'status':self.status or self.manager.backup_state,'objects':[{'name':name,**item} for name,item in index['objects'].items()],'generations':index['generations']}
+        return {'status':self.status or self.manager.backup_state,'objects':[{'name':name,**item} for name,item in index['objects'].items()],'generations':index['generations'],'can_delete':True}
+    async def delete(self,name):
+        if self.lock.locked():raise ValueError('차계부 백업이 진행 중이에요.')
+        async with self.lock:await self.manager.hass.async_add_executor_job(self.io,'delete',name)
+        return await self.listing()
     async def schedule(self):
         if not self.manager.backup_config.get('enabled') or self.lock.locked():return
         now=datetime.now(ZoneInfo('Asia/Seoul'));last=self.manager.backup_state.get('last_success','')

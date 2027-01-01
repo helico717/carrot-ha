@@ -502,7 +502,7 @@ async def nas_config(hass,connection,msg):
     except Exception as error:connection.send_error(msg['id'],'storage_failed',str(error) if isinstance(error,ValueError) else '설정을 저장하지 못했어요.')
 
 
-@websocket_api.websocket_command({vol.Required('type'):'carrot_ha/journal/nas/action',vol.Required('action'):vol.In(['run','list'])})
+@websocket_api.websocket_command({vol.Required('type'):'carrot_ha/journal/nas/action',vol.Required('action'):vol.In(['run','list','delete']),vol.Optional('name',default=''):str})
 @websocket_api.async_response
 async def nas_action(hass,connection,msg):
     if not connection.user or not connection.user.is_admin:
@@ -510,5 +510,5 @@ async def nas_action(hass,connection,msg):
     from .vehicles import manager
     try:
         nas=manager(hass).nas
-        connection.send_result(msg['id'],await (nas.run() if msg['action']=='run' else nas.listing()))
+        connection.send_result(msg['id'],await (nas.run() if msg['action']=='run' else nas.delete(msg['name']) if msg['action']=='delete' else nas.listing()))
     except Exception as error:connection.send_error(msg['id'],'storage_failed',str(error) if isinstance(error,ValueError) else 'NAS 연결·백업을 확인해 주세요.')
