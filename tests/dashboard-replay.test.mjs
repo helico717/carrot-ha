@@ -90,15 +90,30 @@ test('a failed download is tried again after a pause, not on every frame',async(
 
 test('nerd mode: English for every text, and only columns the converter writes',()=>{
   const s=read('carrot-replay.js'),table=s.slice(s.indexOf('const NERD=['),s.indexOf('const BY=')),rows=[...table.matchAll(/\['?(\w+)'?,'(\w+)','([^']+)'(?:,[^,\]]+){3}(?:,-?\d+,-?\d+(?:,'([^']*)')?)?/g)];
-  assert.equal(rows.length,42);assert.equal(new Set(rows.map(x=>x[1])).size,42);
+  assert.equal(rows.length,41);assert.equal(new Set(rows.map(x=>x[1])).size,41);
   for(const x of rows)for(const text of [x[3],x[4]])if(text&&!/^[\w ]+$/.test(text))assert.ok(text in EN,text);
   for(const [,x] of s.matchAll(/sec\('([^']+)'/g))assert.ok(x in EN,x);
-  for(const x of ['작동','대기','코드'])assert.ok(x in EN,x);
+  const nerd=s.slice(s.indexOf('const NERD_CSS'));for(const [,x] of nerd.matchAll(/\bt\('([^']*[가-힣][^']*)'\)/g))assert.ok(x in EN,x);
+  for(const x of ['코드','ABS 개입','TCS 개입','ESC 개입','출력 제한','제동'])assert.ok(x in EN,x);
+  for(const [,x] of nerd.matchAll(/img\('(\w+)'/g))assert.ok(readFileSync(new URL(`carrot-assets/replay/${x}.webp`,F)).length>1000,x);
+  for(const x of ['x_wheels','x_shell'])assert.ok(readFileSync(new URL(`carrot-assets/replay/${x}.webp`,F)).length>1000,x);
 });
-test('nerd mode values: read by column name, the strongest wheel brake, a dash for older recordings',()=>{
+test('nerd mode values: read by column name, a dash for older recordings',()=>{
   const r=Object.create(NerdReplay.prototype),cols=['t','soc','outside_c','torque_nm','brake_rl','brake_rr','brake_fl','brake_fr'],c={pt:{cols,rows:[[0,70,5,26,1,null,12,3],[.2,70,5,0,null,null,null,null]]}},v=(key,n,x=c)=>r.cellAt({key},x,n);
-  assert.deepEqual([v('torque_nm',0),v('torque_nm',1),v('brake',0),v('brake',1),v('soc',0),v('torque_nm',5)],[26,0,12,null,70,null]);
-  const old={pt:{cols:cols.slice(0,3),rows:[[0,70,5]]}};assert.deepEqual([v('torque_nm',0,old),v('brake',0,old),v('soc',0,old),v('soc',0,null)],[null,null,70,null]);
+  assert.deepEqual([v('torque_nm',0),v('torque_nm',1),v('brake_fl',0),v('brake_fl',1),v('soc',0),v('torque_nm',5)],[26,0,12,null,70,null]);
+  const old={pt:{cols:cols.slice(0,3),rows:[[0,70,5]]}};assert.deepEqual([v('torque_nm',0,old),v('brake_fl',0,old),v('soc',0,old),v('soc',0,null)],[null,null,70,null]);
+});
+test('the car picture names the wheel ABS, TCS or ESC works on, and no wheel when the record does not show it',()=>{
+  const cols=['t','abs','asr','brake_pct','brake_fl','brake_fr','brake_rl','brake_rr','wheel_fl_kph','wheel_fr_kph','wheel_rl_kph','wheel_rr_kph'],r=Object.create(NerdReplay.prototype);r.lang='ko';
+  const held=(...rows)=>r.control({pt:{rows:rows.map((x,n)=>[n/5,...x])},at:Object.fromEntries(cols.map((k,n)=>[k,n]))},rows.length-1);
+  // Real rows of 2026-12-27 and 12-31.
+  assert.deepEqual(held([1,0,5.3,6,6,0,3,6.34,6.79,1.43,6.56]),{rl:'ABS 개입'});
+  assert.deepEqual(held([1,0,20,16,16,46,46,9.1,10.4,10.43,10.33]),{},'front and rear pressure differ in any hard stop');
+  assert.deepEqual(held([0,1,0,0,0,0,15,6.04,6.03,6.19,11.37]),{rr:'TCS 개입',motor:true});
+  assert.deepEqual(held([0,1,0,0,0,0,0,45.04,45.18,48.3,48.71]),{rl:'TCS 개입',rr:'TCS 개입',motor:true});
+  assert.deepEqual(held([0,0,0,0,0,0,20,16.69,14.63,17.1,15.21]),{rr:'ESC 개입'});
+  assert.deepEqual(held([0,0,12,12,12,8,8,40,40,40,40]),{});
+  assert.deepEqual(r.control({pt:{rows:[[0,1]]},at:{t:0,abs:1}},0),{},'older recording');assert.deepEqual(r.control(null,0),{});
 });
 test('power gauge limits: the recorded ones of this moment, none for older recordings',()=>{
   const r=Object.create(CarrotReplay.prototype);r.minute=0;let pt={cols:['t','discharge_limit_kw','charge_limit_kw'],rows:[[0,200,100],[.2,150,22]]};r.data=()=>({pt});
