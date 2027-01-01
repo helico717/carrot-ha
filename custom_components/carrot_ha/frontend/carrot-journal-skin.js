@@ -478,14 +478,15 @@ export function installJournalSkin(card){
   let order='';card.addEventListener('journal-rendered',()=>{for(const tr of $('records')?.rows||[])tr.classList.toggle('jx-edit',!!tr.querySelector('[data-action=edit]'));const k=state();if(k===key)return;const m=$('month')?.value||'';const dir=!order||m===order?0:m>order?1:-1;order=m;key=k;play(dir);});
 
   /* ---------- 기기 맞춤 ---------- */
+  /* 가로 화면은 내 차처럼 키우지 않는다. 폭은 1600px, 카드 높이는 860px까지만 쓰고 가운데에 둔다. */
   let fitRaf=0;const fitNow=()=>{fitBox();tightRows();fitChart();};const fitBox=()=>{
     fitRaf=0;const w=card.clientWidth,h=window.innerHeight,page=$('page'+card.tab);if(!w||!h)return;
-    const mode=w<=600?'':h<=640&&w>h?'short':w>=860&&w>h?'land':'tall',z=mode==='land'?Math.min(1.7,Math.max(1,Math.min(w/1400,h/860))):mode==='tall'?Math.min(1.4,Math.max(1,w/900)):1,host=card.getRootNode().host;
+    const mode=w<=600?'':h<=640&&w>h?'short':w>=860&&w>h?'land':'tall',z=mode==='tall'?Math.min(1.4,Math.max(1,w/900)):1,host=card.getRootNode().host;
     if(mode)card.dataset.fit=mode;else delete card.dataset.fit;card.toggleAttribute('data-row',mode!==''&&w/z>=1160);card.toggleAttribute('data-all',mode==='short'&&h>=540&&w>=960);
     for(const el of [card,host])el?.style.setProperty('--z',z.toFixed(3));if(host){if(mode)host.dataset.fit=mode;else delete host.dataset.fit;}
     if(!mode){const at=root.querySelector('.shell').getBoundingClientRect().top-(host||card).getBoundingClientRect().top;card.style.setProperty('--rest',`calc(100dvh - ${Math.max(0,Math.round(at))}px)`);}
     if(!mode||!page)return;const top=page.getBoundingClientRect().top-(host||card).getBoundingClientRect().top;
-    card.style.setProperty('--fit',Math.max(240,Math.floor((h-top-(mode==='short'?17:25*z))/z))+'px');
+    card.style.setProperty('--fit',Math.max(240,Math.min(mode==='land'?860:9999,Math.floor((h-top-(mode==='short'?17:25*z))/z)))+'px');
     const d=$('donutPanel');if(card.tab===0){const cw=d.clientWidth-52,ch=d.clientHeight-50;const n=d.querySelectorAll('.list-row').length;d.classList.toggle('slim',cw<=420);d.classList.toggle('many',n>3&&n*56>ch-30);d.classList.toggle('col',cw<=420&&ch>=400&&d.querySelectorAll('.list-row').length<=3);}
     const map=card.trendsMapInstance;if(map&&card.tab===1)requestAnimationFrame(()=>map.invalidateSize?.({pan:false}));
   };
