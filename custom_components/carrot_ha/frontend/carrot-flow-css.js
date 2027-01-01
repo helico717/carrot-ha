@@ -443,6 +443,13 @@ const FLOW = String.raw`
 @container (max-width:640px){
   :host([data-ov="flow"]) .parking-nvr-host .nvr-views{order:-1}
 }
+@container (max-width:420px){
+  :host([data-ov="flow"]) .parking-nvr-host .nvr-controls-row>.nvr-ctrl-group{flex-wrap:nowrap}
+  :host([data-ov="flow"]) .parking-nvr-host .nvr-views{margin-right:2px;gap:0}
+  :host([data-ov="flow"]) .parking-nvr-host .nvr-view{padding:0 8px;font-size:12px}
+  :host([data-ov="flow"]) .parking-nvr-host .nvr-select{padding:0 20px 0 10px;background-position:right 7px center}
+}
+@container (max-width:372px){:host([data-ov="flow"]) .parking-nvr-host .nvr-controls-row>.nvr-ctrl-group{gap:0}:host([data-ov="flow"]) .parking-nvr-host .nvr-view{padding:0 6px}}
 
 :host([data-ov="flow"]) .parking-nvr-host .nvr-actions .nvr-btn{flex:1}
 :host([data-ov="flow"]) .parking-nvr-host .nvr-btn{transition:transform .18s cubic-bezier(.2,.8,.2,1),background-color .2s,color .2s}

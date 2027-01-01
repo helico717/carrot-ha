@@ -8,6 +8,60 @@ Carrotpilot이 실행 중인 콤마에서 차량 정보를 수집하여 집 서�
 
 ID.4에서 사용한 구현을 일반화한 버전입니다. ID. Buzz 등 다른 MEB 차량과 모든 Carrotpilot 브랜치의 호환성을 보장하지 않습니다. HA 2026.9 이상이 필요하며 다른 차량은 아래 사전 확인을 거치세요. 현재 대시보드 API는 HA 관리자 계정만 사용할 수 있습니다.
 
+## 화면 미리보기
+
+모든 화면은 가짜 데이터로 만든 예시입니다. 실제 차량의 기록·위치·영상은 들어 있지 않습니다.
+
+### 내 차
+
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/images/demo/car-wide-ko-light.webp"><img src="docs/images/demo/car-wide-ko.webp" alt="내 차 첫 화면" width="100%"></picture>
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/tour-ko.webp" alt="화면 둘러보기" width="260"><br><sub>화면 둘러보기</sub></td>
+<td align="center"><img src="docs/images/demo/car-ko-trips.webp" alt="주행" width="260"><br><sub>주행</sub></td>
+<td align="center"><img src="docs/images/demo/car-ko-parking.webp" alt="위치" width="260"><br><sub>위치</sub></td>
+</tr></table>
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/charging-ko.webp" alt="충전 중" width="260"><br><sub>충전 중</sub></td>
+<td align="center"><img src="docs/images/demo/car-ko-charge.webp" alt="충전과 배터리" width="260"><br><sub>충전과 배터리</sub></td>
+<td align="center"><img src="docs/images/demo/nvr-ko-nvr.webp" alt="주차 녹화" width="260"><br><sub>주차 녹화</sub></td>
+</tr></table>
+
+### 주차 녹화 360° 보기
+
+<img src="docs/images/demo/parking-360-ko.webp" alt="주차 녹화를 끌어서 둘러보는 모습" width="100%">
+
+### 주행 리플레이
+
+<img src="docs/images/demo/replay-ko.webp" alt="주행 영상, 계기, 지도를 함께 재생하는 모습" width="100%">
+
+### 차계부
+
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/images/demo/journal-wide-light.webp"><img src="docs/images/demo/journal-wide.webp" alt="차계부 첫 화면" width="100%"></picture>
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/tour-journal.webp" alt="화면 둘러보기" width="260"><br><sub>화면 둘러보기</sub></td>
+<td align="center"><img src="docs/images/demo/journal-phone-1.webp" alt="추세" width="260"><br><sub>추세</sub></td>
+<td align="center"><img src="docs/images/demo/journal-phone-2.webp" alt="절약 비교" width="260"><br><sub>절약 비교</sub></td>
+</tr></table>
+
+### 그 밖의 화면
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/params.webp" alt="파라미터" width="400"><br><sub>파라미터</sub></td>
+<td align="center"><img src="docs/images/demo/logs.webp" alt="주행 로그" width="400"><br><sub>주행 로그</sub></td>
+</tr></table>
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/terminal.webp" alt="원격 터미널" width="400"><br><sub>원격 터미널</sub></td>
+<td align="center"><img src="docs/images/demo/debug.webp" alt="디버그" width="400"><br><sub>디버그</sub></td>
+</tr></table>
+
+직접 눌러 보려면 [데모 실행 방법](demo/README.md)을 보세요. 설치나 차량 연결 없이 브라우저에서 열립니다.
+
+<sub>지도 © OpenStreetMap contributors</sub>
+
 ## 사용 가이드
 
 - [개발 및 배포 워크플로우 가이드](docs/DEVELOPMENT_WORKFLOW.md) / [AI 에이전트 개발 지침 (AGENTS.md)](AGENTS.md): **필독**. 2개 저장소 분리 아키텍처 및 Comma Git 기반 배포 원칙 (SSH 수동 파일 조작 금지).

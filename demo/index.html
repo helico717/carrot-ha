@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Carrot HA 체험 · Demo</title>
+<meta name="description" content="Carrot HA 화면을 설치 없이 눌러 보는 데모입니다. 모든 데이터는 가짜입니다.">
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#08090b;--bar:#111317;--ink:#f3f4f6;--muted:#8b919a;--line:rgba(255,255,255,.1);color-scheme:dark}
+:root.light{--bg:#f1f1ef;--bar:#fbfbfa;--ink:#0b0e12;--muted:#69707a;--line:rgba(10,14,20,.12);color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,'Noto Sans KR',Inter,system-ui,sans-serif}
+#bar{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--bar);font-size:13px}
+#bar b{font-size:14px}#bar nav{display:flex;gap:2px;flex:1 1 auto;overflow-x:auto;scrollbar-width:none}
+#bar nav a{flex:none;padding:8px 11px;border-radius:10px;color:var(--muted);text-decoration:none;white-space:nowrap}#bar nav a[aria-current]{color:var(--ink);background:var(--line);font-weight:650}
+#bar select{height:34px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--bar);color:inherit;font:inherit}#bar span{color:var(--muted)}
+#stage{max-width:1480px;margin:0 auto;padding:12px;box-sizing:border-box}#stage.full{max-width:none;padding:0}
+.bare #bar{display:none}@media(max-width:700px){#stage{padding:0}#bar nav{order:9;flex-basis:100%}}
+</style>
+</head>
+<body>
+<header id="bar"><b>Carrot HA</b><span id="note"></span><nav id="nav"></nav><select id="state" aria-label="차량 상태"></select><select id="theme" aria-label="밝기"></select><select id="lang" aria-label="언어"><option value="ko">한국어</option><option value="en">English</option></select></header>
+<main id="stage"></main>
+<script type="module" src="./src/demo.js"></script>
+</body>
+</html>

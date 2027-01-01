@@ -8,6 +8,60 @@ Collect vehicle data on a comma device running Carrotpilot, store it in your own
 
 The implementation was used on an ID.4 and adapted for configurable MEB vehicles. **ID. Buzz and other MEB models, and all Carrotpilot branches, have not been validated.** Home Assistant 2026.9 or later is required. The dashboard API currently requires an HA administrator account.
 
+## Screens
+
+Every screen below uses made-up data. No real trips, locations or video are shown.
+
+### My car
+
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/images/demo/car-wide-en-light.webp"><img src="docs/images/demo/car-wide-en.webp" alt="My car overview" width="100%"></picture>
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/tour-en.webp" alt="A quick tour" width="260"><br><sub>A quick tour</sub></td>
+<td align="center"><img src="docs/images/demo/car-en-trips.webp" alt="Trips" width="260"><br><sub>Trips</sub></td>
+<td align="center"><img src="docs/images/demo/car-en-parking.webp" alt="Location" width="260"><br><sub>Location</sub></td>
+</tr></table>
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/charging-en.webp" alt="While charging" width="260"><br><sub>While charging</sub></td>
+<td align="center"><img src="docs/images/demo/car-en-charge.webp" alt="Charging and battery" width="260"><br><sub>Charging and battery</sub></td>
+<td align="center"><img src="docs/images/demo/nvr-en-nvr.webp" alt="Parking recordings" width="260"><br><sub>Parking recordings</sub></td>
+</tr></table>
+
+### Parking recordings in 360°
+
+<img src="docs/images/demo/parking-360-en.webp" alt="Dragging to look around in a parking recording" width="100%">
+
+### Drive replay
+
+<img src="docs/images/demo/replay-en.webp" alt="Video, gauges and map playing together" width="100%">
+
+### Vehicle journal (Korean only)
+
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/images/demo/journal-wide-light.webp"><img src="docs/images/demo/journal-wide.webp" alt="Vehicle journal overview" width="100%"></picture>
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/tour-journal.webp" alt="A quick tour" width="260"><br><sub>A quick tour</sub></td>
+<td align="center"><img src="docs/images/demo/journal-phone-1.webp" alt="Trends" width="260"><br><sub>Trends</sub></td>
+<td align="center"><img src="docs/images/demo/journal-phone-2.webp" alt="Savings" width="260"><br><sub>Savings</sub></td>
+</tr></table>
+
+### Other screens (Korean only)
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/params.webp" alt="Parameters" width="400"><br><sub>Parameters</sub></td>
+<td align="center"><img src="docs/images/demo/logs.webp" alt="Drive logs" width="400"><br><sub>Drive logs</sub></td>
+</tr></table>
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/terminal.webp" alt="Remote terminal" width="400"><br><sub>Remote terminal</sub></td>
+<td align="center"><img src="docs/images/demo/debug.webp" alt="Debug" width="400"><br><sub>Debug</sub></td>
+</tr></table>
+
+To try the screens yourself, see [how to run the demo](demo/README.md). It opens in a browser, with no install and no car.
+
+<sub>Maps © OpenStreetMap contributors</sub>
+
 ## Documentation & Guides
 
 - [Development & Deployment Workflow](docs/DEVELOPMENT_WORKFLOW.md) / [AI Agent Guidelines (AGENTS.md)](AGENTS.md): **Essential reading**. Two-repository architecture and git-based deployment rules (strictly no manual SSH file manipulation on Comma).
