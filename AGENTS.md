@@ -299,7 +299,7 @@ optimization is impossible or that post-deployment account quotas have been veri
   durable queue-ID idempotency, explicit rejection, and ACK retries.
 - **Receiver load:** latest-state/history/parameter reads must not add unrelated writes.
   Coalesce clients and preserve bounded polling, retry backoff, indexed reads and ACK-based retention.
-  - **Rollout:** validate and deploy the changed HA integration, receiver app and Git-managed
+- **Rollout:** validate and deploy the changed HA integration, receiver app and Git-managed
   Comma daemon separately. No manual device source edits. Verify deployed versions and
   actual workload/latency/storage; local tests alone do not establish operational success.
 - **Required regression gates:** `tests/dashboard-live-loading.test.mjs`,

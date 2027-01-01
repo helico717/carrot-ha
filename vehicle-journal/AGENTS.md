@@ -89,27 +89,20 @@
 - 최신 상태 경로를 집계/이관/첨부파일 처리로 지연시키지 않는다. 기존 freshness
   contract와 권한·차량 격리·scroll continuity 회귀 조건을 지킨다.
 
-## 대시보드 배포·캐시 검증 필수 — 2026-10-07 6f60404 사례
+## 대시보드 배포·캐시 검증 필수 — 2026-10-07, 2027-01-01 현재 구조로 수정
 
 - 파일 SHA-256 일치와 curl HTTP 응답 확인만으로 브라우저 적용 완료를 보고하지 않는다.
   실제 사용자 접속 주소의 Chrome에서 변경 문구·버튼 동작과 Network 모듈 URL까지 확인한다.
-- 로딩 체인은 `__init__.py`의 sidebar `module_url` → `carrot-journal-panel.js` →
-  `carrot-vehicle-journal.js` → `carrot-journal-design.js`다. 하위 import의 `?v=`만
-  변경해도 최상위 패널이 캐시되면 새 import에 도달하지 못한다.
-- `_read_frontend_version()`은 JS 전체 해시를 계산하지만 sidebar URL에는 HA의
-  `async_setup` 시점 값이 등록된다. JS만 직접 배포해도 실행 중인 패널 URL은 갱신되지 않는다.
-  `/api/carrot_ha/frontend-version`이 최신 해시를 반환하는 것과 등록 패널 URL은 별개다.
-- 6f60404 진단에서 HA 설치 파일과 내부·외부 HTTP 응답은 최신 해시로 일치했으나,
-  Chrome의 패널 URL은 `?v=0.8.13-b7431cc4e5b2`였고 이전 패널이
-  `?v=journal-20261007-chart-fix-1` 카드를 로드했다. Network에 Workbox
-  `StrategyHandler.js:160` 및 디스크 캐시 응답이 표시됐고 강력 새로고침 후에도
-  이전 제목·탭·버튼이 남았다. 서버 배포 누락과 브라우저 캐시를 구분한다.
-- 6f60404 당시 구조에서 확실한 적용 경로는 사용자가 HA를 재시작해 최상위 패널의 해시 URL을
-  재등록한 뒤 브라우저를 새로고침하는 것이다. JS만 변경했더라도 필요할 수 있다.
-  HA 재시작은 사용자 승인 없이 실행하지 않는다. 강력 새로고침 반복만 요구하지 않는다.
-- 재시작 없는 개선을 구현하려면 최상위 로더의 버전 탐지·새 모듈 URL 로딩까지
-  별도로 설계·검증한다. 이미 등록된 custom element는 새 모듈 import만으로 교체되지
-  않으므로 실제 문서 재로딩과 기존 HA 기능 회귀도 검증한다.
+- 로딩 순서는 HA에 등록된 `carrot-journal-panel.js`(고정 로더) → `carrot-journal-panel-runtime.js` →
+  `carrot-vehicle-journal.js` → 나머지 화면 파일이다. 고정 로더는 화면을 열 때마다
+  `/api/carrot_ha/frontend-version`에서 현재 JS 전체의 해시를 받아 그 버전으로 불러온다.
+- 그래서 고정 로더를 뺀 화면 파일은 새로고침만으로 적용되며 HA 재시작이 필요 없다.
+  열려 있는 화면은 1분마다, 그리고 화면으로 돌아올 때 새 버전을 확인해 새로고침 안내를 보여 준다.
+- `carrot-journal-panel.js` 자체나 Python을 바꿨을 때는 HA 재시작이 필요하다. 로더의 등록 주소는
+  HA가 시작할 때의 버전으로 정해진다. 재시작은 사용자 승인 없이 실행하지 않는다.
+- 새로고침해도 예전 화면이면 서버 배포 누락과 브라우저 캐시를 구분한다. 배포한 파일의 해시,
+  `frontend-version` 응답, Network의 `?v=` 값을 차례로 비교한다. 강력 새로고침 반복만 요구하지 않는다.
+- 고정 로더가 없던 2026-10-07에는 화면 파일만 바꿔도 재시작이 필요했다. 지금은 적용되지 않는다.
 - 배포 완료 조건: 커밋/원격 확인 → 변경 모듈 전체 백업·배포·해시 확인 → 실제
   접속 주소의 HTTP 응답 확인 → 등록된 최상위 URL 및 하위 import 확인 → 실제
   브라우저에서 변경 문구와 클릭 결과 확인. 파일 배포·HTTP 제공·브라우저 적용·
