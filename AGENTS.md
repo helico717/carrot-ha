@@ -1,11 +1,3 @@
-> **현재 사용자 지시 — 2026-10-14:** 주 운영 경로는 자체 HAOS 차량 수신 앱입니다.
-> 이전 Cloudflare 설치/배포와 무료 플랜 지침은 과거 구현 기록입니다. 직접 수신기 배포에는 적용하지 않습니다.
-> 전체 요청 반영·검증 후 **v0.9.0-beta.1** 발행을 사용자가 승인했습니다. 이전 0.8.x 제한·발행 대기보다 우선합니다.
-> Comma Git 전용 배포·기기 소스 SSH/SCP 수정 금지·변경 기록·사용자 재시작 원칙은 유지합니다.
-> 설치/복구는 `docs/CLEAN_INSTALL_RECOVERY.md`, 현재 배포 담당은 `docs/DEVELOPMENT_WORKFLOW.md`를 따릅니다.
-
-> **2026-10-14 서버 경로 변경:** Cloudflare Worker/D1/KV 관련 설치·배포·한도 설명은 폐기된 과거 기록입니다. 관련 코드 블록을 현재 설치에 실행하지 마세요. 현재 절차: [직접 수신기 설치·복구](docs/CLEAN_INSTALL_RECOVERY.md). 과거 장애 증거·기록 ID는 보존합니다.
-
 # AGENTS.md — Developer & AI Agent Guidelines
 
 > **CRITICAL RULE FOR ALL AI AGENTS & DEVELOPERS:**
@@ -25,6 +17,21 @@
 > 작업 전 반드시 [vehicle-journal/AGENTS.md](vehicle-journal/AGENTS.md) 및 [.agents/rules/vehicle-journal.md](.agents/rules/vehicle-journal.md) 지침을 준수하세요.
 
 ---
+
+## 개인정보를 넣지 않는다 — 2027-01-01 (필수)
+
+이 저장소는 공개되어 있고 불특정 다수가 사용한다. 한 번 푸시한 내용은 파일을 고쳐도 과거 커밋에 남는다.
+
+- **넣지 않는 것:** 이메일·실명·계정 번호, 실제 주소·동네·아파트·방문한 장소와 좌표, 실제 주행거리·결제 금액·충전 시각, 영수증·카드·승인 번호, 차량 번호, 개인 폴더 경로(`C:\Users\이름`), 비밀번호·토큰·키, 실제 기록이 보이는 화면 캡처, DB·로그·영상.
+- **적용 범위:** 코드와 주석, 입력 예시, 시험, 데모, 프리뷰, 문서, 변경 기록, 커밋 메시지, 릴리즈 노트, 이슈. "실제 데이터로 확인함"까지만 쓰고 그 값은 옮겨 적지 않는다.
+- **예시 값:** 지어낸 이름(한빛마을2단지, 새솔주유소, 가람시)과 서울의 공개 명소 좌표를 쓴다.
+- **한 사람이나 차 한 대만을 위한 기능**은 저장소에 넣지 않고 HA 설정 파일로 둔다.
+- 도구가 만든 파일(`.wrangler/`, 캐시, 로그)은 `.gitignore`에 먼저 넣는다.
+- **커밋 전 확인:** `git diff --cached`를 읽고 위 항목이 없는지 본다. 아래 결과가 비어 있어야 한다.
+  ```bash
+  git diff --cached -U0 | grep -E '^\+' | grep -nEi '@(gmail|naver|daum|kakao)\.|users[\\/][a-z0-9]+[\\/]|PRIVATE KEY-----[A-Za-z0-9]|gh[pousr]_[A-Za-z0-9]{20}|(^|[^0-9.])3[3-8]\.[0-9]{4,}[^0-9]{1,30}12[4-9]\.[0-9]{4,}'
+  ```
+- 이미 푸시했다면 숨기지 말고 사용자에게 바로 알린다. 과거 기록을 다시 쓰고 강제 푸시하는 일은 승인을 받은 뒤에만 한다.
 
 ## 주행 로그 작업 기록 — 2026-10-14
 
@@ -93,150 +100,53 @@ Comma → 집 서버 HTTPS 역방향 프록시
 
 ---
 
-## 사용자 재확인 개발·배포 정책 — 2026-10-21 (최우선)
+## 3. 개발·배포·발행 정책 (최우선, 2026-10-21 확정 · 2027-01-01 정리)
 
-이 정책은 아래의 자동 정식 릴리즈·HACS 기본 배포 설명보다 우선하며, 차계부뿐 아니라
-HA 통합·대시보드 등 모든 Carrot HA 작업에 적용한다.
+모든 Carrot HA 작업에 적용한다. 다른 문서와 다르면 이 절을 따른다.
 
-- 개발 중에는 변경을 검증하고 커밋·푸시한 뒤, 사용자가 허용한 HA SSH 직접 반영
-  경로로 배포한다. 기존 파일을 먼저 백업하고 배포 커밋과 파일 해시를 확인한다.
-  Comma 파일의 SSH/SCP 수정 금지는 유지한다.
-- 모든 변경·검증·직접 반영·철회·배포 상태를 changelog에 기록한다. 전체 프로젝트
-  공통 기록은 `CHANGELOG.md`, 차계부와 주행 로그는 각 전용 CHANGELOG에도 기록한다.
-- **pre-release도 사용자가 “올려도 된다”, “발행하라” 등으로 명시적으로 승인했을
-  때만 발행한다.** 개발 준비 완료·로컬/CI 통과·기능 수정 또는 HA 직접 반영 요청은
-  pre-release 발행 승인이 아니다. 이전 릴리즈의 승인은 새 릴리즈에 재사용하지 않는다.
-- 발행 승인 후에는 `CHANGELOG.md`, `vehicle-journal/CHANGELOG.md`,
-  `driving-logs/CHANGELOG.md`를 포함한 저장소의 모든 관련 changelog와 Git 이력·실제
-  diff를 대조한다. **직전 pre-release 이후 모든 미발행 변경**을 포함해 새 pre-release를
-  준비한다. 현재 작업만 적거나 다른 개발자의 변경을 빠뜨리지 않는다. 기준 태그·대상
-  커밋·누적 변경·검증·HA 직접 반영 및 미확인 상태를 릴리즈 노트에 명시한다.
-  아직 준비되지 않은 작업이나 불일치가 있으면 발행을 중단하고 범위를 확인한다.
-- **정식 릴리즈는 사용자가 필드 테스트 통과를 알려주고 정식 발행을 명시적으로
-  지시했을 때만 발행한다.** 로컬 테스트·CI 성공·기능 수정 요청은 정식 발행 허가가 아니다.
-- 사용자가 배포를 보류한 동안에는 SSH 반영·pre-release·정식 발행을 모두 중단한다.
-  릴리즈 철회 요청은 다른 미발행 작업의 삭제·원복 또는 새 릴리즈 발행 허가가 아니다.
-
-## 3. How to Deploy Changes
-
-### 기본 담당 범위 — 사용자는 설치·재시작만 수행 (2026-10-03)
-
-Carrot HA 기능 수정·버그 해결 요청은 **업데이트 가능한 배포 준비까지** 포함합니다.
-사용자가 해당 요청에서 명시적으로 로컬 작업만 요구한 경우를 제외하면,
-에이전트는 아래 작업을 끝까지 수행해야 합니다. 커밋·푸시·릴리즈 발행을 사용자에게
-넘기거나 로컬 수정만 남겨 둔 상태를 완료로 보고하지 마세요.
-
-| 대상 | 에이전트가 완료할 작업 | 사용자가 수행할 작업 |
+| 단계 | 에이전트가 하는 일 | 사용자가 하는 일 |
 | --- | --- | --- |
-| HA 통합·대시보드 | 수정, 관련 검증, `0.8.x` 버전 및 릴리즈 노트 갱신, `main` 커밋·푸시, 태그 푸시, GitHub Release 생성·Actions 성공 확인 | HACS에서 신규 릴리즈 업데이트 → HA 재시작 |
-| Comma 수집기·데몬·카메라 | 로컬 openpilot 수정·검증, `carrot-wip-model_selector-ha` 커밋·푸시, 원격 브랜치의 커밋 확인 | 기기에서 `git pull --ff-only` → 재부팅 |
+| 개발 | 수정, 시험, 변경 기록, `main` 커밋·푸시 | — |
+| HA 직접 반영 | 기존 파일 백업, SSH로 반영, 파일 해시 확인 | HA 재시작. 그때마다 승인하면 에이전트가 실행할 수 있다 |
+| 콤마 | openpilot 수정·시험, `carrot-wip-model_selector-ha` 커밋·푸시 | 터미널 카드에서 Git Pull 후 재부팅 |
+| 수신 앱 | `addons/carrot_receiver/` 수정·시험, 앱 버전과 변경 기록 갱신, 푸시 | HAOS 앱 스토어에서 업데이트 |
+| 데모 페이지 | `main`에 화면 코드가 올라가면 자동으로 공개(`.github/workflows/pages.yml`) | — |
+| 프리릴리즈·정식 발행 | 승인 뒤 버전, 릴리즈 노트, 태그, GitHub Release 확인 | 발행 승인, HACS 업데이트 |
 
-- HA 실행 코드가 변경되면 HACS에서 받을 수 있는 **새 GitHub Release**까지 발행합니다.
-  기존 태그를 덮어쓰지 말고, manifest 버전과 새 태그를 일치시키세요.
-  완료된 수정은 정식 패치 릴리즈를 기본으로 하며, 베타 테스트가 필요한 경우에만
-  pre-release로 발행하고 HACS의 베타 표시 설정이 필요함을 안내하세요.
-- AGENTS.md 등 지침·문서만 변경된 경우에는 커밋·푸시하고, 실행 코드 변경이 없는
-  불필요한 버전 상승·HACS 릴리즈·~~Worker~~ 배포는 하지 마세요.
-- 폐기된 서버 코드는 과거 자료 보존 목적 외에는 현재 수신기 작업에서 변경·배포하지 않습니다.
-- 사용자에게 로컬 `git add`, `git commit`, `git push`, 태그 발행, Wrangler 실행,
-  HA 파일 직접 복사·동기화를 요구하지 마세요. 직접 동기화는 사용자가 명시적으로
-  요청한 예외 경로입니다.
-- 에이전트는 HA·Comma 업데이트 버튼이나 실제 기기 재부팅을 대신 실행하지 않습니다.
-  최종 보고에는 HA 릴리즈 링크·버전, Comma 원격 커밋, 검증 결과와 사용자가 실행할
-  pull·재부팅 명령을 제공하세요. 필요 없는 대상의 업데이트는 요구하지 마세요.
-- 기본 Comma 명령은 `cd /data/openpilot && git pull --ff-only && sudo reboot`입니다.
-  변경사항을 버리는 `git reset --hard`는 기본 명령에 추가하지 마세요.
-- 인증·네트워크·자동 승인 심사 등으로 실제 발행이 막히면, 완료한 작업과 막힌 단계를
-  정확히 보고하세요. 푸시·릴리즈·배포가 실패했는데 사용자가 업데이트만 하면 된다고
-  안내하거나 완료로 주장하지 마세요.
+- 커밋·푸시·태그·파일 복사를 사용자에게 넘기지 않는다. 막힌 단계가 있으면 어디서 막혔는지 그대로 보고한다.
+- **발행 승인:** 프리릴리즈도 사용자가 명시적으로 승인했을 때만 발행한다. 기능 수정, HA 반영 요청, CI 통과는 승인이 아니며 이전 승인을 다시 쓰지 않는다. 정식 릴리즈는 사용자가 실제 사용 시험 통과를 알리고 발행을 지시했을 때만 한다.
+- **발행 직전 전체 재점검:** 최종 커밋으로 전체 시험, 모든 화면 눌러 보기(`demo/tools/click_all.mjs`), 개인정보 검사, 문서·버전 확인, HA 오류 기록 확인을 다시 한다.
+- **릴리즈 노트:** 직전 릴리즈 태그 이후의 모든 변경을 `CHANGELOG.md`, `vehicle-journal/CHANGELOG.md`, `driving-logs/CHANGELOG.md`, Git 기록과 대조해 `.github/release-notes/<태그>.md`에 적는다. 기준 태그, 검증 결과, 미확인 사항을 함께 적는다.
+- 사용자가 배포를 보류하면 HA 반영과 발행을 모두 멈춘다.
 
+### HA 직접 반영
 
-### A. Deploying Comma Device Changes (`helico717/openpilot`)
+1. HA의 파일 해시가 직전 배포 커밋과 같은지 먼저 확인한다. 다르면 덮어쓰지 말고 보고한다.
+2. `/config/carrot_ha/deployment-backups/<커밋>/before/`에 기존 파일을 백업한다.
+3. 커밋의 파일을 그대로 보낸다. Windows에서는 줄바꿈이 바뀌지 않게 `git -c core.autocrlf=false archive HEAD <파일>`을 쓴다.
+4. 반영한 파일의 해시를 `git cat-file blob HEAD:<파일>`과 비교한다.
+5. 화면 파일(`frontend/`)은 새로고침으로, Python 파일은 HA 재시작으로 적용된다. 실제 화면과 HA 오류 기록까지 확인해야 완료다.
 
-1. **Local Development**:
-   - Clone or navigate to the local `openpilot` repository (e.g. `../openpilot`).
-   - Ensure you are on branch `carrot-wip-model_selector-ha`.
-   - Implement your changes in `openpilot/selfdrive/carrot/ha/` or other relevant openpilot modules.
-   - Run unit tests:
-     ```bash
-     python -m unittest discover openpilot/selfdrive/carrot/ha/tests
-     ```
+DB, 사진, `.storage`, `configuration.yaml`은 반영 대상이 아니다.
 
-2. **Commit & Push**:
+### 콤마 반영
+
+1. openpilot 저장소(예: `../openpilot`)의 `carrot-wip-model_selector-ha`에서 수정한다.
+2. `python -m unittest discover openpilot/selfdrive/carrot/ha/tests`로 시험한다.
+3. 커밋·푸시하고 원격 커밋을 확인한다.
+4. 사용자는 HA의 원격 터미널 카드에서 연결 → Git Pull → 재부팅을 누른다. 직접 입력할 명령은 아래와 같다.
    ```bash
-   git add <modified-files>
-   git commit -m "feat(carrot-ha): <descriptive message>"
-   git push origin carrot-wip-model_selector-ha
+   cd /data/openpilot && git pull --ff-only && sudo reboot
    ```
+   `git reset --hard`는 기본 명령에 넣지 않는다.
 
-3. **Deploy to Comma (NO SSH NEEDED!)**:
-   - **Method 1 (Recommended — One-Click from Home Assistant)**:
-     1. Open Home Assistant dashboard.
-     2. On the **Comma 원격 터미널** card, click **[연결]**.
-     3. Click **`[📥 당근 Git Pull]`**.
-        *(This sends `cd /data/openpilot && git reset --hard && git pull --ff-only` to ensure a clean, fast-forward update without merge conflicts).*
-     4. Click **`[🔄 기기 재부팅]`** to restart Comma and apply changes cleanly under `manager.py`.
-   - **Method 2 (Carrot Web UI)**:
-     - Open `http://<comma-ip>:7000` in a browser and click the update button.
-   - **Method 3 (Command Line if already in terminal)**:
-     ```bash
-     cd /data/openpilot && git pull --ff-only && sudo reboot
-     ```
+### 버전과 발행
 
-### B. Deploying Home Assistant Changes (`helico717/carrot-ha`)
-
-아래 버전 갱신·커밋·푸시·태그·릴리즈 확인은 **에이전트의 작업**이고, HACS 설치·HA 재시작만 사용자 작업입니다.
-
-Home Assistant 개발 시에는 작업 성격에 따라 **[트랙 1: 개발/트러블슈팅 빠른 반영]**과 **[트랙 2: 정식 릴리즈 배포]**의 두 가지 워크플로우로 나누어 관리합니다.
-
-#### 🛠️ 트랙 1. 개발/트러블슈팅 빠른 반영 (HACS 베타 Pre-release 워크플로우 또는 직접 동기화)
-HACS 2.0은 릴리스가 존재하는 저장소의 경우 GitHub Release만 다운로드합니다. 따라서 개발 중 테스트 시에는 다음 두 가지 방법 중 하나를 사용합니다:
-
-- **방법 A (HACS 베타 Pre-release 배포 — 원격 HACS 권장)**:
-  1. `manifest.json` 버전을 베타로 설정 (예: `"0.8.8-beta.1"`).
-  2. 커밋 및 태그 푸시:
-     ```bash
-     git add custom_components/carrot_ha/manifest.json <modified-files>
-     git commit -m "chore: bump version to 0.8.8-beta.1"
-     git push origin main
-     git tag v0.8.8-beta.1
-     git push origin v0.8.8-beta.1
-     ```
-  3. GitHub Actions가 `prerelease: true` 플래그로 릴리스를 자동 생성합니다. (일반 사용자에게는 업데이트 알림이 뜨지 않음).
-  4. HA의 HACS → Carrot HA → 우측 상단 점 3개 메뉴(**`⋮`**)에서 **`베타 버전 표시 (Show beta versions)`** 토글을 켜면 `0.8.8-beta.1`이 나타나며 즉시 업데이트/다시 다운로드할 수 있습니다.
-
-- **방법 B (사용자가 명시적으로 요청한 경우에만: HA 서버 직접 동기화)**:
-  - SSH `rsync`나 Samba 네트워크 드라이브를 통해 로컬 `custom_components/carrot_ha/`를 HA 서버의 `/config/custom_components/carrot_ha/`로 즉시 동기화 후 HA 재시작. (태그 발행 불필요).
-
----
-
-#### 🚀 트랙 2. 정식 버전 배포 (유의미한 기능 완료 시 릴리즈 발행)
-기능 구현이나 안정화가 완료되어 사용자(또는 본인의 정식 업데이트 알림)에게 정식 버전으로 배포할 때만 실행합니다:
-
-1. **Manifest 버전 갱신**:
-   - `custom_components/carrot_ha/manifest.json`의 `"version"` 값 올림 (예: `"0.8.8"`).
-2. **커밋 및 푸시**:
-   ```bash
-   git add custom_components/carrot_ha/manifest.json <other-files>
-   git commit -m "chore: bump version to 0.8.8"
-   git push origin main
-   ```
-3. **태그 푸시 (GitHub Actions가 Release 및 체인지로그 자동 생성)**:
-   ```bash
-   git tag v0.8.8
-   git push origin v0.8.8
-   ```
-   > ⚠️ **HACS 버전 & 체인지로그 연동 필수 규칙:**
-   > 태그를 푸시하면 `.github/workflows/release.yml`이 자동으로 GitHub Release와 커밋 내역 체인지로그를 생성합니다. GitHub Release가 있어야만 HA 업데이트 카드에 커밋 해시가 아닌 **정식 버전 번호(`0.8.8`)**와 **[릴리스 공지 읽기]** 링크가 정상 노출됩니다.
-4. **HA에서 업데이트 적용**:
-   - HA 업데이트 알림 카드 또는 **HACS → Carrot HA → [업데이트]** 클릭 후 HA 재시작.
-
-### C. 독립 차량 수신 앱 배포
-
-`addons/carrot_receiver/`에서 수정·검증하고 앱 버전과 changelog를 갱신한 뒤 커밋·푸시한다.
-사용자가 HAOS 앱 스토어에서 업데이트한다. 현재 배포에 Wrangler 명령이나 D1 마이그레이션은 사용하지 않는다.
-HA 통합·수신 앱·Comma의 적용 여부를 각각 확인하며 사용자 재시작 원칙을 지킨다.
-과거 서버 설치 명령은 [폐기된 자료](docs/archive/cloudflare-guides-before-direct-receiver.md)에만 보관한다.
+- 현재 단계는 **1.0.0 프리릴리즈**다. 태그는 `v1.0.0-beta.N`, 정식은 `v1.0.0`이다.
+- `custom_components/carrot_ha/manifest.json`의 `version`과 태그를 똑같이 맞춘다. 이미 올린 태그는 다시 쓰지 않는다.
+- 태그를 푸시하면 `.github/workflows/release.yml`이 GitHub Release를 만든다. 태그에 `-`가 있으면 프리릴리즈로 표시한다.
+- HACS는 커밋이 아니라 GitHub Release만 내려받는다. 프리릴리즈는 HACS에서 베타 버전 표시를 켠 사용자에게만 보인다.
+- 문서만 바뀌었으면 버전을 올리지 않는다.
 
 ---
 
@@ -273,10 +183,9 @@ HA 통합·수신 앱·Comma의 적용 여부를 각각 확인하며 사용자 �
    - **Interactive Navigation & PTZ Controls**: Users can drag to rotate 360°, use viewpoint buttons (360° View, Front, Cabin), or use the bottom-right PTZ directional pad (Up, Down, Left, Right, Center Reset). Double-click resets pitch to level (0°). Pitch is clamped to `[-20°, 25°]`.
 
 2. **Dashboard Integration (Both Korean & English)**:
-   - **Production Dashboards**: Both `carrot-dashboard-ko.js` and `carrot-dashboard-en.js` provide the `#camera360Trigger` button inside `mini-condition` (slot 3) during `parked` and `charging` states.
-   - **Driving Safety Interlock**: If the vehicle transitions to `driving` or `onroad`, the camera button is hidden and slot 3 gracefully falls back to climate status (`공조` / `Climate`). If the 360° monitoring modal is currently open when driving begins, streaming automatically ceases with a safety notification (`차량 주행 감지됨 — 안전을 위해 카메라 모니터링이 자동 종료되었습니다.` / `Driving detected: camera monitoring automatically stopped for safety.`).
-   - **Visual Styling**: Button uses the vehicle battery SOC blue gradient (`linear-gradient(135deg, #1260e8 0%, #0c43ad 100%)`) with 10px rounded corners, matching the dashboard curvature and adapting to dark/light themes.
-   - **2026-12-28 flow design (`carrot-dashboard-ko.js`, and `carrot-dashboard-en.js` since the same day)**: the user approved a different camera control there: a compact pill (accent at 12% background, 14px SVG, chevron) at the bottom of the overview next to the 12V battery, not in slot 3. The gradient rule above still applies to the previous designs (`carrot-dashboard-ko-classic.js`, `carrot-dashboard-en-classic.js`). The driving interlock and offline text are unchanged in all of them.
+   - **Production Dashboards**: `carrot-dashboard-ko.js` and `carrot-dashboard-en.js` show the `#camera360Trigger` button while `parked` or `charging`.
+   - **Driving Safety Interlock**: If the vehicle transitions to `driving` or `onroad`, the camera button is hidden. If the 360° monitoring modal is currently open when driving begins, streaming automatically ceases with a safety notification (`차량 주행 감지됨 — 안전을 위해 카메라 모니터링이 자동 종료되었습니다.` / `Driving detected: camera monitoring automatically stopped for safety.`).
+   - **Visual Styling**: a compact pill (accent at 12% background, 14px SVG, chevron) at the bottom of the overview next to the 12V battery. Only the previous designs (`*-classic.js`) keep the blue gradient button in slot 3.
 
 3. **Snapshot & Legacy Entity Deprecation**:
    - Comma 4 does not provide an offroad still snapshot API without running full camera pipelines. Legacy `image.*_snapshot` and polling `camera.*` entities have been permanently removed.
@@ -284,7 +193,7 @@ HA 통합·수신 앱·Comma의 적용 여부를 각각 확인하며 사용자 �
 
 ---
 
-## 7. Version Management & HACS Release Policy
+## 7. 화면·표기·브랜드 규칙
 
 ### 모든 대시보드 UI 변경 시 사전 인터랙티브 HTML 프리뷰 필수 절차 — 2026-10-17
 
@@ -320,25 +229,7 @@ HA 통합·수신 앱·Comma의 적용 여부를 각각 확인하며 사용자 �
 - 금액을 문자열에 원시 숫자로 삽입하지 말고 기존 locale 숫자/화폐 포매터를 사용한다.
   API·저장·계산 값은 숫자로 유지하며 쉼표는 표시 단계에서만 적용한다.
 
-- **Current Minor Version**: `0.8.x` (current: `0.8.9`).
-- **Strict Rule**: Maintain version `0.8`! Do **NOT** bump to `0.9` or `1.0` until all planned feature milestones and stabilization testing are complete.
-
-### A. HACS Versioning & Changelog Visibility
-1. **GitHub Releases are Mandatory**:
-   - HACS inspects GitHub Releases to determine available versions. If a repository has **0 releases**, HACS automatically downgrades to *default branch tracking mode*.
-   - In branch tracking mode, Home Assistant displays **commit hashes (e.g. `7e8b91a`) instead of semantic version numbers**, and the Update dialog's changelog remains completely blank.
-2. **Synchronized Versioning**:
-   - The `"version"` field in `custom_components/carrot_ha/manifest.json` must always match the GitHub Release tag (e.g. `v0.8.8-beta.1` or `v0.8.8`).
-3. **Release Notes (Changelog)**:
-   - When drafting a release on GitHub (or auto-generating via `.github/workflows/release.yml`), include concise release notes.
-   - Home Assistant's Update Dialog directly renders this markdown content as the update changelog.
-4. **HACS 2.0 Release-Only Policy (Why raw commits cannot be downloaded via HACS)**:
-   - 저장소에 GitHub Release가 1개라도 존재하는 순간, HACS는 오직 GitHub Releases만 패키지로 인식합니다.
-   - HACS의 `[다시 다운로드 (Redownload)]` 기능은 `main` 브랜치의 최신 커밋을 긁어오는 것이 아니라, 선택된 GitHub Release의 zip 파일만 내려받습니다.
-   - 따라서 개발 중인 최신 커밋을 HACS를 통해 HA에 테스트 반영하려면 반드시 **HACS 베타 Pre-release 워크플로우(`v0.8.x-beta.N`)**를 사용해야 합니다.
-   - `.github/workflows/release.yml`은 태그에 `beta`, `rc`, `dev`, `-` 등이 포함되어 있으면 자동으로 `prerelease: true` 플래그를 설정하므로 일반 사용자에게는 업데이트 알림이 노출되지 않습니다.
-
-### B. Brand Assets & Logo/Icon Requirements (`custom_components/carrot_ha/brand/`)
+### Brand Assets & Logo/Icon Requirements (`custom_components/carrot_ha/brand/`)
 Home Assistant 2024.3+ serves brand images locally through its `/api/brands/integration/carrot_ha/` proxy without requiring external PRs to `home-assistant/brands`.
 
 | Asset File | Resolution | Background | Purpose & Destination |
@@ -353,7 +244,7 @@ Home Assistant 2024.3+ serves brand images locally through its `/api/brands/inte
 > 2. **Always transparent background:** Images must have transparent alpha channels around borders so they cleanly blend into both dark and light dashboard themes.
 > 3. **`logo.png` is required for updates:** If only `icon.png` is present, HA update banners will fail to display the brand logo.
 
-### C. UI 아이콘 및 이모티콘 금지 원칙 — 2026-11-30
+### UI 아이콘 및 이모티콘 금지 원칙 — 2026-11-30
 
 - 대시보드, 차계부, 주행 로그, 프리뷰를 포함한 **모든 UI·팝업·배지·버튼·안내 문구에 이모지/이모티콘(예: `📍`, `★`, `🔋`, `⚡`, `🚗` 등 유니코드 그림 문자)을 절대 사용하지 않는다.**
 - 모든 아이콘은 **인라인 SVG 벡터 그래픽** 또는 `ha-icon` (`mdi:*`)을 사용한다.
@@ -362,7 +253,7 @@ Home Assistant 2024.3+ serves brand images locally through its `/api/brands/inte
 
 ## 8. Dashboard Freshness & Receiver Performance Contract (2026-10-27)
 
-Treat the 0.8.6 design as the maintained baseline. Do not reopen broad caching or
+Treat the current loading and caching design (introduced in 0.8.6) as the maintained baseline. Do not reopen broad caching or
 polling rewrites without a measured regression, a changed workload, or an explicit
 feature request. This is a regression-prevention contract, not a claim that future
 optimization is impossible or that post-deployment account quotas have been verified.
@@ -408,8 +299,7 @@ optimization is impossible or that post-deployment account quotas have been veri
   durable queue-ID idempotency, explicit rejection, and ACK retries.
 - **Receiver load:** latest-state/history/parameter reads must not add unrelated writes.
   Coalesce clients and preserve bounded polling, retry backoff, indexed reads and ACK-based retention.
-  There is no Cloudflare free-plan budget in the current path.
-- **Rollout:** validate and deploy the changed HA integration, receiver app and Git-managed
+  - **Rollout:** validate and deploy the changed HA integration, receiver app and Git-managed
   Comma daemon separately. No manual device source edits. Verify deployed versions and
   actual workload/latency/storage; local tests alone do not establish operational success.
 - **Required regression gates:** `tests/dashboard-live-loading.test.mjs`,
@@ -457,27 +347,7 @@ Current paths: `docs/CURRENT_CONNECTION_ARCHITECTURE.md`. Historical performance
   버튼만 조작하며, 분석·코드 통합·커밋·푸시·발행은 에이전트가 담당한다.
   감시 자동화는 별도 요청이 있을 때만 생성한다.
 
-### 처리 기록: 2026-10-03 자동 동기화 반복 실패
-
-- 실패 실행: https://github.com/helico717/openpilot/actions/runs/37118895430
-  (한국 시간 20:12 실행). Fetch and Merge Upstream 단계에서
-  `.github/workflows/native-cpu.yaml`의 modify/delete 충돌 발생.
-  fork에서는 삭제됐지만 upstream에서는 수정된 파일이었다.
-- 이전 방식은 성공한 merge 뒤에 워크플로를 복원했다. 충돌로 merge가 종료되면 복원
-  단계에 도달하지 못하므로 추가·삭제 보존만으로 이 문제를 해결할 수 없었다.
-- 수정: `.github/scripts/sync_upstream_model_selector.sh`에서 merge를 커밋 없이 수행하고,
-  워크플로의 충돌 index를 정리한 뒤 fork 트리를 복원한다. 남은 소스 충돌은 abort하고,
-  충돌이 없을 때만 커밋·푸시한다. 같은 동기화의 동시 실행도 직렬화한다.
-- 수정 커밋: Comma 브랜치 `0a235b74`, 기본 브랜치 CI `2de2596c`.
-  실제 upstream 병합 재현 및 워크플로 충돌 해결·소스 충돌 중단 테스트 통과.
-- 한국 시간 20:59 신규 실행 성공 확인:
-  https://github.com/helico717/openpilot/actions/runs/37121411043
-  자동 병합 결과 `e309bf15`가 원격 Comma 브랜치에 반영됨.
-  이는 당시 실행의 성공 기록이며, 미래 실행 상태는 새 로그로 확인해야 한다.
-- 같은 시기 SOC 오표시의 별도 원인은 CAN 초기화 코드 `102350Wh`를 잔량으로
-  수용한 것이었다. 수집기 무효값 제외 및 HA 방어 처리를 반영하고 `v0.8.10` 발행.
-  로컬 전체 Comma 검사에 남은 카메라·터미널 4건은 기존 테스트 문제이며
-  실제 기기 장애가 확인된 것은 아니다.
+과거 처리 기록: [GitHub Actions 상태](docs/GITHUB_ACTIONS_HEALTH.md).
 
 ## HA 원격 SSH 진단 가이드 — 2026-10-04
 
@@ -491,7 +361,7 @@ Current paths: `docs/CURRENT_CONNECTION_ARCHITECTURE.md`. Historical performance
   ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 -i ~/.ssh/id_ed25519 hassio@192.168.0.140 'echo SSH_OK; date -Iseconds'
   ```
 - sandbox에서 `Operation not permitted`이면 같은 읽기 전용 명령을 네트워크 승인 경로로 실행한다. 이를 서버 인증 실패로 오인하지 않는다. 승인 거절 시 거절 이유를 보고하고 우회하지 않는다.
-- 이 경로는 **HA 서버 진단용**이다. Comma SSH 접근 또는 `/data/openpilot` 파일 수정의 허가가 아니다. HA 설치/재시작, 운영 DB 변경, 압축/복원/삭제, rsync·직접 파일 배포를 진단 요청만으로 실행하지 않는다. HA 업데이트는 기본 HACS 릴리즈 경로다.
+- 이 경로는 **HA 서버 진단용**이다. Comma SSH 접근 또는 `/data/openpilot` 파일 수정의 허가가 아니다. HA 설치/재시작, 운영 DB 변경, 압축/복원/삭제, rsync·직접 파일 배포를 진단 요청만으로 실행하지 않는다. HA 반영 절차는 3절을 따른다.
 
 ### 위치와 읽기 전용 DB 검사
 
@@ -544,11 +414,9 @@ HA 수신 어댑터와 제품 적용·릴리즈 기록은 이 저장소에, Comm
 해당 커밋 범위의 전체 변경을 포함하며, 정식 노트에는 직전 정식 릴리즈 이후의 중간
 베타 변경도 누적해 기록한다. git log·diff와 대조해 누락을 확인한다.
 Antigravity 등 개발 에이전트는 [차계부 배포·인계 절차](vehicle-journal/deployment.md)도
-읽는다. 디버깅 중에는 커밋·푸시와 승인된 HA SSH 직접 반영을 사용하며, 버그 수정 완료
-후 pre-release, 사용자 실사용 검증 후 정식 릴리즈를 발행한다. 이 사용자 지정 정책은
-차계부 작업에 한해 위의 매 실행 코드 변경마다 릴리즈하는 기본 정책보다 우선한다.
+읽는다. 배포와 발행은 이 문서 3절을 따른다.
 차계부 설계·지침·참고 자료·변경 이력은 `vehicle-journal/`, 향후 실행 코드는
 `custom_components/carrot_ha/vehicle_journal/`에 둔다. 기존 통합 연결부에도 해당
 지침을 적용한다. 커밋 접두사는 `vehicle-journal:`이다. 장기 저장·집계·수동 기록·
 조회는 HA 로컬에서 처리하고 차계부 때문에 차량 수신기 요청·변경을 추가하지 않는다.
-준비 문서와 미연결 SQL만 변경한 단계에는 버전 상승·HACS 릴리즈·~~Worker~~ 배포를 하지 않는다.
+문서와 미연결 SQL만 변경한 단계에는 버전 상승·HACS 릴리즈를 하지 않는다.

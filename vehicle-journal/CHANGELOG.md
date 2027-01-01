@@ -1,3 +1,8 @@
+## 2027-01-01 — vehicle-journal: 지침·배포 문서 최신화, 남은 좌표 제거
+
+- `AGENTS.md`, `deployment.md`: 지난 버전 기준의 발행 안내와 인계 상태를 빼고 루트 지침 3절을 기준으로 함.
+- 위치 시험과 `review-location-diagnostics.html`에 남아 있던 좌표를 지어낸 값으로 바꿈. 동작 변경 없음.
+
 ## 2027-01-01 — vehicle-journal: 발행 전 점검에서 찾은 버그 수정
 
 - 목록에서 이미 고른 항목을 다시 누르면 오류가 나고 창이 제대로 끝나지 않던 문제(`carrot-journal-skin.js`).

@@ -86,3 +86,25 @@ textContent로 넣고 실행 링크도 고정 GitHub 저장소와 숫자ID로 �
   재시작 후 Store 생성·관측 시각·응답으로 확인한다. 파일은 설치됐으며 사용자 재시작 대기다.
 - Comma·수신 앱·차계부·주행 로그 실행 코드·버전/태그/릴리즈·알림 발송은 변경하지 않는다.
   휴대폰 푸시나 Codex 예약 자동화를 별도 생성하지 않는다.
+
+## 처리 기록: 2026-10-03 자동 동기화 반복 실패
+
+- 실패 실행: https://github.com/helico717/openpilot/actions/runs/37118895430
+  (한국 시간 20:12 실행). Fetch and Merge Upstream 단계에서
+  `.github/workflows/native-cpu.yaml`의 modify/delete 충돌 발생.
+  fork에서는 삭제됐지만 upstream에서는 수정된 파일이었다.
+- 이전 방식은 성공한 merge 뒤에 워크플로를 복원했다. 충돌로 merge가 종료되면 복원
+  단계에 도달하지 못하므로 추가·삭제 보존만으로 이 문제를 해결할 수 없었다.
+- 수정: `.github/scripts/sync_upstream_model_selector.sh`에서 merge를 커밋 없이 수행하고,
+  워크플로의 충돌 index를 정리한 뒤 fork 트리를 복원한다. 남은 소스 충돌은 abort하고,
+  충돌이 없을 때만 커밋·푸시한다. 같은 동기화의 동시 실행도 직렬화한다.
+- 수정 커밋: Comma 브랜치 `0a235b74`, 기본 브랜치 CI `2de2596c`.
+  실제 upstream 병합 재현 및 워크플로 충돌 해결·소스 충돌 중단 테스트 통과.
+- 한국 시간 20:59 신규 실행 성공 확인:
+  https://github.com/helico717/openpilot/actions/runs/37121411043
+  자동 병합 결과 `e309bf15`가 원격 Comma 브랜치에 반영됨.
+  이는 당시 실행의 성공 기록이며, 미래 실행 상태는 새 로그로 확인해야 한다.
+- 같은 시기 SOC 오표시의 별도 원인은 CAN 초기화 코드 `102350Wh`를 잔량으로
+  수용한 것이었다. 수집기 무효값 제외 및 HA 방어 처리를 반영하고 `v0.8.10` 발행.
+  로컬 전체 Comma 검사에 남은 카메라·터미널 4건은 기존 테스트 문제이며
+  실제 기기 장애가 확인된 것은 아니다.
