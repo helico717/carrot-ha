@@ -265,6 +265,7 @@ export function openChargePayment(card, charge, en=false) {
       .ccd-fav-pick{flex:1;min-width:0;border:0;background:transparent;color:var(--d-ink);padding:5px 8px;font:inherit;font-size:11.5px;font-weight:600;line-height:1.35;text-align:left;word-break:keep-all;overflow-wrap:anywhere;cursor:pointer;user-select:none;-webkit-user-select:none}
       .ccd-fav-remove{flex:0 0 26px;border:0;border-left:1px solid var(--d-border);background:transparent;color:var(--d-muted);padding:3px;font:inherit;font-size:13px;line-height:1;cursor:pointer;user-select:none;-webkit-user-select:none}
       .ccd-fav-remove:hover{color:var(--d-red)}
+      .ccd-fav-remove[aria-busy=true]{font-size:0}.ccd-fav-remove[aria-busy=true]::after{content:"";display:block;box-sizing:border-box;width:13px;height:13px;margin:auto;border:2px solid color-mix(in srgb,var(--d-muted) 35%,transparent);border-top-color:var(--d-ink);border-radius:50%;animation:ccd-spin .7s linear infinite}
       .ccd-fav-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--d-ink);cursor:pointer;padding-top:2px}
       .ccd-error{color:var(--d-red);font-size:12px;min-height:16px;margin:0;padding:0 20px}
       .ccd-foot{padding:12px 20px 15px;border-top:1px solid var(--d-border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -554,12 +555,14 @@ export function openChargePayment(card, charge, en=false) {
     if (!rm) return;
     const fav = favorites[Number(rm.dataset.favRemove)];
     if (!fav || !confirm(en ? `Remove '${fav.location.name}' from favorites?` : `'${fav.location.name}'을(를) 자주 가는 충전소에서 뺄까요? 이미 기록된 위치 이름은 그대로 둬요.`)) return;
+    rm.disabled = true; rm.setAttribute('aria-busy', 'true');
     try {
       await card._hass.callWS({type:'carrot_ha/journal/favorite/delete', entry_id:entryId, favorite_id:fav.id});
       favorites = favorites.filter(f => f.id !== fav.id);
       renderFavorites();
       syncLocUI();
     } catch (err) {
+      rm.disabled = false; rm.removeAttribute('aria-busy');
       errorEl.textContent = err?.message || (en ? 'Could not remove favorite.' : '즐겨찾기를 삭제하지 못했어요.');
     }
   };
@@ -754,11 +757,13 @@ export function openChargePayment(card, charge, en=false) {
         data.location = finalLoc;
       }
       data.payment_version++;
+      // The dialog stays until the card behind it shows the new value.
+      setBtnProgress(activeBtn, 'loading', en ? 'Updating...' : '화면에 반영하는 중...', 90);
+      const shown = await refreshChargeCosts(card).then(() => true, () => false);
       setBtnProgress(activeBtn, 'done', deleting ? (en ? 'Removed' : '삭제 완료') : (en ? 'Saved' : '저장 완료'), 100);
-      await new Promise(r => setTimeout(r, 650));
+      await new Promise(r => setTimeout(r, 450));
       pending = false; close();
-      try { await refreshChargeCosts(card); }
-      catch { card.error = en ? 'Saved. Refresh to update totals.' : '저장되었습니다. 합계 갱신을 위해 새로고침하세요.'; card.render(); }
+      if (!shown) { card.error = en ? 'Saved. Refresh to update totals.' : '저장되었습니다. 합계 갱신을 위해 새로고침하세요.'; card.render(); }
     } catch (failure) {
       resetButtons();
       errorEl.textContent = failure?.code === 'conflict'
@@ -821,8 +826,10 @@ export function confirmChargeDeletion(card,charge,en=false) {
       await card._hass.callWS({type:'carrot_ha/charge_record/delete',entry_id:card.device.entry_id,
         payment_id:data.payment_id,source_event_ids:data.source_event_ids,expected_version:data.payment_version});
       card.charges=card.charges.filter(e=>e.data?.payment_id!==data.payment_id);
-      pending=false;close();card.saveCache();card.render();
-      try{await refreshChargeCosts(card,true);}catch{card.error=en?'Deleted. Refresh to update graphs and totals.':'삭제되었습니다. 그래프·합계 갱신을 위해 새로고침하세요.';card.render();}
+      card.saveCache();card.render();confirm.textContent=en?'Updating...':'화면에 반영하는 중...';
+      const shown=await refreshChargeCosts(card,true).then(()=>true,()=>false);
+      pending=false;close();
+      if(!shown){card.error=en?'Deleted. Refresh to update graphs and totals.':'삭제되었습니다. 그래프·합계 갱신을 위해 새로고침하세요.';card.render();}
     }catch(failure){error.textContent=failure?.code==='conflict'?(en?'Record changed. Refresh before deleting.':'기록이 변경되었습니다. 새로고침 후 삭제하세요.'):(en?'Deletion failed. Please retry.':'삭제하지 못했습니다. 다시 시도하세요.');}
     finally{pending=false;cancel.disabled=confirm.disabled=false;if(dialog.isConnected)confirm.textContent=en?'Confirm deletion':'삭제 확인';}
   };

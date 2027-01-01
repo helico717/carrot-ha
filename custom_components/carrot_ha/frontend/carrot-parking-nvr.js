@@ -138,6 +138,11 @@ export const PARKING_NVR_CSS = `
   .nvr-btn{appearance:none;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
   .nvr-btn:hover:not(:disabled){background:var(--nv-hover)}
   .nvr-btn:disabled{opacity:.45;cursor:not-allowed}
+  button[aria-busy=true]{position:relative;opacity:1!important;transition:none!important;cursor:wait!important}
+  button[aria-busy=true]:not(.nvr-switch){color:transparent!important}button[aria-busy=true]:not(.nvr-switch)>*{opacity:0}
+  button[aria-busy=true]:not(.nvr-switch)::before{content:'';position:absolute;inset:0;margin:auto;box-sizing:border-box;width:15px;height:15px;border-radius:50%;border:2px solid color-mix(in srgb,var(--ink) 28%,transparent);border-top-color:var(--ink);animation:nvrSpin .7s linear infinite}
+  .nvr-btn.stop[aria-busy=true]::before,.nvr-btn.primary[aria-busy=true]::before,button.del[aria-busy=true]::before{border-color:rgba(255,255,255,.35)!important;border-top-color:#fff!important}
+  .nvr-switch[aria-busy=true]{animation:nvrPulse 1s ease-in-out infinite}
   .nvr-btn.ghost{border-color:transparent;color:var(--muted)}
   .nvr-btn.ghost:hover:not(:disabled){color:var(--ink)}
   .nvr-btn.rec{background:var(--nv-raised);border-color:var(--line)}
@@ -684,6 +689,7 @@ export class ParkingNvrController {
     const id = encodeURIComponent(this.entryId);
     if (!id || !this.card?._hass) return null;
     this.error = '';
+    const done = this._showBusy();
     try {
       return await this.card._hass.callApi('POST', `carrot_ha/v1/parking_recordings/${id}${path}`, body);
     } catch (err) {
@@ -691,7 +697,14 @@ export class ParkingNvrController {
       if (this.picker) this.picker.error = this.error;
       this.render();
       return null;
-    }
+    } finally { done(); }
+  }
+
+  // The pressed button shows a spinner until the server has answered.
+  _showBusy(b = this._pressed) {
+    if (!b?.matches('button')) return () => {};
+    b.disabled = true; b.setAttribute('aria-busy', 'true');
+    return () => { b.disabled = false; b.removeAttribute('aria-busy'); };
   }
 
   _currentClip() {
@@ -1532,7 +1545,7 @@ export class ParkingNvrController {
   _bindEvents(clip) {
     const h = this.host;
     if (!h) return;
-    const on = (sel, fn, ev = 'click') => h.querySelectorAll(sel).forEach(el => el.addEventListener(ev, e => fn(e, el)));
+    const on = (sel, fn, ev = 'click') => h.querySelectorAll(sel).forEach(el => el.addEventListener(ev, e => { this._pressed = el; fn(e, el); this._pressed = null; }));
 
     on('[data-nvr="start"]', async () => {
       const res = await this._apiPost('/start', { preset_seconds: this.state?.settings?.preset_seconds || 72000 });
@@ -1648,7 +1661,7 @@ export class ParkingNvrController {
     on('[data-nvr-del-yes]', async (e, b) => {
       e.stopPropagation();
       const clipId = b.dataset.nvrDelYes;
-      const id = encodeURIComponent(this.entryId);
+      const id = encodeURIComponent(this.entryId), done = this._showBusy(b);
       try {
         const res = await this.card._hass.callApi('DELETE', `carrot_ha/v1/parking_recordings/${id}/clips/${encodeURIComponent(clipId)}`);
         if (res) {
@@ -1661,7 +1674,7 @@ export class ParkingNvrController {
       } catch (err) {
         this.error = err?.body?.error || err?.message || 'Delete failed';
         this.render();
-      }
+      } finally { done(); }
     });
     // close export menu when clicking elsewhere in the card
     const menu = h.querySelector('.nvr-menu');

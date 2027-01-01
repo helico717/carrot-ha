@@ -712,10 +712,17 @@ async function decodeReceiptImage(file, maxEdge = 3000) {
   }
 }
 
-function rotateCanvas(source, degrees) {
+// A worker has no document; OffscreenCanvas takes its place there.
+function newCanvas(w, h) {
+  if (typeof document === 'undefined') return new OffscreenCanvas(w, h);
   const canvas = document.createElement('canvas');
-  canvas.width = source.height;
-  canvas.height = source.width;
+  canvas.width = w;
+  canvas.height = h;
+  return canvas;
+}
+
+function rotateCanvas(source, degrees) {
+  const canvas = newCanvas(source.height, source.width);
   const ctx = canvas.getContext('2d');
   ctx.translate(canvas.width / 2, canvas.height / 2);
   ctx.rotate(degrees * Math.PI / 180);
@@ -855,6 +862,11 @@ async function loadPaddle(assetBase) {
  * then from Cache Storage). Safe to call repeatedly; a failure is retried next time.
  */
 export function preloadReceiptOcr(assetBase) {
+  if (ocrWorker()) return callWorker({ type: 'load', assetBase });
+  return loadEngine(assetBase);
+}
+
+function loadEngine(assetBase) {
   if (!paddlePromise) {
     paddlePromise = loadPaddle(assetBase).catch(err => {
       paddlePromise = null;
@@ -865,10 +877,61 @@ export function preloadReceiptOcr(assetBase) {
   return paddlePromise;
 }
 
+// Reading on the page's own thread freezes every animation until it ends, so a worker does it.
+// Without a worker (older browsers, or it fails to start) the page reads by itself as before.
+let workerUrl = null, worker = null, workerReady = false, callId = 0;
+const workerCalls = new Map();
+
+/** Address of carrot-receipt-ocr-worker.js; the reading then runs beside the page. */
+export function useReceiptOcrWorker(url) {
+  workerUrl = url;
+}
+
+function ocrWorker() {
+  if (worker || !workerUrl) return worker;
+  try {
+    if (!new OffscreenCanvas(1, 1).getContext('2d') || typeof createImageBitmap !== 'function') throw new Error('unsupported');
+    worker = new Worker(workerUrl, { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      workerReady = true;
+      if (data.type === 'state') { setLoadState(data.state); return; }
+      const call = workerCalls.get(data.id);
+      if (!call) return;
+      if (data.type === 'progress') { call.onStatus?.(data.status); return; }
+      workerCalls.delete(data.id);
+      if (data.error) call.reject(new Error(data.error)); else call.resolve(data.value);
+    };
+    worker.onerror = () => {
+      const error = new Error('OCR worker failed');
+      error.workerFailed = true;
+      worker.terminate();
+      worker = null;
+      if (!workerReady) workerUrl = null; // it never started here: read on the page from now on
+      workerReady = false;
+      for (const call of workerCalls.values()) call.reject(error);
+      workerCalls.clear();
+    };
+  } catch (_) {
+    worker = workerUrl = null;
+  }
+  return worker;
+}
+
+function callWorker(message, transfer = [], onStatus, abortSignal) {
+  return new Promise((resolve, reject) => {
+    const id = ++callId;
+    workerCalls.set(id, { resolve, reject, onStatus });
+    abortSignal?.addEventListener('abort', () => {
+      if (!workerCalls.delete(id)) return;
+      worker?.postMessage({ type: 'abort', id });
+      reject(new Error('Aborted'));
+    }, { once: true });
+    worker.postMessage({ ...message, id }, transfer);
+  });
+}
+
 function makeCanvas(w, h) {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  const canvas = newCanvas(w, h);
   return [canvas, canvas.getContext('2d', { willReadFrequently: true })];
 }
 
@@ -1013,6 +1076,7 @@ async function recognizeLines(engine, crops, abortSignal) {
   const order = crops.map((_, i) => i).sort((a, b) => crops[a].width - crops[b].width);
   const texts = new Array(crops.length).fill('');
   for (let start = 0; start < order.length; start += REC_BATCH) {
+    await new Promise(r => setTimeout(r)); // lets a cancel (and, without a worker, the screen) through
     if (abortSignal?.aborted) throw new Error('Aborted');
     const ids = order.slice(start, start + REC_BATCH);
     const W = Math.max(...ids.map(i => crops[i].width));
@@ -1094,11 +1158,30 @@ function receiptWordCount(text) {
  */
 export async function runReceiptOcr(file, assetBase, onProgress, abortSignal) {
   const progress = status => { if (typeof onProgress === 'function') onProgress({ status }); };
-  progress('loading engine');
-  const engine = await preloadReceiptOcr(assetBase);
-  if (abortSignal?.aborted) throw new Error('Aborted');
-
   const decoded = await decodeReceiptImage(file);
+  if (abortSignal?.aborted) throw new Error('Aborted');
+  let text;
+  if (ocrWorker()) {
+    try {
+      const image = await createImageBitmap(decoded);
+      if (abortSignal?.aborted) throw new Error('Aborted');
+      text = await callWorker({ type: 'read', image, assetBase }, [image], progress, abortSignal);
+    } catch (err) {
+      if (!err.workerFailed) throw err;
+    }
+  }
+  if (text === undefined) text = await readReceiptImage(decoded, assetBase, progress, abortSignal);
+  return {
+    rawText: text,
+    passes: [text],
+    parsed: parseFuelReceipt([text])
+  };
+}
+
+/** Text of a decoded receipt photo (canvas or ImageBitmap). Runs in the worker when there is one. */
+export async function readReceiptImage(decoded, assetBase, progress, abortSignal) {
+  progress('loading engine');
+  const engine = await loadEngine(assetBase);
   if (abortSignal?.aborted) throw new Error('Aborted');
 
   progress('recognizing text');
@@ -1110,10 +1193,5 @@ export async function runReceiptOcr(file, assetBase, onProgress, abortSignal) {
       if (receiptWordCount(text) >= 2) break;
     }
   }
-
-  return {
-    rawText: text,
-    passes: [text],
-    parsed: parseFuelReceipt([text])
-  };
+  return text;
 }

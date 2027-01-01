@@ -1261,9 +1261,9 @@ class CarrotDashboard extends HTMLElement {
   }
   async deleteMemo(btn){
     if(!this.device?.entry_id||!window.confirm('Delete the parking note?'))return;
-    if(btn)btn.disabled=true;
+    const label=btn?.textContent;if(btn){btn.disabled=true;btn.textContent='Deleting…';}
     try{await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`);this.setMemo(null);}
-    catch{if(btn)btn.disabled=false;window.alert('Could not delete the note. Please try again shortly.');}
+    catch{if(btn){btn.disabled=false;btn.textContent=label;}window.alert('Could not delete the note. Please try again shortly.');}
   }
   memoUrl(path=''){return `/api/carrot_ha/v1/parking_memo/${encodeURIComponent(this.device?.entry_id||'')}${path}`;}
   // Photos need HA's sign-in, so they are fetched once and kept as blob URLs while the memo lasts.
@@ -1307,9 +1307,9 @@ class CarrotDashboard extends HTMLElement {
         :id?`<div class="shot">${url?`<img alt="" src="${url}">`:''}<div class="shot-acts"><label>${MEMO_CAMERA_ICON}<span>Replace</span><input type="file" accept="image/*"></label><button type="button" data-del="${esc(id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Remove</span></button></div></div>`
         :`<label class="add">${MEMO_CAMERA_ICON}<span>Add photo</span><input type="file" accept="image/*"></label>`;
       grid.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-        b.disabled=true;fail('');
+        const label=b.querySelector('span');b.disabled=true;label.textContent='Deleting…';fail('');
         try{const r=await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}/photos/${encodeURIComponent(b.dataset.del)}`);this.setMemo(r?.memo??null);drawPhotos();}
-        catch{fail('Could not remove the photo. Please try again shortly.');b.disabled=false;}
+        catch{fail('Could not remove the photo. Please try again shortly.');b.disabled=false;label.textContent='Remove';}
       });
       const input=grid.querySelector('input[type=file]');
       if(input)input.onchange=async()=>{
@@ -1333,14 +1333,14 @@ class CarrotDashboard extends HTMLElement {
     const del=dlg.querySelector('.del');
     if(del)del.onclick=async()=>{
       if(!window.confirm('Delete the parking note and its photo?'))return;
-      del.disabled=true;
+      del.disabled=true;del.textContent='Deleting…';
       try{await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`);this.setMemo(null);this.closeAnimated(dlg);}
-      catch{fail('Could not delete the note. Please try again shortly.');del.disabled=false;}
+      catch{fail('Could not delete the note. Please try again shortly.');del.disabled=false;del.textContent='Delete note';}
     };
     dlg.querySelector('form').onsubmit=async e=>{
-      e.preventDefault();save.disabled=true;fail('');
+      e.preventDefault();save.disabled=true;save.textContent='Saving…';fail('');
       try{const r=await this._hass.callApi('POST',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`,{text:ta.value});this.setMemo(r?.memo??null);this.closeAnimated(dlg);}
-      catch{fail('Could not save the note. Please try again shortly.');save.disabled=false;}
+      catch{fail('Could not save the note. Please try again shortly.');save.disabled=false;save.textContent='Save';}
     };
     dlg.onclose=()=>dlg.remove();
     document.body.append(dlg);dlg.showModal();back.dialog(dlg);if(!memo)ta.focus();

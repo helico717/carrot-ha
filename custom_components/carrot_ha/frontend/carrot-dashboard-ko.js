@@ -1269,9 +1269,9 @@ class CarrotDashboard extends HTMLElement {
   }
   async deleteMemo(btn){
     if(!this.device?.entry_id||!window.confirm('주차 메모를 지울까요?'))return;
-    if(btn)btn.disabled=true;
+    const label=btn?.textContent;if(btn){btn.disabled=true;btn.textContent='지우는 중…';}
     try{await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`);this.setMemo(null);}
-    catch{if(btn)btn.disabled=false;window.alert('메모를 지우지 못했습니다. 잠시 후 다시 시도해 주세요.');}
+    catch{if(btn){btn.disabled=false;btn.textContent=label;}window.alert('메모를 지우지 못했습니다. 잠시 후 다시 시도해 주세요.');}
   }
   memoUrl(path=''){return `/api/carrot_ha/v1/parking_memo/${encodeURIComponent(this.device?.entry_id||'')}${path}`;}
   // Photos need HA's sign-in, so they are fetched once and kept as blob URLs while the memo lasts.
@@ -1315,9 +1315,9 @@ class CarrotDashboard extends HTMLElement {
         :id?`<div class="shot">${url?`<img alt="" src="${url}">`:''}<div class="shot-acts"><label>${MEMO_CAMERA_ICON}<span>바꾸기</span><input type="file" accept="image/*"></label><button type="button" data-del="${esc(id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>지우기</span></button></div></div>`
         :`<label class="add">${MEMO_CAMERA_ICON}<span>사진 추가</span><input type="file" accept="image/*"></label>`;
       grid.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-        b.disabled=true;fail('');
+        const label=b.querySelector('span');b.disabled=true;label.textContent='지우는 중…';fail('');
         try{const r=await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}/photos/${encodeURIComponent(b.dataset.del)}`);this.setMemo(r?.memo??null);drawPhotos();}
-        catch{fail('사진을 지우지 못했습니다. 잠시 후 다시 시도해 주세요.');b.disabled=false;}
+        catch{fail('사진을 지우지 못했습니다. 잠시 후 다시 시도해 주세요.');b.disabled=false;label.textContent='지우기';}
       });
       const input=grid.querySelector('input[type=file]');
       if(input)input.onchange=async()=>{
@@ -1341,14 +1341,14 @@ class CarrotDashboard extends HTMLElement {
     const del=dlg.querySelector('.del');
     if(del)del.onclick=async()=>{
       if(!window.confirm('주차 메모와 사진을 모두 지울까요?'))return;
-      del.disabled=true;
+      del.disabled=true;del.textContent='지우는 중…';
       try{await this._hass.callApi('DELETE',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`);this.setMemo(null);this.closeAnimated(dlg);}
-      catch{fail('메모를 지우지 못했습니다. 잠시 후 다시 시도해 주세요.');del.disabled=false;}
+      catch{fail('메모를 지우지 못했습니다. 잠시 후 다시 시도해 주세요.');del.disabled=false;del.textContent='메모 삭제';}
     };
     dlg.querySelector('form').onsubmit=async e=>{
-      e.preventDefault();save.disabled=true;fail('');
+      e.preventDefault();save.disabled=true;save.textContent='저장 중…';fail('');
       try{const r=await this._hass.callApi('POST',`carrot_ha/v1/parking_memo/${encodeURIComponent(this.device.entry_id)}`,{text:ta.value});this.setMemo(r?.memo??null);this.closeAnimated(dlg);}
-      catch{fail('메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');save.disabled=false;}
+      catch{fail('메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');save.disabled=false;save.textContent='저장';}
     };
     dlg.onclose=()=>dlg.remove();
     document.body.append(dlg);dlg.showModal();back.dialog(dlg);if(!memo)ta.focus();

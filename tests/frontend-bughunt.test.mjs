@@ -7,7 +7,7 @@ const method = (source, name) => { const at = source.search(new RegExp(`^  (?:as
 const build = (name, ...methods) => new Function(`return class {${methods.map(m => method(read(name), m)).join('\n')}}`)();
 
 test('parking recordings: a load error leaves the screen when the same data comes back', async () => {
-  const Nvr = build('carrot-parking-nvr.js', 'refresh', '_apiPost'), nvr = new Nvr();
+  const Nvr = build('carrot-parking-nvr.js', 'refresh', '_apiPost', '_showBusy'), nvr = new Nvr();
   let fail = false, drawn = 0;
   Object.assign(nvr, {entryId: 'a', lang: 'ko', host: {childElementCount: 1, querySelector: () => null}, _stateSig: JSON.stringify, render: () => { drawn++; },
     card: {_hass: {callApi: async method => { if (fail || method === 'POST') throw Error('x'); return {clips: []}; }}}});
@@ -42,4 +42,23 @@ test('no pictographs in the screens', () => {
 test('the vehicle journal list opens its chosen entry again without an error', () => {
   const row = read('carrot-journal-skin.js').split('\n').find(l => l.includes('b.onclick=()=>{p.hidePopover();if(sel.value'));
   assert.ok(row && !/\badd\b/.test(row));
+});
+
+test('a pressed save button spins until the server has answered, also after a failure', async () => {
+  const button = {attrs: {}, disabled: false, matches: () => true, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }};
+  const state = () => [button.disabled, button.attrs['aria-busy'] ?? null];
+  const Journal = build('carrot-vehicle-journal.js', 'waiting'), journal = new Journal();
+  await journal.waiting(button, async () => assert.deepEqual(state(), [true, 'true'])); assert.deepEqual(state(), [false, null]);
+  await assert.rejects(journal.waiting(button, async () => { throw Error('x'); })); assert.deepEqual(state(), [false, null]);
+  const Nvr = build('carrot-parking-nvr.js', '_apiPost', '_showBusy'), nvr = new Nvr(), seen = [];
+  Object.assign(nvr, {entryId: 'a', render() {}, _pressed: button, card: {_hass: {callApi: async () => { seen.push(state()); throw Error('x'); }}}});
+  await nvr._apiPost('/settings', {}); assert.deepEqual([seen, state()], [[[true, 'true']], [false, null]]);
+});
+
+test('a changed journal record keeps the waiting mark until the list is read again, and a failure clears it', async () => {
+  const line = name => read('carrot-vehicle-journal.js').split('\n').find(l => new RegExp(`^  (async )?${name}\\(`).test(l)), Journal = new Function(`return class {${line('changeStatus')}\n${line('applySaved')}}`)(), journal = new Journal(), marks = new Set(), seen = [], message = {};
+  Object.assign(journal, {setAttribute: k => marks.add(k), removeAttribute: k => marks.delete(k), $: () => message, load: async () => { seen.push(marks.has('data-applying')); }, call: async () => { seen.push(marks.has('data-applying')); }});
+  await journal.changeStatus({id: 'r', version: 1, status: 'active'}, 'delete'); assert.deepEqual(seen, [true, true]);
+  journal.call = async () => { throw Error('x'); };
+  await journal.changeStatus({id: 'r', version: 1, status: 'active'}, 'delete'); assert.deepEqual([marks.size, message.textContent], [0, 'x']);
 });

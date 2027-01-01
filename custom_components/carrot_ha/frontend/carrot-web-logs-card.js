@@ -144,7 +144,7 @@ export default class CarrotWebLogsCard extends HTMLElement {
     state.textContent = error || (enabled ? '켜짐 · 새 주행을 자동으로 보냅니다.' : '꺼짐 · 새 주행이 목록에 추가되지 않습니다.');
   }
   async _switch() {
-    const enabled = !this._index?.enabled, toggle = this.$('#toggle'); this._switching = true; toggle.disabled = true;
+    const enabled = !this._index?.enabled, toggle = this.$('#toggle'); this._switching = true; toggle.disabled = true; this.$('#state').textContent = '바꾸는 중…';
     try { this._index.enabled = (await this._hass.callApi('POST', `${API}replay/${this._entry}/policy`, {enabled})).enabled; this._state(enabled); }
     catch { this._state(!enabled, '전송 설정을 바꾸지 못했습니다. 다시 시도해 주세요.'); }
     finally { this._switching = false; toggle.disabled = false; }

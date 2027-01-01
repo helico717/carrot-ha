@@ -32,6 +32,13 @@ function button(label, action) {
   return node;
 }
 
+// 저장이 끝날 때까지 누른 버튼에 도는 표시를 보여 줘요.
+function busy(node, on) {
+  node.disabled = on;
+  if (on) node.setAttribute('aria-busy', 'true');
+  else node.removeAttribute('aria-busy');
+}
+
 function rateInput(label) {
   const input = element('input');
   input.type = 'text';
@@ -74,6 +81,7 @@ export function installChargeTariffs(card) {
     const enabled = Boolean(card.$('nasEnabled')?.checked);
     const path = card.$('nasPath')?.value?.trim() || '/share/CarrotJournalBackup/vehicle-journal';
     autoLocInput.disabled = true;
+    card.$('vehicleManageError').textContent = '저장하는 중이에요.';
     try {
       await card.call('nas/config', {enabled, path, automatic_locations: autoLocInput.checked});
       card.automaticLocations = autoLocInput.checked;
@@ -126,7 +134,8 @@ export function installChargeTariffs(card) {
       rates[mode] = value;
     }
     const entry = card.entry;
-    saveDefaults.disabled = true;
+    busy(saveDefaults, true);
+    defaultFeedback.textContent = '';
     try {
       const saved = await card.call('charge/rates', {entry_id: entry, rates});
       if (entry === card.entry) {
@@ -136,7 +145,7 @@ export function installChargeTariffs(card) {
     } catch (error) {
       defaultFeedback.textContent = error.message || '기본 단가를 저장하지 못했어요.';
     } finally {
-      saveDefaults.disabled = false;
+      busy(saveDefaults, false);
     }
   };
   card.$('vehicleManageList').after(autoLocCard);
@@ -216,8 +225,8 @@ export function installChargeTariffs(card) {
         input.focus();
         return;
       }
-      save.disabled = true;
-      try { await update(value); } finally { save.disabled = false; }
+      busy(save, true);
+      try { await update(value); } finally { busy(save, false); }
     });
     section.append(info, actions, editor);
     return section;
@@ -241,8 +250,8 @@ export function installChargeTariffs(card) {
     async function confirmRemoval(event) {
       const control = event.currentTarget;
       if (!await card.ask(`${name}의 고정 단가를 삭제할까요? 이미 기록에 적용된 단가는 보관돼요.`)) return;
-      control.disabled = true;
-      try { await update(null); } finally { control.disabled = false; }
+      busy(control, true);
+      try { await update(null); } finally { busy(control, false); }
     }
 
     // 즐겨찾기 자체를 지운다. 단가만 지우는 것과 다르며 이미 저장한 기록은 바꾸지 않는다.
@@ -250,14 +259,14 @@ export function installChargeTariffs(card) {
       const control = event.currentTarget;
       const rate = price == null ? '' : '정해 둔 단가도 더는 적용되지 않아요. ';
       if (!await card.ask(`${name} 즐겨찾기를 삭제할까요?\n${rate}이미 저장한 기록은 그대로예요.`)) return;
-      control.disabled = true;
+      busy(control, true);
       try {
         await card.call('favorite/delete', {entry_id: entry, favorite_id: favorite.id});
         if (entry === card.entry) card.favorites = (card.favorites || []).filter(item => item.id !== favorite.id);
         await render(`${name} 즐겨찾기를 삭제했어요.`);
       } catch (error) {
         status.textContent = error.message || '자주 가는 충전소를 삭제하지 못했어요.';
-        control.disabled = false;
+        busy(control, false);
       }
     }
 
