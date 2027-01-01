@@ -127,7 +127,7 @@ test('power gauge limits: the recorded ones of this moment, none for older recor
 test('both layouts keep clear of the phone clock and the home bar',()=>{
   const s=read('carrot-replay.js'),nerd=s.slice(s.indexOf('const NERD_CSS'));
   for(const css of [s.slice(0,s.indexOf('const NERD_CSS')),nerd])assert.match(css,/\.top\{[^}]*padding:calc\([^}]*env\(safe-area-inset-top\)/);
-  assert.match(nerd,/\.wrap\.lab\{[^}]*env\(safe-area-inset-bottom\)/);assert.match(nerd,/\.left\{position:sticky;top:calc\(64px \+ env\(safe-area-inset-top\)\)/);
+  assert.match(nerd,/\.wrap\.lab\{[^}]*env\(safe-area-inset-bottom\)/);assert.match(nerd,/\.lcol\{position:sticky;top:calc\(64px \+ env\(safe-area-inset-top\)\)/);
 });
 test('signals converted again on HA are not hidden by a copy the browser kept',async()=>{
   const r=Object.create(CarrotReplay.prototype),seen={};r.entry='e';Object.defineProperty(r,'hass',{value:{fetchWithAuth:async(p,o)=>{seen[p.split('/').pop()]=o.cache;return {ok:true,json:async()=>({})}}}});
@@ -141,4 +141,11 @@ test('nerd mode draws at the rate of the video, the plain page at the rate of th
     const r=Object.create(NerdReplay.prototype);let n=0;Object.assign(r,{live:true,trip:{},playing:false,dirty:true,nerd:true,at:now});r.paint=()=>{n++;r.at=now};
     r.loop();assert.equal(n,0);assert.ok(r.dirty);now+=50;next();assert.equal(n,1); // a change while paused is late, never lost
   }finally{[globalThis.requestAnimationFrame,globalThis.cancelAnimationFrame,performance.now]=real}
+});
+
+test('the side classes of the HUD icons are not used by any layout rule', () => {
+  const s = readFileSync(new URL('../custom_components/carrot_ha/frontend/carrot-replay.js', import.meta.url), 'utf8');
+  assert.match(s, /class="side \$\{k\}"/);
+  // A bare .left or .right rule would move one turn signal and blind spot icon but not the other.
+  assert.doesNotMatch(s, /(^|[},\s])\.(left|right)(?=[{ ,])/m);
 });
