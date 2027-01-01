@@ -5,8 +5,10 @@
 - 안내서: `docs/GUIDE.md`를 지금 화면(다섯 탭, 주차 녹화, 리플레이)에 맞추고 사라진 상태 탭, 옛 색상표 설명을 뺌. `README`, `docs/PUBLISH*.md`, `docs/DEVELOPMENT_WORKFLOW.md`의 지난 발행 안내 정리.
 - 데모 공개: `.github/workflows/pages.yml`이 `main`의 화면 코드가 바뀔 때마다 데모를 GitHub Pages에 올림. 저장소 Settings → Pages의 Source를 GitHub Actions로 바꿔야 동작함.
 - 파라미터 안내 문구에 남은 그림 문자 하나 제거, 시험의 검사 범위 확대.
-- 확인: JS 232건 통과, 실패 7건은 이전과 같은 것. 영수증 시험 30건 통과. 데모는 `/carrot-ha/` 경로에서 여섯 화면 모두 오류 없음. `replay_from_comma.py` 시험은 이 PC에서 건너뛰어져 미확인.
-- HA 반영: `edd8555`, `f0098c6`의 15개 파일을 반영하고 재시작함. 이전 파일은 `/config/carrot_ha/deployment-backups/f0098c66b6de/before/`. 재시작 뒤 Carrot 항목 72개 모두 정상, Carrot 오류 기록 없음. 릴리즈 없음.
+- 확인: JS 232건 통과, 실패 7건은 이전과 같은 것. 영수증 시험 30건 통과. 데모는 `/carrot-ha/` 경로에서 여섯 화면 모두 오류 없음. `replay_from_comma.py` 시험 통과(Python 3.13).
+- HA 반영: `edd8555`, `f0098c6`의 15개 파일을 반영하고 재시작함. 이전 파일은 `/config/carrot_ha/deployment-backups/f0098c66b6de/before/`. 재시작 뒤 Carrot 항목 72개 모두 정상, Carrot 오류 기록 없음. 이어서 `78597fa`의 화면 파일 5개도 반영(백업 `…/78597fab793e/before/`).
+- 터미널 동기화 상태 새로고침(`346255b`)의 파이썬 파일 3개가 HA에 반영된 적이 없어 넣음(백업 `…/78597fab793e-terminal/before/`). 다음 HA 재시작 뒤 적용. 릴리즈 없음.
+- 데모 페이지: 첫 실행은 만들기까지 성공, Pages 설정이 꺼져 있어 올리기에서 멈춤.
 
 ## 2027-01-01 — README에 화면 미리보기, 눌러 볼 수 있는 데모 추가
 

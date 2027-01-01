@@ -9,7 +9,7 @@
 ## 2027-01-01 — 예전 경로 표기와 리플레이 가져오기 기본값 정리
 
 - 기록에 있던 개인 폴더 경로를 상대 경로로 바꿈.
-- `scripts/replay_from_comma.py`: HA 주소와 통합 ID를 `--ha`, `--entry`로 직접 넣게 바꿈. 이 PC에서는 시험이 건너뛰어져 미확인. HA 반영 대상 아님.
+- `scripts/replay_from_comma.py`: HA 주소와 통합 ID를 `--ha`, `--entry`로 직접 넣게 바꿈. 시험 통과(Python 3.13). HA 반영 대상 아님.
 
 ## 2027-01-01 — 리플레이 HUD의 왼쪽 깜빡이·BSD 위치 수정
 
