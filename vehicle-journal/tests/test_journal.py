@@ -51,6 +51,26 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(expense['unit_price'],{'krw':331,'unit':'kWh','approximate':False})
         gc.collect()  # Release SQLite resources before Windows removes the temporary directory.
 
+    def test_charge_across_midnight_keeps_unit_price_on_both_days_and_across_months(self):
+        # 23:00-01:00 on the last day of the month: 10 kWh on each side, 6,000 won in total.
+        event=dict(schema=1,device_id='car',event_id='midnight',kind='charge',observed_at='2026-09-30T16:00:00Z',
+                   data=dict(started_at='2026-09-30T14:00:00Z',ended_at='2026-09-30T16:00:00Z',duration_s=7200,
+                             energy_kwh=20,can_mode=6,source='can_actual'))
+        self.archive.put(event);group=self.archive.charge_history('car')[0]['data']
+        self.archive.set_charge_payment('car',group['payment_id'],group['source_event_ids'],group['payment_version'],6000)
+        sync(self.archive,self.journal)
+        rows={row['day']:row for row in self.journal.query('2026-09-01','2026-10-31')['daily']}
+        for day in ('2026-09-30','2026-10-01'):
+            self.assertAlmostEqual(rows[day]['battery_charge_kwh'],10)
+            self.assertAlmostEqual(rows[day]['charge_rate_krw']/rows[day]['battery_charge_kwh'],300)
+        # Spending is unchanged: the whole amount stays on the accounting date.
+        self.assertEqual([rows[d]['charge_effective_krw'] for d in ('2026-09-30','2026-10-01')],[6000,None])
+        for month in (('2026-09-01','2026-09-30'),('2026-10-01','2026-10-31')):
+            totals=self.journal.query(*month)['totals']
+            self.assertAlmostEqual(totals['charge_rate_krw']/totals['battery_charge_kwh'],300)
+        self.journal.save_manual(str(uuid4()),0,{'kind':'expense','date':'2026-10-05','category':'charging','actual_krw':500})
+        self.assertEqual({r['day']:r for r in self.journal.query('2026-10-01','2026-10-31')['daily']}['2026-10-05']['charge_rate_krw'],500)
+
     def test_manual_odometer_record_reloads_in_linked_vehicle_ledger_and_limits_photos(self):
         key=str(uuid4());self.journal.save_manual(key,0,{'kind':'trip','date':'2026-01-01','odometer_km':123456.7})
         result=self.journal.query('2026-01-01','2026-01-31',include_trips=False,expenses_only=True,manual_records=True)

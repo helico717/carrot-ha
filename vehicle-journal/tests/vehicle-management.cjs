@@ -23,7 +23,7 @@ const fs=require('fs');
  });
  const root=page.locator('carrot-vehicle-journal');await root.locator('#entry option[value=__add__]').waitFor({state:'attached'});
  await root.locator('#entry').selectOption('__add__');await root.locator('#vehicleDialog').waitFor({state:'visible'});
- if(await root.locator('#vehicleDialogTitle').textContent()!=='신규 차량을 추가합니다.')throw Error('vehicle dialog title');
+ if(await root.locator('#vehicleDialogTitle').textContent()!=='새 차량을 추가해요.')throw Error('vehicle dialog title');
  await root.locator('#newVehicleTitle').fill('시험 차량');await root.locator('#newVehicleFuel').selectOption('diesel');await root.locator('#createVehicle').click();
  await page.waitForFunction(()=>document.querySelector('carrot-vehicle-journal').entry==='manual');
  await root.locator('#journalSettings').click();await root.locator('#vehicleManageList [data-vehicle]').waitFor();
@@ -33,7 +33,7 @@ const fs=require('fs');
  await root.locator('[data-vehicle-action=status]').click();await root.locator('.vehicle-delete').waitFor();
  if(await root.locator('.vehicle-delete').evaluate(el=>getComputedStyle(el).color)!=='rgb(255, 133, 133)')throw Error('delete button not red');
  page.once('dialog',dialog=>dialog.dismiss());await root.locator('.vehicle-delete').click();if(await page.evaluate(()=>window.calls.some(c=>c.type.endsWith('/vehicle/delete'))))throw Error('cancelled deletion sent request');
- page.once('dialog',dialog=>{if(!dialog.message().includes('복원은 불가능합니다'))throw Error('missing irreversible warning');dialog.accept();});await root.locator('.vehicle-delete').click();await page.waitForFunction(()=>window.vehicles.length===0);
+ page.once('dialog',dialog=>{if(!dialog.message().includes('되돌릴 수 없어요'))throw Error('missing irreversible warning');dialog.accept();});await root.locator('.vehicle-delete').click();await page.waitForFunction(()=>window.vehicles.length===0);
  await page.evaluate(()=>window.vehicles.push({entry_id:'manual',title:'시험 차량',fuel:'diesel',linked:false,deleted:false}));await page.evaluate(()=>document.querySelector('carrot-vehicle-journal').openVehicleManagement());
 
  await root.locator('[data-settings-nav=api]').click();

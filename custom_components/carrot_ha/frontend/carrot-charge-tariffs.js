@@ -1,72 +1,20 @@
 const format = new Intl.NumberFormat('ko-KR');
 
 const styles = `
-  #settingsNav button[data-settings-nav="tariffs"].active{color:var(--j-accent);border-color:var(--j-accent)}
-  #favoriteTariffPane{--tariff-tint:color-mix(in srgb,var(--j-accent) 9%,var(--j-surface));--tariff-line:color-mix(in srgb,var(--j-accent) 27%,var(--j-border))}
-  .tariff-heading{padding:17px 20px 19px;border:1px solid var(--tariff-line);border-radius:18px;overflow:hidden;
-    background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--j-accent) 13%,transparent),transparent 70%),var(--j-surface)}
-  #favoriteTariffPane .tariff-heading h3{font-size:21px;letter-spacing:-.045em;margin:0 0 7px;color:var(--j-ink)}
-  #favoriteTariffPane .tariff-heading p{margin:0;line-height:1.55}
-  .tariff-list{display:grid;gap:11px;margin-top:15px}
-  .tariff-section-title{margin:20px 0 0;font-size:15px;letter-spacing:-.02em}
-  .tariff-default-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
-  .tariff-default-field{--rate-color:var(--j-accent);position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:10px;
-    background:linear-gradient(120deg,color-mix(in srgb,var(--rate-color) 16%,var(--j-surface)),var(--j-surface) 76%);
-    border:1px solid color-mix(in srgb,var(--rate-color) 38%,var(--j-border));border-radius:16px;padding:13px 12px;min-width:0;overflow:hidden}
-  .tariff-default-field[data-mode=slow]{--rate-color:#9ac0ff}
-  :host([data-theme="light"]) .tariff-default-field[data-mode=slow]{--rate-color:#325eaa}
-  .tariff-default-field::before{content:'';position:absolute;z-index:-1;inset:-30px auto -30px 36px;width:110px;transform:skewX(-28deg);
-    background:repeating-linear-gradient(90deg,transparent 0 13px,color-mix(in srgb,var(--rate-color) 8%,transparent) 13px 14px);
-    mask-image:linear-gradient(90deg,black,transparent);pointer-events:none}
-  .tariff-default-field::after{content:'';position:absolute;left:0;top:15px;bottom:15px;width:3px;background:var(--rate-color);border-radius:0 4px 4px 0;pointer-events:none}
-  .tariff-default-field:focus-within{border-color:var(--rate-color)}
-  .tariff-rate-name{display:flex;align-items:center;gap:9px;min-width:0;white-space:nowrap}
-  .tariff-rate-mode{display:grid;place-items:center;flex:none;width:35px;height:35px;border-radius:10px;color:var(--rate-color);font-size:10px;
-    font-weight:800;letter-spacing:.035em;background:color-mix(in srgb,var(--rate-color) 11%,var(--j-surface));border:1px solid color-mix(in srgb,var(--rate-color) 27%,var(--j-border))}
-  #favoriteTariffPane .tariff-default-field .tariff-input{gap:0;padding:2px 8px 2px 2px;border-radius:11px;border:1px solid var(--j-border);background:var(--j-bg);color:var(--j-sub);white-space:nowrap}
-  #favoriteTariffPane .tariff-default-field .tariff-input:focus-within{border-color:var(--rate-color);outline:2px solid color-mix(in srgb,var(--rate-color) 30%,transparent);outline-offset:1px}
-  #favoriteTariffPane .tariff-default-field input{box-sizing:border-box;width:76px;flex:0 0 76px;min-height:36px;padding:4px 7px;font-size:16px;
-    font-weight:750;font-variant-numeric:tabular-nums;color:var(--rate-color);background:transparent;border:0;outline:0;box-shadow:none}
-  .tariff-default-field .tariff-input>span{font-size:11px;line-height:1.2}
-  .tariff-default-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-  .tariff-default-feedback{font-size:12px;color:var(--j-sub);overflow-wrap:anywhere}
-  #favoriteTariffPane .tariff-default-save{margin-left:auto;font-weight:700;color:var(--j-accent);border-color:var(--tariff-line);background:var(--tariff-tint)}
-  .tariff-default-form[hidden]{display:none}
-  .tariff-card{border:1px solid var(--j-border);border-radius:16px;background:var(--j-surface);padding:15px;min-width:0;overflow:hidden;
-    transition:border-color .16s ease,box-shadow .16s ease}
-  .tariff-card[data-priced=true]{border-color:var(--tariff-line);background:linear-gradient(119deg,var(--tariff-tint),var(--j-surface) 78%)}
-  .tariff-card:focus-within{border-color:var(--tariff-line);box-shadow:0 0 0 2px color-mix(in srgb,var(--j-accent) 10%,transparent)}
-  .tariff-info{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px}
-  .tariff-identity{display:flex;align-items:center;gap:12px;min-width:0}
-  .tariff-icon{flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center;border-radius:11px;font-size:17px;
-    border:1px solid var(--j-border);background:var(--j-raised);color:var(--j-sub);line-height:1}
-  .tariff-card[data-priced=true] .tariff-icon{border-color:var(--tariff-line);background:var(--tariff-tint);color:var(--j-accent)}
-  .tariff-place{min-width:0;overflow-wrap:anywhere}
-  .tariff-place strong{display:block;font-size:14px;line-height:1.35;margin-bottom:3px}
-  .tariff-place small,.tariff-unset{font-size:12px;color:var(--j-sub)}
-  .tariff-current{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--j-accent);display:flex;align-items:baseline;gap:3px}
-  .tariff-current b{font-size:clamp(23px,3vw,30px);line-height:1;letter-spacing:-.045em}
-  .tariff-current small{font-size:11px;font-weight:600;color:var(--j-sub)}
-  .tariff-unset{padding:5px 8px;border:1px dashed var(--j-border);border-radius:999px;white-space:nowrap}
-  .tariff-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid var(--j-border)}
-  .tariff-actions[hidden]{display:none}
-  .tariff-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-  .tariff-input{display:flex;align-items:center;gap:8px;max-width:100%;min-width:0;color:var(--j-sub)}
-  .tariff-input input{width:min(115px,100%);min-width:0;text-align:right}
-  .tariff-card button{border-radius:10px;min-height:36px}
-  .tariff-card button.tariff-primary{color:var(--j-accent);border-color:var(--tariff-line,var(--j-accent));background:var(--tariff-tint,var(--j-raised))}
-  .tariff-card button.tariff-delete{color:var(--j-sub);border-color:transparent;background:transparent}
-  .tariff-card button.tariff-delete:is(:hover,:focus-visible){color:var(--j-ink);border-color:var(--j-border)}
-  @media(max-width:400px){
-    .tariff-heading{padding:15px}
-    .tariff-card{padding:12px}
-    .tariff-info,.tariff-identity{gap:8px}
-    .tariff-icon{flex-basis:32px;width:32px;height:32px;border-radius:9px;font-size:14px}
-  }
-  @media(max-width:600px){.tariff-default-form{grid-template-columns:1fr}}
-  @media(pointer:coarse){#favoriteTariffPane .tariff-default-field input{min-height:44px}}
-  @media(prefers-reduced-motion:reduce){.tariff-card{transition:none}}
-  .tariff-status{min-height:1.35em;margin:12px 0 0;color:var(--j-sub);overflow-wrap:anywhere}
+  #favoriteTariffPane .tariff-heading h3{margin:0 0 6px}#favoriteTariffPane .tariff-heading p{margin:0 0 14px}
+  .tariff-list{display:grid;gap:10px;margin-top:12px}.tariff-section-title{margin:24px 0 0;font-size:16px;font-weight:650;letter-spacing:-.02em}
+  .tariff-default-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.tariff-default-form[hidden],.tariff-actions[hidden]{display:none!important}
+  .tariff-default-field{display:grid;gap:8px;min-width:0;color:var(--j-sub);font-size:13.5px}.tariff-rate-name{display:flex;align-items:center;gap:8px}.tariff-rate-name strong{font-weight:600}.tariff-rate-mode{display:none}
+  .tariff-input{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;padding:0 16px 0 2px;border-radius:14px;background:color-mix(in srgb,var(--j-ink) 7%,transparent);border:1.5px solid transparent;color:var(--j-sub);white-space:nowrap;transition:border-color .2s}
+  .tariff-input:focus-within{border-color:var(--j-accent)}#favoriteTariffPane .tariff-input input{flex:1;width:110px;min-width:0;background:transparent!important;border:0!important;font-size:20px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .tariff-default-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.tariff-default-feedback{font-size:13.5px;color:var(--j-sub);overflow-wrap:anywhere}.tariff-default-save{margin-left:auto}
+  .tariff-card{min-width:0}.tariff-info{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px}.tariff-identity{display:flex;align-items:center;gap:12px;min-width:0}
+  .tariff-icon{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:14px;background:color-mix(in srgb,var(--j-gold) 15%,transparent)}
+  .tariff-place{min-width:0;overflow-wrap:anywhere}.tariff-place strong{display:block;font-size:15px;font-weight:650;line-height:1.35;margin-bottom:2px}.tariff-place small,.tariff-unset{font-size:13px;color:var(--j-sub)}
+  .tariff-current{display:flex;align-items:baseline;gap:3px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--j-ink)}.tariff-current b{font-size:26px;font-weight:600;line-height:1;letter-spacing:-.04em}.tariff-current small{font-size:13px;color:var(--j-sub)}
+  .tariff-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}.tariff-controls{display:flex;gap:8px}#favoriteTariffPane .tariff-delete{color:var(--j-red);background:var(--j-red-bg)}
+  .tariff-status{margin:12px 0 0;color:var(--j-sub);overflow-wrap:anywhere}.tariff-status:empty{display:none}
+  @media(max-width:600px){.tariff-default-form{gap:12px 10px}.tariff-actions .tariff-input{width:100%}#favoriteTariffPane .tariff-controls button{min-height:46px!important}}
 `;
 
 function element(tag, name, text) {
@@ -226,7 +174,8 @@ export function installChargeTariffs(card) {
     const name = favorite.location.name;
     place.append(element('strong', '', name), element('small', '', favorite.location.address));
     const identity = element('div', 'tariff-identity');
-    const icon = element('span', 'tariff-icon', '★');
+    const icon = element('span', 'tariff-icon');
+    icon.innerHTML = '<svg class="j-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.8L6.6 20l1-6-4.4-4.4 6.1-.9z"/></svg>';
     icon.setAttribute('aria-hidden', 'true');
     identity.append(icon, place);
     const current = element('div', price == null ? 'tariff-unset' : 'tariff-current');
@@ -285,8 +234,8 @@ export function installChargeTariffs(card) {
     }
 
     async function confirmRemoval(event) {
-      if (!confirm(`${name}의 고정 단가를 삭제할까요? 이미 기록에 적용된 단가는 보관돼요.`)) return;
       const control = event.currentTarget;
+      if (!await card.ask(`${name}의 고정 단가를 삭제할까요? 이미 기록에 적용된 단가는 보관돼요.`)) return;
       control.disabled = true;
       try { await update(null); } finally { control.disabled = false; }
     }

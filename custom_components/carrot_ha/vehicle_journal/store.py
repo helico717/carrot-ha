@@ -503,8 +503,11 @@ class Journal:
                 if price:row['unit_price']=price
             from .automatic_locations import diagnostics
             diagnostics(db,self.vehicle,records)
+            from .charge_rate import cost_by_day
+            rate_costs=cost_by_day(db,self.vehicle,self.time_zone,start,end)
+        for row in daily:row['charge_rate_krw']=rate_costs.get(row['day'])
         totals={key:sum(r[key] for r in daily if r[key] is not None) if any(r[key] is not None for r in daily) else None
-                for key in (*METRICS,'charge_actual_krw','charge_estimated_krw','charge_effective_krw','slow_count','fast_count','unknown_count')}
+                for key in (*METRICS,'charge_actual_krw','charge_estimated_krw','charge_effective_krw','charge_rate_krw','slow_count','fast_count','unknown_count')}
         totals['efficiency_km_kwh']=totals['energy_distance_km']/totals['drive_energy_kwh'] if totals['drive_energy_kwh'] else None
         totals['energy_coverage_percent']=100*totals['energy_distance_km']/totals['distance_km'] if totals['distance_km'] and totals['energy_distance_km'] is not None else None
         cats={}

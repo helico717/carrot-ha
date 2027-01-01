@@ -1,3 +1,16 @@
+## 2027-01-01 — vehicle-journal: 화면 전면 개편, 자정을 넘긴 충전 단가 수정
+
+- 이유: 사용자가 현재 구조와 요체 문장을 유지하면서 창·메뉴·로딩까지 겉모습 전체를 바꾸도록 요청. 프리뷰에서 팝업 전체를 확인한 뒤 적용을 승인.
+- 화면: 새 모듈 `carrot-journal-skin.js`를 추가하고 `carrot-vehicle-journal.js`, `carrot-journal-design.js`, `carrot-charge-tariffs.js`, `carrot-journal-panel.js`, `carrot-journal-panel-runtime.js`에 연결. 밝은·어두운 화면(HA 테마), 기기 폭별 배열, 폰 하단 바와 구분된 `+ 기록` 버튼, 아래에서 올라오는 창, 날짜·시각·선택 메뉴, 확인창, 전환 애니메이션, 불러오는 중 표시.
+- 최근 기록은 상세 기록과 같은 내용으로 나열. 누적거리 기준 설명과 하단 기록 개수 문구 제거. 지출 분류 색 변경(`AGENTS.md`).
+- 입력: 금액·누적거리·단가는 숫자 키패드, 충전량·주유량·거리는 소수점 키패드. 구간 거리 칸은 소수점 키패드로 수정. 숫자 칸의 글자 입력은 걸러냄. 사진 안내의 최대 장수를 실제 제한과 맞춤. 확인창 버튼을 실제 동작(삭제·제거·빼기·저장)으로 표시.
+- 충전 단가: 자정을 넘긴 충전은 금액이 회계일 하루에, 충전량은 이틀에 나뉘어 일별 단가가 지나치게 높거나 비었음. 새 `vehicle_journal/charge_rate.py`가 충전량에 맞춰 금액을 날짜별로 나눈 `charge_rate_krw`를 제공(`store.py`). 단가 표시에만 사용하며 지출 합계·저장된 기록·DB 구조는 바뀌지 않음.
+- 예전 화면: `*-classic.js` 4개로 보존. 주소 끝에 `?design=classic`을 붙이면 열림.
+- 시험: `test_charge_across_midnight_keeps_unit_price_on_both_days_and_across_months`, `tests/journal-classic.test.mjs` 추가. 문구가 바뀐 `record-edit-layout.cjs`, `vehicle-management.cjs` 기대값 수정.
+- 검증: 차계부 Python 164건, 저장소 Python 532건, `tests/*.test.mjs`의 실패 목록이 수정 전과 같음(기존 Windows 환경 실패 포함). 스키마 검증 통과. 실제 기록 사본으로 전기차·내연차, 밝은·어두운 화면, 폰·PC에서 팝업 48~49장면 확인. 작성 중 내용이 갱신 뒤에도 유지되고 새 버전 적용이 막히는 것, 예전 화면이 열리는 것을 제품 파일로 확인. 실제 기록에서 2026-12-04 단가 2,668원/kWh → 335원/kWh.
+- 미확인: 실제 폰의 키패드, 실제 카카오 지도, 차량 가져오기 미리보기 창. Playwright가 없어 `.cjs` 브라우저 시험은 실행하지 않음.
+- 배포: 커밋·푸시 후 HA에 직접 반영(결과는 다음 기록). 충전 단가는 HA 재시작 후 적용. 릴리즈 없음.
+
 ## 2026-12-31 — vehicle-journal: 주소 찾기 단계를 따로 나눔 (차계부 동작은 그대로)
 
 - 이유: 대시보드 주차 주소가 차계부용 300m 검사에 걸려 표시되지 않음.
