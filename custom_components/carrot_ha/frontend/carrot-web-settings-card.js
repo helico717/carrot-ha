@@ -2,6 +2,10 @@
 // confirmation stay in CarrotParamsCard; this file only translates to the page's own format.
 import CarrotParamsCard from './carrot-parameter-tuning-card.js';
 
+const moduleVersion = new URL(import.meta.url).searchParams.get('v');
+const versioned = address => address + (moduleVersion ? (address.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(moduleVersion) : '');
+const {enablePull} = await import(versioned('./carrot-pull-refresh.js'));
+
 const three = (ko, en, zh) => ({ko: ko || en || '', en: en || ko || '', zh: zh || en || ko || ''});
 // Without the type: the car's confirmation can come back as text for a number.
 export const versionOf = value => 'ha:' + value;
@@ -48,7 +52,14 @@ export function toCarrotWebSnapshot(data) {
 }
 
 export default class CarrotWebSettingsCard extends CarrotParamsCard {
-  connectedCallback() { super.connectedCallback(); this._waiters ||= []; }
+  connectedCallback() {
+    super.connectedCallback(); this._waiters ||= [];
+    this._pullOff?.(); this._pullOff = enablePull(this);
+    const frame = this.shadowRoot.getElementById('carrotSettingsFrame'); if (frame) this._pullOff.frame(frame);
+  }
+  disconnectedCallback() { super.disconnectedCallback(); this._pullOff?.(); this._pullOff = null; }
+  // A change that waits for the car keeps its result on this screen.
+  pullBlocked() { return this._pending.size > 0 || this._sending.size > 0; }
 
   _sendSnapshotToIframe() { for (const wake of (this._waiters || []).splice(0)) wake(); }
 
@@ -111,8 +122,9 @@ export default class CarrotWebSettingsCard extends CarrotParamsCard {
     frame.title = '차량 파라미터 설정';
     frame.carrotHost = {snapshot: () => this._pageSnapshot(), save: request => this._pageSave(request),
       theme: dark ? 'dark' : 'light', locale: /^en/.test(this._hass?.locale?.language || this._hass?.language || 'ko') ? 'en' : 'ko'};
-    frame.src = '/carrot_ha_static/carrot_web_modern/index.html?page=settings';
+    frame.src = versioned('/carrot_ha_static/carrot_web_modern/index.html?page=settings');
     this.shadowRoot.querySelector('.iframe-container').append(frame);
+    this._pullOff?.frame(frame);
     this._bindEvents();
     this._renderSyncStatus();
     this._updateViewportHeight();

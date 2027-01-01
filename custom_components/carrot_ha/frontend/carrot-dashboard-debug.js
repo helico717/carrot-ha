@@ -8,6 +8,7 @@ const dependencyURL = name => {
 };
 const {DEFAULT_SOC_CAPACITY_KWH, mergeConsecutiveTrips} = await import(dependencyURL('./carrot-trip-days.js'));
 const { CarrotCamera360Modal } = await import(dependencyURL('./carrot-camera-360.js'));
+const {enablePull} = await import(dependencyURL('./carrot-pull-refresh.js'));
 const {default: KoreanDashboard} = await import(dependencyURL('./carrot-dashboard-ko.js'));
 const {default: EnglishDashboard} = await import(dependencyURL('./carrot-dashboard-en.js'));
 
@@ -448,11 +449,13 @@ export default class CarrotDebugDashboard extends HTMLElement {
       this.state.theme = this.getEffectiveTheme('auto');
     }
     this.render();
+    this._pullOff?.();this._pullOff=enablePull(this);
     clearInterval(this.freshnessTimer);
     this.freshnessTimer=setInterval(()=>this.applyDebugTelemetry(),30000);
   }
 
   disconnectedCallback(){
+    this._pullOff?.();this._pullOff=null;
     clearInterval(this.freshnessTimer);
     clearInterval(this._simMonitor);
     this.stop3dSimulation?.();

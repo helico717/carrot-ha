@@ -1,5 +1,9 @@
 // Drive logs in an HA card: the log page of Modern Carrot Web, with its own player and HUD, over the drive replays HA keeps.
 
+const moduleVersion = new URL(import.meta.url).searchParams.get('v');
+const versioned = address => address + (moduleVersion ? (address.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(moduleVersion) : '');
+const {enablePull} = await import(versioned('./carrot-pull-refresh.js'));
+
 const API = 'carrot_ha/v1/';
 const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 const CSS = `
@@ -59,10 +63,15 @@ export default class CarrotWebLogsCard extends HTMLElement {
   getGridOptions() { return {columns: 36, rows: 'auto', min_columns: 6}; }
   connectedCallback() {
     document.addEventListener('visibilitychange', this._visible);
-    this._render(); this._connect();
+    this._render();
+    this._pullOff?.(); this._pullOff = enablePull(this); if (this.$('iframe')) this._pullOff.frame(this.$('iframe'));
+    this._connect();
     this._timer = setInterval(() => { if (!document.hidden) this._connect(); }, 5 * 60 * 1000);
   }
+  // A switch on its way to the car finishes first.
+  pullBlocked() { return !!this._switching; }
   disconnectedCallback() {
+    this._pullOff?.(); this._pullOff = null;
     document.removeEventListener('visibilitychange', this._visible); clearInterval(this._timer);
     this._run++; this.$('dialog')?.close();
   }
@@ -118,8 +127,9 @@ export default class CarrotWebLogsCard extends HTMLElement {
       theme: this._dark ? 'dark' : 'light',
       locale: /^en/.test(this._hass.locale?.language || this._hass.language || 'ko') ? 'en' : 'ko',
     };
-    frame.src = '/carrot_ha_static/carrot_web_modern/index.html?page=logs';
+    frame.src = versioned('/carrot_ha_static/carrot_web_modern/index.html?page=logs');
     this.$('#page').append(frame);
+    this._pullOff?.frame(frame);
   }
 
   async _load() {

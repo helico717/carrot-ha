@@ -49,7 +49,7 @@ export function simulatorMarkup() {
   <div class="btn-group"><button data-sim="reset">시점 초기화</button><label><input id="simFree" type="checkbox">자유시점</label><span id="simView">뷰어 대기</span></div>
   <div class="btn-group" style="flex-wrap:wrap">${SCENARIOS.map(s=>`<button data-scenario="${s.id}">${s.label}</button>`).join('')}</div>
   <div class="btn-group"><button data-sim="play">전체 순회 재생</button><button data-sim="stop">중지</button></div>
-  <p id="simProgress" role="status">각 단계 1.8초 이상 · 시점 안정화 후 검증</p><details open><summary id="simSummary">검증 대기</summary><ol id="simResults"></ol></details></div>`;
+  <p id="simProgress" role="status">각 단계 1.8초 이상 · 시점 안정화 후 검증</p><details open data-pull-ok><summary id="simSummary">검증 대기</summary><ol id="simResults"></ol></details></div>`;
 }
 export function installSimulator(host) {
   host.sim3d ||= {speed:42,lowBeam:false,expired:false,enabled:true,missing:false,openpilot:false};

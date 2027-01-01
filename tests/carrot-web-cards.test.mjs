@@ -8,7 +8,8 @@ globalThis.window ||= globalThis;
 window.customCards ||= [];
 const FRONTEND = new URL('../custom_components/carrot_ha/frontend/', import.meta.url);
 const source = readFileSync(new URL('carrot-web-settings-card.js', FRONTEND), 'utf8')
-  .replace(/import CarrotParamsCard from [^\n]+/, 'const CarrotParamsCard = class {};');
+  .replace(/import CarrotParamsCard from [^\n]+/, 'const CarrotParamsCard = class {};')
+  .replace(/const \{enablePull\} = await import\([^\n]+/, 'const enablePull = () => Object.assign(() => {}, {frame() {}});');
 const {default: Card, toCarrotWebSnapshot, versionOf} = await import('data:text/javascript,' + encodeURIComponent(source));
 
 const item = (name, extra = {}) => ({name, title: name + ' 제목', descr: '설명', default: 0, min: 0, max: 10, ...extra});

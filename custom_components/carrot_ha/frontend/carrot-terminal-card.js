@@ -81,9 +81,22 @@ class CarrotTerminalCard extends HTMLElement {
     this._render();
     this._resubscribe();
     document.addEventListener('visibilitychange', this._gitVisibility);
+    import('/carrot_ha_static/carrot-pull-refresh.js').then(({enablePull}) => {
+      if (!this.isConnected) return;
+      this._pullOff?.();
+      this._pullOff = enablePull(this);
+    }).catch(() => {});
+  }
+
+  // Reloading would cut a command that is still running on the car.
+  pullBlocked() {
+    if (this._active) this._setMessage('연결을 해제한 뒤 새로고침할 수 있습니다.');
+    return this._active;
   }
 
   disconnectedCallback() {
+    this._pullOff?.();
+    this._pullOff = null;
     document.removeEventListener('visibilitychange', this._gitVisibility);
     clearTimeout(this._gitTimer);
     this._gitRequest++;
