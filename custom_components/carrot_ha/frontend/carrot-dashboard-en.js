@@ -351,7 +351,7 @@ class CarrotDashboard extends HTMLElement {
         }),
         ()=>this._hass.callApi('GET',`carrot_ha/v1/history/${id}?kind=charge&limit=100&offset=0`).then(chargesRes=>{
           if(costEpoch===(this._chargeCostEpoch||0)){
-            this.charges=chargesRes.charge_costs_grouped?chargesRes.events:mergeConsecutiveCharges(chargesRes.events);
+            this._chargesLoaded=true;this.charges=chargesRes.charge_costs_grouped?chargesRes.events:mergeConsecutiveCharges(chargesRes.events);
             publish();
           }
         })
@@ -359,6 +359,18 @@ class CarrotDashboard extends HTMLElement {
     }catch(e){this.error=formatApiError(e,'en');}
     finally{this._initialDataSettled=true;this.busy=false;if(this.removeAttribute)this.removeAttribute('data-loading');this.render();}
   }
+  // What to say where a value is missing: still on its way, could not be fetched, or really empty.
+  // A value the vehicle has not reported yet must never read as a fact such as "locked" or "no trips".
+  loadState(kind){
+    const have=kind==='vehicle'?Object.keys(this.v||{}).some(k=>k!=='battery_history'&&k!=='charge_cost_totals')
+      :kind==='battery'?Boolean(this.v?.battery_history):kind==='trips'?Boolean(this._tripsLoaded||this.trips?.length):Boolean(this._chargesLoaded||this.charges?.length);
+    if(have)return 'ready';
+    if(this.busy||(kind==='vehicle'&&this.liveBusy))return 'wait';
+    return this._initialDataSettled?'failed':'ready';
+  }
+  orLoading(kind,text){const state=this.loadState(kind);return state==='wait'?'Loading':state==='failed'?'Could not load':text;}
+  // Same cell, but with the loading text in place of a figure that has not arrived.
+  cellOf(kind,label,...rest){const state=this.loadState(kind);return state==='ready'?cell(label,...rest):cell(label,state==='wait'?'Loading':'—','','',state==='wait'?'is-wait':'');}
   // The trip list is the regular seven-day load plus the older week once that has been opened.
   applyTrips(){
     const selectedStart=this.selected!==null?this.trips[this.selected]?.data?.started_at:null;
@@ -396,7 +408,7 @@ class CarrotDashboard extends HTMLElement {
     this._miniMapHolders?.clear();this.miniMaps=[];
     for(const map of maps){try{map.remove();}catch(e){console.warn("Carrot HA: map cleanup failed",e);}}
   }
-  render(){const snapRoot=this.shadowRoot;if(snapRoot)this._numSnap={tab:this.tab,vals:[...snapRoot.querySelectorAll('.o-strip .o-cell>strong')].map(n=>n.firstChild?.nodeType===3?n.firstChild.nodeValue:null)};const toTop=this._renderedTab!==undefined&&this._renderedTab!==this.tab;this._renderedTab=this.tab;const out=preserveView(this,()=>this.renderContent(),{toTop});bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}if(this.tab==='trips')this.mountReplay();this.animateAfterRender();return out;}
+  render(){const snapRoot=this.shadowRoot;if(snapRoot)this._numSnap={tab:this.tab,vals:[...snapRoot.querySelectorAll('.o-soc>b, .o-strip .o-cell>strong')].map(n=>n.firstChild?.nodeType===3?n.firstChild.nodeValue:null),words:[...snapRoot.querySelectorAll('.o-soc>b, .o-strip .o-cell>strong')].map(n=>n.textContent)};const toTop=this._renderedTab!==undefined&&this._renderedTab!==this.tab;this._renderedTab=this.tab;const out=preserveView(this,()=>this.renderContent(),{toTop});bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}if(this.tab==='trips')this.mountReplay();this.animateAfterRender();return out;}
   // Play buttons in the trip list; the replay itself is a page of its own.
   async mountReplay(){
     try{
@@ -608,14 +620,14 @@ class CarrotDashboard extends HTMLElement {
       if(!isDriving)this.ensureParkingAddress(v);
       const lat=isDriving?(v.latitude??v.parking_latitude):v.parking_latitude;
       const lng=isDriving?(v.longitude??v.parking_longitude):v.parking_longitude;
-      const timeStr=isDriving?`Live update ${time(v.measured_at, this._hass?.config?.time_zone)}`:`Recorded ${time(v.parking_at, this._hass?.config?.time_zone)}`;
-      const chipHtml=isDriving
+      const timeStr=this.loadState('vehicle')!=='ready'?this.orLoading('vehicle',''):isDriving?`Live update ${time(v.measured_at, this._hass?.config?.time_zone)}`:`Recorded ${time(v.parking_at, this._hass?.config?.time_zone)}`;
+      const chipHtml=this.loadState('vehicle')!=='ready'?'':isDriving
         ?`<span class="o-chip drive"><i></i>Driving (live)</span>`
         :`<span class="o-chip"><i></i>Parked${parkDur&&parkDur!=='—'?` · ${esc(parkDur)} ago`:''}</span>`;
       const captionSub=isDriving
         ?'Live vehicle location'
         :v.parking_estimated?`Estimated parking · Last GPS fix (GPS measured ${time(v.parking_gps_at, this._hass?.config?.time_zone)})`:'';
-      return `<section class="o-loc"><div class="map"></div><div class="o-loc-over">${chipHtml}${isDriving?'<h2>Vehicle location</h2>':`<h2 class="o-loc-addr" title="${esc(this.parkingAddress(v))}">${esc(this.parkingAddress(v)||'Parking location')}</h2>`}<p>${timeStr}</p></div><div class="o-loc-foot">${lat==null?'<b>Waiting for location</b>':isDriving?`<b>${n(lat,5)}, ${n(lng,5)}</b>`:''}<span class="o-loc-me" data-me-distance>${esc(this._meDistance||'')}</span>${captionSub?`<span>${esc(captionSub)}</span>`:''}</div>${isDriving?'':this.memoBlockHtml(v)}</section>`;
+      return `<section class="o-loc"><div class="map"></div><div class="o-loc-over">${chipHtml}${isDriving?'<h2>Vehicle location</h2>':`<h2 class="o-loc-addr" title="${esc(this.parkingAddress(v))}">${esc(this.parkingAddress(v)||'Parking location')}</h2>`}<p>${timeStr}</p></div><div class="o-loc-foot">${lat==null&&this.loadState('vehicle')!=='ready'?'':lat==null?'<b>'+this.orLoading('vehicle','Waiting for location')+'</b>':isDriving?`<b>${n(lat,5)}, ${n(lng,5)}</b>`:''}<span class="o-loc-me" data-me-distance>${esc(this._meDistance||'')}</span>${captionSub?`<span>${esc(captionSub)}</span>`:''}</div>${isDriving?'':this.memoBlockHtml(v)}</section>`;
     }
     if(this.tab==='vehicle')return this.vehicleStatusView(v);
     if(this.tab==='charge'){
@@ -643,7 +655,7 @@ class CarrotDashboard extends HTMLElement {
         if (totalKwh == null) totalKwh = hasCharges ? Math.round((sSum + fSum) * 10) / 10 : 0.0;
       }
       const splitTotal=(slowKwh||0)+(fastKwh||0);const slowPct=splitTotal>0?(slowKwh||0)/splitTotal*100:0;
-      return `<div class="o-charge-grid">${this.batteryHistory()}${this.chargeHistory()}</div><section class="o-strip o-mini">${cell('Charged this month',n(totalKwh),'kWh')}${cell('Cost this month',n(costKrw,0),'KRW')}${cell('Slow charging',n(slowKwh),'kWh')}${cell('Fast charging',n(fastKwh),'kWh')}</section>`;
+      return `<div class="o-charge-grid">${this.batteryHistory()}${this.chargeHistory()}</div><section class="o-strip o-mini">${this.cellOf('vehicle','Charged this month',n(totalKwh),'kWh')}${this.cellOf(v.charge_cost_totals?'vehicle':'battery','Cost this month',n(costKrw,0),'KRW')}${this.cellOf('vehicle','Slow charging',n(slowKwh),'kWh')}${this.cellOf('vehicle','Fast charging',n(fastKwh),'kWh')}</section>`;
     }
     const isSpecificTrip=isTrip&&this.selected!==null&&Boolean(this.trips[this.selected]);
     const curTrip=isSpecificTrip?(this.trips[this.selected]?.data||{}):{};
@@ -684,7 +696,7 @@ class CarrotDashboard extends HTMLElement {
         let effVal=dayAvgEff!=null?n(dayAvgEff,1):'—';
         const spdVal=dayAvgSpeed!=null?n(dayAvgSpeed,0):'—';
 
-        tiles=cell('Distance',distVal,'km')+cell('Duration',durVal)+cell('Avg efficiency',effVal,'km/kWh',distWithEnergyM < totalDistM ? 'Measured trips only' : '')+cell('Avg speed',spdVal,'km/h');
+        tiles=this.cellOf('trips','Distance',distVal,'km')+this.cellOf('trips','Duration',durVal)+this.cellOf('trips','Avg efficiency',effVal,'km/kWh',distWithEnergyM < totalDistM ? 'Measured trips only' : '')+this.cellOf('trips','Avg speed',spdVal,'km/h');
       }
     }else{
       tiles=cell('Battery level',n(socDisplay(v.soc_percent),0),'%',`${n(v.battery_kwh)} / ${n(v.soc_capacity_kwh)} kWh`)+cell('Odometer',n(v.odometer_km,0),'km',v.stale?'Last measured':'Vehicle display')+cell('Distance this month',n(v.month_distance_km),'km',`${n(v.month_trip_count,0)} trips`)+cell('Charging power',n(v.charge_power_kw??(v.charge_power_w==null?null:v.charge_power_w/1000),v.charge_mode==='dc_charging'?0:1),'kW',v.charging?'Vehicle CAN reading':'Based on observations');
@@ -694,7 +706,7 @@ class CarrotDashboard extends HTMLElement {
       ?(isSpecificTrip?'Trip details':(this.tripDay?`${dayTitle(this.tripDay)} trip summary`:'Trip summary'))
       :'Parking location';
     const panelTime=isTrip
-      ?(isSpecificTrip?time(curTrip.started_at):(dayTrips.length?`${dayTrips.length} trips total`:'No records'))
+      ?(isSpecificTrip?time(curTrip.started_at):(dayTrips.length?`${dayTrips.length} trips total`:this.orLoading('trips','No records')))
       :time(v.parking_at);
 
     const estimates=isTrip?(isSpecificTrip?[curTrip]:dayTrips).flatMap(t=>this.estimatedStarts(t)):[];
@@ -705,7 +717,7 @@ class CarrotDashboard extends HTMLElement {
     const routeCaption=isTrip
       ?(isSpecificTrip
           ?`<div class="sub"><span class="legend-dot start"></span>Start · <span class="legend-dot end"></span>Arrival · <span class="legend-dot both"></span>Same location${estNote}</div>`
-          :`<div class="sub">${dayTrips.length?'<span class="legend-dot start"></span>Start · <span class="legend-dot end"></span>Arrival · <span class="legend-dot both"></span>Same location'+estNote:'No trips recorded for this date'}</div>`
+          :`<div class="sub">${dayTrips.length?'<span class="legend-dot start"></span>Start · <span class="legend-dot end"></span>Arrival · <span class="legend-dot both"></span>Same location'+estNote:this.loadState('trips')==='ready'?'No trips recorded for this date':''}</div>`
         )
       :`<b>${v.parking_latitude!=null?`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`:'Waiting for location'}</b><div class="sub">Last parking location or trip destination</div>`;
 
@@ -747,7 +759,7 @@ class CarrotDashboard extends HTMLElement {
     const selected=days.find(d=>d.key===this.chargeDay);
     const labels=d=>d.date.toLocaleDateString('en-US',{day:'numeric',weekday:'short',timeZone:'UTC'});
     const wd = d => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.date.getUTCDay()];
-    const daysHtml = days.map(d => `<button type="button" class="o-day charge-day" data-charge-day="${d.key}" aria-pressed="${d.key===this.chargeDay}" aria-label="${d.key}, ${d.indices.length} charges"><small>${d.today?'Today':wd(d)}</small><b>${d.date.getUTCDate()}</b><span>${d.indices.length}</span>${d.today?'<em>Today</em>':''}</button>`).join('');
+    const daysHtml = days.map(d => `<button type="button" class="o-day charge-day" data-charge-day="${d.key}" aria-pressed="${d.key===this.chargeDay}" aria-label="${d.key}, ${d.indices.length} charges"><small>${d.today?'Today':wd(d)}</small><b>${d.date.getUTCDate()}</b><span>${this.loadState('charges')==='ready'?d.indices.length:'—'}</span>${d.today?'<em>Today</em>':''}</button>`).join('');
     // Newest charge first: the most recent session sits at the top of the day.
     const chargeStart=i=>{const e=this.charges[i],ed=e?.data||e||{};const t=new Date(ed.started_at||ed.ended_at||e?.observed_at||0).getTime();return Number.isFinite(t)?t:0;};
     const rows = selected ? (selected.indices.length ? [...selected.indices].sort((a,b)=>chargeStart(b)-chargeStart(a)||b-a).map(i => { const e=this.charges[i],ed=e?.data||e||{};
@@ -756,8 +768,8 @@ class CarrotDashboard extends HTMLElement {
       const socText = startSoc!=null&&endSoc!=null?`${startSoc}% → ${endSoc}% (+${chargedSoc!=null?chargedSoc:endSoc-startSoc}%)`:(chargedSoc!=null?`+${chargedSoc}%${isRetro?' (retro estimate)':''}`:'');
       const socStat = startSoc!=null&&endSoc!=null?`<span class="o-rc-stat" title="${startSoc}% → ${endSoc}% (+${chargedSoc!=null?chargedSoc:endSoc-startSoc}%)">${tripBatteryIcon(endSoc)}<b>${startSoc} → ${endSoc}%</b></span>`:(chargedSoc!=null?`<span class="o-rc-stat" title="retro estimate">${tripBatteryIcon(null)}<b>+${chargedSoc}%</b></span>`:'');
       return `<div class="o-charge-row row charge-row o-crow${ed.actual_cost_krw==null?' is-auto':''}" data-charge-record="${i}" tabindex="0" title="${esc(timeRangeStr.replace(/<[^>]+>/g,''))}"><button class="charge-delete-action" data-charge-delete="${i}" hidden>Delete</button><span class="o-cicon ${fast?'fast':''}">${boltSvgFor(fast)}</span><div class="o-cmain">${ed.location?.name?`<b class="charge-loc-title">${esc(ed.location.name)}</b>`:`<b class="charge-date">${timeRangeStr}</b>`}<div class="o-crow-meta"><span class="o-speed ${fast?'fast':''}">${fast?'Fast':'Slow'}</span><span class="o-rc-stat">${TRIP_IC_CLOCK}<b>${esc(durText.replace(/ elapsed$/,''))}</b></span>${socStat}<span class="o-crow-auto">Auto</span>${ed.gap_corrected?`<span class="o-badge">Gap corrected ${n(ed.corrected_energy_kwh,2)} kWh</span>`:''}${ed.merged?`<span class="o-badge">${ed.merge_count} merged</span>`:''}</div></div><div class="o-crow-val"><b class="o-crow-cost${ed.actual_cost_krw==null?' est':''}">₩${n(cost,0)}</b><b class="o-crow-kwh" title="${ed.merged?(ed.merge_parts||[]).map(p=>`${n(p.energy_kwh,1)} kWh`).join(' + '):''}">${n(displayKwh,2)}<small>kWh</small></b><span>₩${n(unitPrice,0)}/kWh</span></div><details class="charge-menu"><summary aria-label="Charge record menu"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></summary><div class="o-cmenu">${ed.payment_id?`<button data-charge-payment="${i}" type="button">${ed.actual_cost_krw!=null?'Edit':'Enter amount'}</button>`:''}<button data-charge-menu-delete="${i}" type="button">Delete</button></div></details></div>`;
-    }).join('') : '<div class="empty">No charges recorded.</div>') : '';
-    return `<section class="o-panel o-charges charge-history"><div class="o-panel-head"><h2>Charging records</h2>${selected?`<span>${dayTitle(selected.key)} · ${selected.indices.length} charges</span>`:''}</div><div class="o-days">${daysHtml}</div>${selected?`<div class="o-list scroll">${rows}</div>`:'<div class="empty">Select a date to see its charging records.</div>'}</section>`;
+    }).join('') : `<div class="empty">${this.orLoading('charges','No charges recorded.')}</div>`) : '';
+    return `<section class="o-panel o-charges charge-history"><div class="o-panel-head"><h2>Charging records</h2>${selected&&this.loadState('charges')==='ready'?`<span>${dayTitle(selected.key)} · ${selected.indices.length} charges</span>`:''}</div><div class="o-days">${daysHtml}</div>${selected?`<div class="o-list scroll">${rows}</div>`:'<div class="empty">Select a date to see its charging records.</div>'}</section>`;
   }
   // Desktop: the trip list ends where the map card ends; the rest fades out behind an expand button.
   // Narrow (one column): the first four trips show. Expanded: everything shows and the map grows with it.
@@ -783,7 +795,7 @@ class CarrotDashboard extends HTMLElement {
     const v = this.v || {};
     const currentTz = this._hass?.config?.time_zone;
     const days = this.tripWeekDays(), mmdd = d => d.key.slice(5).replace('-', '/');
-    const waiting = this.tripWeek > 0 && !this._older;
+    const older = this.tripWeek > 0 && !this._older, waiting = older || this.loadState('trips') !== 'ready';
     if (this.tripDay && !days.some(d => d.key === this.tripDay)) {
       this.tripDay = null;
     }
@@ -833,7 +845,7 @@ class CarrotDashboard extends HTMLElement {
 
     let cardsHtml = '';
     if (visibleIndices.length === 0) {
-      cardsHtml = `<div class="empty">${waiting ? (this._olderError ? 'The earlier 7 days could not be loaded. Trying again within a minute.' : 'Loading the earlier 7 days.') : 'No trips recorded.'}</div>`;
+      cardsHtml = `<div class="empty">${older ? (this._olderError ? 'The earlier 7 days could not be loaded. Trying again within a minute.' : 'Loading the earlier 7 days.') : this.orLoading('trips','No trips recorded.')}</div>`;
     } else {
       cardsHtml = visibleIndices.map(i => {
         const e = this.trips[i];
@@ -913,7 +925,7 @@ class CarrotDashboard extends HTMLElement {
       : Math.round(sessionKwh * sessionUnitPrice);
     const sessionCostSub = `+${n(sessionKwh, 1)} kWh (est.)`;
 
-    const lockCell=(()=>{const hint=isLocked?'All doors closed and locked':(!openDoors.length?'Door open':openDoors.length===1?`${openDoors[0]} open`:`${openDoors[0]} and ${openDoors.length-1} more open`);
+    const lockCell=this.loadState('vehicle')!=='ready'?this.cellOf('vehicle','Vehicle lock'):(()=>{const hint=isLocked?'All doors closed and locked':(!openDoors.length?'Door open':openDoors.length===1?`${openDoors[0]} open`:`${openDoors[0]} and ${openDoors.length-1} more open`);
       return `<div class="o-cell o-lock ${isLocked?'is-locked':'is-open'}"><span class="o-label">Vehicle lock</span><strong><ha-icon icon="${isLocked?'mdi:lock':'mdi:lock-open-variant'}"></ha-icon>${isLocked?'Locked':'Unlocked'}</strong><span class="o-hint">${hint}</span></div>`;})();
     const tMin=-5,tMax=50,bt=Number.isFinite(v.battery_temperature_c)?v.battery_temperature_c:null;
     const tPos=t=>Math.max(0,Math.min(100,(t-tMin)/(tMax-tMin)*100));
@@ -921,7 +933,7 @@ class CarrotDashboard extends HTMLElement {
     const tempCell=`<div class="o-cell o-temp-cell"><span class="o-label">Battery temperature</span><strong>${bt==null?'—':esc(n(bt,1))}<small>°C</small></strong><div class="o-temp-gauge" role="img" aria-label="Battery temperature ${bt==null?'no data':n(bt,1)+'°C'} (−5 ~ 50°C)"><div class="o-temp-track">${bt==null?'':`<b class="o-temp-dot" style="left:${tPos(bt)}%"></b>`}</div><div class="o-temp-scale"><span>−5</span><span>50°C</span></div></div><span class="o-hint">Temperature ${ctText?`<em class="o-ct ${esc(ctStatus)}">${ctText}</em>`:'—'}</span></div>`;
     const cells = charging
       ? lockCell + tempCell + cell('Real-time Charge Cost', n(sessionCost, 0), 'KRW', sessionCostSub) + cell('Charged this month', n(v.month_charge_kwh), 'kWh')
-      : lockCell + cell('Odometer', n(v.odometer_km, 0), 'km') + cell('Charged this month', n(v.month_charge_kwh), 'kWh') + cell('Charging cost this month', n(v.charge_cost_totals?.effective_cost_krw ?? v.month_charge_cost, 0), 'KRW', chargeCostLabel(v.charge_cost_totals,true));
+      : lockCell + this.cellOf('vehicle','Odometer', n(v.odometer_km, 0), 'km') + this.cellOf('vehicle','Charged this month', n(v.month_charge_kwh), 'kWh') + this.cellOf('vehicle','Charging cost this month', n(v.charge_cost_totals?.effective_cost_krw ?? v.month_charge_cost, 0), 'KRW', chargeCostLabel(v.charge_cost_totals,true));
     const rangeSource = [v.range_km, v.estimated_range_km].find(x => typeof x === 'number' && Number.isFinite(x));
     const rangeKm = rangeSource ?? null;
     const rangeText = rangeKm != null ? `${rangeKm} km` : '—';
@@ -976,8 +988,8 @@ class CarrotDashboard extends HTMLElement {
       +`<div class="o-hero-car">${this.vehicleImage()}</div>`
       +(condBottom?'':`<div class="o-cond mini-condition">${this.auxBatterySpan(v)}${cameraConditionSlotHtml}</div>`)+`</section>`
       +`<section class="o-strip">${cells}</section>`
-      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>Parking location</span>${v.parking_latitude==null?'<b>Waiting for location</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' parked'}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · add a Kakao API key in settings to show the address':''}</small></div>${this.memoTileHtml(v)}<span class="o-go">${arrowSvg}</span></button>`
-      +`<button class="o-tile shortcut" data-tab="trips"><div class="mini-map trip-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-path"></ha-icon>Recent trip</span><b>${latest?n(latest.distance_m==null?null:latest.distance_m/1000,2)+' km':'No records'}</b><small>${latest?shortDuration(latest.duration_s):'Waiting for a new trip'}</small></div><span class="o-go">${arrowSvg}</span></button></div>`
+      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>Parking location</span>${v.parking_latitude==null?'<b>'+this.orLoading('vehicle','Waiting for location')+'</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' parked'}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · add a Kakao API key in settings to show the address':''}</small></div>${this.memoTileHtml(v)}<span class="o-go">${arrowSvg}</span></button>`
+      +`<button class="o-tile shortcut" data-tab="trips"><div class="mini-map trip-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-path"></ha-icon>Recent trip</span><b>${latest?n(latest.distance_m==null?null:latest.distance_m/1000,2)+' km':this.orLoading('trips','No records')}</b><small>${this.loadState('trips')!=='ready'?'':latest?shortDuration(latest.duration_s):'Waiting for a new trip'}</small></div><span class="o-go">${arrowSvg}</span></button></div>`
       +(condBottom?`<section class="o-cond o-cond-bottom mini-condition">${this.auxBatterySpan(v).replace('>Battery <b','>12V battery <b')}${cameraConditionSlotHtml}</section>`:'')+`</div>`;
   }
   // Vehicle colour picker: the same node is re-attached on every render so a refresh does not close it.
@@ -1177,8 +1189,10 @@ class CarrotDashboard extends HTMLElement {
   // Numbers that changed since the last render roll from the old value to the new one (unchanged ones stay still).
   tweenChangedNumbers(){
     const snap=this._numSnap;if(!snap||snap.tab!==this.tab)return;
-    [...this.shadowRoot.querySelectorAll('.o-strip .o-cell>strong')].forEach((node,i)=>{
-      const text=node.firstChild,old=snap.vals[i];if(!text||text.nodeType!==3||old==null||old===text.nodeValue)return;
+    [...this.shadowRoot.querySelectorAll('.o-soc>b, .o-strip .o-cell>strong')].forEach((node,i)=>{
+      const text=node.firstChild,old=snap.vals[i];
+      if(text&&text.nodeType!==3&&snap.words[i]!=null&&snap.words[i]!==node.textContent)node.animate([{transform:'translateY(10px)',opacity:.25},{transform:'none',opacity:1}],{duration:520,easing:'cubic-bezier(.2,1.2,.4,1)'});
+      if(!text||text.nodeType!==3||old==null||old===text.nodeValue)return;
       const re=/^(\D*?)(-?[\d,]+(?:\.\d+)?)(.*)$/s,mo=old.match(re),mn=text.nodeValue.match(re);
       node.animate([{transform:'translateY(10px)',opacity:.25,filter:'blur(3px)'},{transform:'none',opacity:1,filter:'none'}],{duration:520,easing:'cubic-bezier(.2,1.2,.4,1)'});
       if(mo&&mn&&mo[1]===mn[1]&&!/^:/.test(mn[3])&&!/^:/.test(mo[3]))this.rollNumber(node,text,mn,Number(mo[2].replace(/,/g,'')),650);
@@ -1235,9 +1249,11 @@ class CarrotDashboard extends HTMLElement {
   // ---- Parking memo: a note and up to three photos, kept in HA and removed 300 m after leaving ----
   memoBlockHtml(v){
     const memo=v.parking_memo;
+    // An existing memo may still be on its way; offering a new one could replace it.
+    if(!memo&&this.loadState('vehicle')!=='ready')return '';
     if(!memo)return `<button type="button" class="o-memo o-memo-new" data-memo-open><span class="o-memo-ic">${MEMO_PLUS_ICON}</span><span class="o-memo-body"><b>Parking note</b><small>Pillar number or a photo</small></span></button>`;
     const id=memo.photos?.[0],url=id&&this._memoUrls?.[id];
-    const photo=id?`<button type="button" class="o-memo-ph" data-memo-photo="${esc(id)}" aria-label="View note photo">${url?`<img src="${url}" alt="">`:''}</button>`:'';
+    const photo=id?`<button type="button" class="o-memo-ph" data-memo-photo="${esc(id)}" ${url?'':'disabled data-wait'} aria-label="View note photo">${url?`<img src="${url}" alt="">`:''}</button>`:'';
     return `<div class="o-memo"><div class="o-memo-body"><small>Parking note</small>${memo.text?`<p class="o-memo-text">${esc(memo.text)}</p>`:'<p class="o-memo-text muted">Photo note</p>'}</div>${photo}<div class="o-memo-acts"><button type="button" data-memo-open>Edit</button><button type="button" data-memo-delete>Delete</button></div></div>`;
   }
   memoTileHtml(v){
@@ -1413,7 +1429,7 @@ class CarrotDashboard extends HTMLElement {
       if(previous&&previous.signature===signatures[i])return;
       if(previous){previous.map.remove();holders.delete(node);}
       if(!data[i]){
-        if(!i||this._tripsLoaded||this._initialDataSettled)node.textContent='No location data';
+        if(this.loadState(i?'trips':'vehicle')==='ready')node.textContent='No location data';
         return;
       }
       node.textContent='';
@@ -1433,6 +1449,7 @@ class CarrotDashboard extends HTMLElement {
 
   batteryHistory(){
     const {days,start,maxPage}=this.batteryWindow();
+    if(this.loadState('battery')!=='ready')return `<section class="battery-history"><h2>Battery usage</h2><p>${this.orLoading('battery','')}</p></section>`;
     if(!days?.length)return '<section class="battery-history"><h2>Battery usage</h2><p>Cannot load hourly history. Update the Carrot HA integration too.</p></section>';
     let idx=-1;
     if(this.chargeDay){
@@ -1521,7 +1538,7 @@ class CarrotDashboard extends HTMLElement {
     this._mapSignature=signature;
     if(this.tab==='trips' && ![route,...dayTrips.map(t=>t.route||[])].some(points=>points.some(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180))){
       if(this.map){try{this.map.remove();}catch{}this.map=null;this._routeLayer=null;}
-      node.innerHTML='<div class="empty">'+(dayTrips.length||this.selected!==null?'No location recorded for this trip.':this.tripWeek&&!this._older?'Loading the earlier 7 days.':'No trips recorded for this date.')+'</div>';return;
+      node.innerHTML='<div class="empty">'+(dayTrips.length||this.selected!==null?'No location recorded for this trip.':this.tripWeek&&!this._older?'Loading the earlier 7 days.':this.orLoading('trips','No trips recorded for this date.'))+'</div>';return;
     }
     try{
       const L=await leaflet();if(!node.isConnected||this._mapSignature!==signature||(reuse?!this.map:this.map))return;
@@ -1531,7 +1548,7 @@ class CarrotDashboard extends HTMLElement {
       const parkingCoord=(Number.isFinite(v.parking_latitude)&&Number.isFinite(v.parking_longitude)&&Math.abs(v.parking_latitude)<=90&&Math.abs(v.parking_longitude)<=180)?[v.parking_latitude,v.parking_longitude]:null;
       const targetPos=this.tab!=='trips' ? liveCoord||parkingCoord : null;
       const hasDayRoutes=!points.length&&dayTrips.length>0&&dayTrips.some(t=>(t.route||[]).some(p=>Number.isFinite(p.latitude)));
-      if(!points.length&&!hasDayRoutes&&!targetPos){node.innerHTML='<div class="empty">Waiting for valid coordinates.</div>';return;}
+      if(!points.length&&!hasDayRoutes&&!targetPos){node.innerHTML='<div class="empty">'+(this.loadState('vehicle')==='ready'?'Waiting for valid coordinates.':'')+'</div>';return;}
       if(reuse){const box=this.map.getContainer();if(node!==box)node.replaceWith(box);}else{
       node.querySelector(':scope>.empty')?.remove();
       this.map=L.map(node,{scrollWheelZoom:false,zoomControl:true});

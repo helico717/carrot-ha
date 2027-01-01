@@ -490,9 +490,11 @@ export function openChargePayment(card, charge, en=false) {
   const memoEl = $('ccdMemo');
   let memoLoaded = null, memoTouched = false;
   memoEl.addEventListener('input', () => { memoTouched = true; });
+  // Locked until the saved memo is here, so typing early can never replace a memo that was not shown yet.
+  memoEl.disabled = true; memoEl.placeholder = en ? 'Loading' : '불러오는 중';
   card._hass.callWS({type:'carrot_ha/journal/charge_memo', entry_id:entryId, payment_id:data.payment_id})
-    .then(r => { memoLoaded = r?.memo ?? null; if (!memoTouched && memoLoaded) memoEl.value = memoLoaded; })
-    .catch(() => {});
+    .then(r => { memoLoaded = r?.memo ?? null; if (!memoTouched && memoLoaded) memoEl.value = memoLoaded; memoEl.disabled = false; memoEl.placeholder = ''; })
+    .catch(() => { memoEl.placeholder = en ? 'Could not load the memo' : '메모를 불러오지 못했습니다'; });
   priceEl.addEventListener('input', () => {
     formatCommaInput(priceEl);
     touched.price = priceEl.value.trim() !== '';

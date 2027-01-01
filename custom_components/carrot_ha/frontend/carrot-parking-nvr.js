@@ -633,7 +633,8 @@ export class ParkingNvrController {
     if (status === 'reconnecting' && active) {
       return { cls: 'reconnecting', label: ko ? '연결 끊김' : 'Connection lost', meta: ko ? `${active.reconnect_elapsed_s}초째 재연결 중 · 직전까지 저장됨` : `Reconnecting for ${active.reconnect_elapsed_s}s · saved up to the drop` };
     }
-    if (!st?.camera_ready) return { cls: 'offline', label: ko ? '오프라인' : 'Offline', meta: ko ? '콤마 연결 안 됨' : 'Comma not connected' };
+    if (!st) return this.error ? { cls: 'offline', label: ko ? '확인 불가' : 'Unknown', meta: '' } : { cls: 'idle', label: ko ? '불러오는 중' : 'Loading', meta: '' };
+    if (!st.camera_ready) return { cls: 'offline', label: ko ? '오프라인' : 'Offline', meta: ko ? '콤마 연결 안 됨' : 'Comma not connected' };
     return { cls: 'idle', label: ko ? '대기' : 'Standby', meta: `${target} · ${cap}` };
   }
 
@@ -1153,7 +1154,9 @@ export class ParkingNvrController {
       ? `<button type="button" class="nvr-btn rec" data-nvr="start" ${cameraReady ? '' : 'disabled'}>${I.dot}${ko ? '녹화 시작' : 'Record'}</button>`
       : `<button type="button" class="nvr-btn stop" data-nvr="stop">${I.stop}${ko ? '중지' : 'Stop'}</button>`;
 
-    const viewport = !clip ? `
+    const viewport = !st ? `
+        <div class="nvr-empty-stage">${I.camera}<b>${this.error ? (ko ? '녹화 영상을 불러오지 못했습니다' : 'Could not load recordings') : (ko ? '불러오는 중' : 'Loading')}</b></div>`
+      : !clip ? `
         <div class="nvr-empty-stage">${I.camera}
           <b>${ko ? '아직 녹화된 영상이 없습니다' : 'No recordings yet'}</b>
           <span>${ko ? '주차한 뒤 녹화 시작을 누르면 전방·실내 카메라가 함께 기록됩니다.' : 'Park and press Record to capture the front and cabin cameras.'}</span>
@@ -1249,14 +1252,14 @@ export class ParkingNvrController {
               </div>
             </div>` : ''}
             <div class="nvr-fs-drawer ${this.fsDrawerOpen ? 'open' : ''}" id="nvrFsDrawer">
-              <div class="nvr-sidebar-head"><h3>${ko ? '녹화 기록' : 'Recordings'}<span>${clips.length}</span></h3><button type="button" class="nvr-ib" data-nvr="close-fs-drawer" title="${ko ? '닫기' : 'Close'}">${I.close}</button></div>
+              <div class="nvr-sidebar-head"><h3>${ko ? '녹화 기록' : 'Recordings'}<span>${st ? clips.length : ''}</span></h3><button type="button" class="nvr-ib" data-nvr="close-fs-drawer" title="${ko ? '닫기' : 'Close'}">${I.close}</button></div>
               <div class="nvr-clip-scroll">${this._listHtml(clips, clip?.id, ko, 'data-nvr-fs-pick')}</div>
             </div>
           </section>
 
           <aside class="nvr-sidebar">
             <div class="nvr-sidebar-head">
-              <h3>${ko ? '녹화 기록' : 'Recordings'}<span>${clips.length}</span></h3>
+              <h3>${ko ? '녹화 기록' : 'Recordings'}<span>${st ? clips.length : ''}</span></h3>
               ${flow ? `<div class="nvr-chips" role="group" aria-label="${ko ? '필터' : 'Filter'}">${[['all', ko ? '전체' : 'All'], ['locked', ko ? '잠금' : 'Locked'], ['poweroff', ko ? '전원 꺼짐' : 'Power off'], ['recovered', ko ? '연결 끊김' : 'Dropouts']].map(([k, l]) => `<button type="button" data-nvr-filter="${k}" aria-pressed="${this.filter === k}">${l}</button>`).join('')}</div>` : `<select class="nvr-select" data-nvr="filter" aria-label="${ko ? '필터' : 'Filter'}">
                 <option value="all" ${this.filter === 'all' ? 'selected' : ''}>${ko ? '전체' : 'All'}</option>
                 <option value="locked" ${this.filter === 'locked' ? 'selected' : ''}>${ko ? '잠금' : 'Locked'}</option>
@@ -1266,7 +1269,7 @@ export class ParkingNvrController {
             </div>
             ${st?.move ? this._moveBandHtml(st.move, ko) : ''}
             <div class="nvr-clip-scroll ${this._listAnim ? 'nvr-list-anim' : ''}">
-              ${filtered.length ? this._listHtml(filtered, clip?.id, ko, 'data-nvr-clip') : `<div class="nvr-list-empty">${clips.length ? (ko ? '조건에 맞는 영상이 없습니다.' : 'Nothing matches this filter.') : (ko ? '녹화하면 여기에 쌓입니다.' : 'Recordings will appear here.')}</div>`}
+              ${filtered.length ? this._listHtml(filtered, clip?.id, ko, 'data-nvr-clip') : `<div class="nvr-list-empty">${!st ? (this.error ? '' : (ko ? '불러오는 중' : 'Loading')) : clips.length ? (ko ? '조건에 맞는 영상이 없습니다.' : 'Nothing matches this filter.') : (ko ? '녹화하면 여기에 쌓입니다.' : 'Recordings will appear here.')}</div>`}
             </div>
             ${flow ? '' : `<div class="nvr-sidebar-foot">
               <div style="flex:1">

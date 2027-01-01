@@ -17,7 +17,13 @@ button{font:inherit;color:inherit}
 ha-icon{--mdc-icon-size:18px;width:18px;height:18px;display:inline-flex}
 
 /* ---------- loading bubble ---------- */
-.carrot-floating-bubble{position:absolute;top:18px;right:50%;transform:translateX(50%);display:none;gap:5px;z-index:1}
+/* Takes no room, and stays in view while the page is scrolled. */
+.carrot-floating-bubble{position:sticky;top:calc(var(--header-height,0px) + 10px);width:max-content;height:22px;margin:0 auto -22px;padding:0 9px;box-sizing:border-box;transform:translateY(10px);align-items:center;border-radius:999px;background:var(--o-surface);display:none;gap:5px;pointer-events:none;z-index:1}
+.o-cell.is-wait>strong,.o-overview .is-wait>strong{font-size:15px!important;font-weight:550!important;letter-spacing:0!important;color:var(--o-muted)!important;animation:oWait 1.4s ease-in-out infinite}
+.o-strip.o-mini .o-cell.is-wait>strong{font-size:12px!important;white-space:nowrap}
+.o-memo-ph[data-wait]{cursor:default;animation:oWait 1.4s ease-in-out infinite}
+@keyframes oWait{50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.o-cell.is-wait>strong,.o-memo-ph[data-wait]{animation:none}}
 :host([data-loading="true"]) .carrot-floating-bubble{display:flex}
 .carrot-floating-bubble .bubble-dot{width:6px;height:6px;border-radius:50%;background:var(--o-accent);animation:oDot 1s infinite ease-in-out}
 .carrot-floating-bubble .bubble-dot:nth-child(2){animation-delay:.15s}.carrot-floating-bubble .bubble-dot:nth-child(3){animation-delay:.3s}

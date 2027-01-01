@@ -359,7 +359,7 @@ class CarrotDashboard extends HTMLElement {
         }),
         ()=>this._hass.callApi('GET',`carrot_ha/v1/history/${id}?kind=charge&limit=100&offset=0`).then(chargesRes=>{
           if(costEpoch===(this._chargeCostEpoch||0)){
-            this.charges=chargesRes.charge_costs_grouped?chargesRes.events:mergeConsecutiveCharges(chargesRes.events);
+            this._chargesLoaded=true;this.charges=chargesRes.charge_costs_grouped?chargesRes.events:mergeConsecutiveCharges(chargesRes.events);
             publish();
           }
         })
@@ -367,6 +367,18 @@ class CarrotDashboard extends HTMLElement {
     }catch(e){this.error=formatApiError(e,'ko');}
     finally{this._initialDataSettled=true;this.busy=false;if(this.removeAttribute)this.removeAttribute('data-loading');this.render();}
   }
+  // What to say where a value is missing: still on its way, could not be fetched, or really empty.
+  // A value the vehicle has not reported yet must never read as a fact such as "locked" or "no trips".
+  loadState(kind){
+    const have=kind==='vehicle'?Object.keys(this.v||{}).some(k=>k!=='battery_history'&&k!=='charge_cost_totals')
+      :kind==='battery'?Boolean(this.v?.battery_history):kind==='trips'?Boolean(this._tripsLoaded||this.trips?.length):Boolean(this._chargesLoaded||this.charges?.length);
+    if(have)return 'ready';
+    if(this.busy||(kind==='vehicle'&&this.liveBusy))return 'wait';
+    return this._initialDataSettled?'failed':'ready';
+  }
+  orLoading(kind,text){const state=this.loadState(kind);return state==='wait'?'불러오는 중':state==='failed'?'불러오지 못했습니다':text;}
+  // Same cell, but with the loading text in place of a figure that has not arrived.
+  cellOf(kind,label,...rest){const state=this.loadState(kind);return state==='ready'?cell(label,...rest):cell(label,state==='wait'?'불러오는 중':'—','','',state==='wait'?'is-wait':'');}
   // The trip list is the regular seven-day load plus the older week once that has been opened.
   applyTrips(){
     const selectedStart=this.selected!==null?this.trips[this.selected]?.data?.started_at:null;
@@ -404,7 +416,7 @@ class CarrotDashboard extends HTMLElement {
     this._miniMapHolders?.clear();this.miniMaps=[];
     for(const map of maps){try{map.remove();}catch(e){console.warn("Carrot HA: map cleanup failed",e);}}
   }
-  render(){const snapRoot=this.shadowRoot;if(snapRoot)this._numSnap={tab:this.tab,vals:[...snapRoot.querySelectorAll('.o-strip .o-cell>strong')].map(n=>n.firstChild?.nodeType===3?n.firstChild.nodeValue:null)};const toTop=this._renderedTab!==undefined&&this._renderedTab!==this.tab;this._renderedTab=this.tab;const out=preserveView(this,()=>this.renderContent(),{toTop});bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}if(this.tab==='trips')this.mountReplay();this.animateAfterRender();return out;}
+  render(){const snapRoot=this.shadowRoot;if(snapRoot)this._numSnap={tab:this.tab,vals:[...snapRoot.querySelectorAll('.o-soc>b, .o-strip .o-cell>strong')].map(n=>n.firstChild?.nodeType===3?n.firstChild.nodeValue:null),words:[...snapRoot.querySelectorAll('.o-soc>b, .o-strip .o-cell>strong')].map(n=>n.textContent)};const toTop=this._renderedTab!==undefined&&this._renderedTab!==this.tab;this._renderedTab=this.tab;const out=preserveView(this,()=>this.renderContent(),{toTop});bindAssist(this);if(this.tab==='trips'){animateAssist(this);ensureAssist(this);}if(this.tab==='vehicle'){const h=this.shadowRoot?.querySelector('.parking-nvr-host');if(h&&this._parkingNvr)this._parkingNvr.mount(h);else this.mountParkingNvr();}if(this.tab==='trips')this.mountReplay();this.animateAfterRender();return out;}
   // Play buttons in the trip list; the replay itself is a page of its own.
   async mountReplay(){
     try{
@@ -616,14 +628,14 @@ class CarrotDashboard extends HTMLElement {
       if(!isDriving)this.ensureParkingAddress(v);
       const lat=isDriving?(v.latitude??v.parking_latitude):v.parking_latitude;
       const lng=isDriving?(v.longitude??v.parking_longitude):v.parking_longitude;
-      const timeStr=isDriving?`실시간 수신 ${time(v.measured_at, this._hass?.config?.time_zone)}`:`주차 기록 ${time(v.parking_at, this._hass?.config?.time_zone)}`;
-      const chipHtml=isDriving
+      const timeStr=this.loadState('vehicle')!=='ready'?this.orLoading('vehicle',''):isDriving?`실시간 수신 ${time(v.measured_at, this._hass?.config?.time_zone)}`:`주차 기록 ${time(v.parking_at, this._hass?.config?.time_zone)}`;
+      const chipHtml=this.loadState('vehicle')!=='ready'?'':isDriving
         ?`<span class="o-chip drive"><i></i>주행 중 (실시간)</span>`
         :`<span class="o-chip"><i></i>주차중${parkDur&&parkDur!=='—'?` · ${esc(parkDur)} 경과`:''}</span>`;
       const captionSub=isDriving
         ?'실시간 차량 위치'
         :v.parking_estimated?`주차 위치 추정 · 마지막 GPS 기준 (GPS 측정 ${time(v.parking_gps_at, this._hass?.config?.time_zone)})`:'';
-      return `<section class="o-loc"><div class="map"></div><div class="o-loc-over">${chipHtml}${isDriving?'<h2>차량 위치</h2>':`<h2 class="o-loc-addr" title="${esc(this.parkingAddress(v))}">${esc(this.parkingAddress(v)||'주차 위치')}</h2>`}<p>${timeStr}</p></div><div class="o-loc-foot">${lat==null?'<b>위치 정보 대기 중</b>':isDriving?`<b>${n(lat,5)}, ${n(lng,5)}</b>`:''}<span class="o-loc-me" data-me-distance>${esc(this._meDistance||'')}</span>${captionSub?`<span>${esc(captionSub)}</span>`:''}</div>${isDriving?'':this.memoBlockHtml(v)}</section>`;
+      return `<section class="o-loc"><div class="map"></div><div class="o-loc-over">${chipHtml}${isDriving?'<h2>차량 위치</h2>':`<h2 class="o-loc-addr" title="${esc(this.parkingAddress(v))}">${esc(this.parkingAddress(v)||'주차 위치')}</h2>`}<p>${timeStr}</p></div><div class="o-loc-foot">${lat==null&&this.loadState('vehicle')!=='ready'?'':lat==null?'<b>'+this.orLoading('vehicle','위치 정보 대기 중')+'</b>':isDriving?`<b>${n(lat,5)}, ${n(lng,5)}</b>`:''}<span class="o-loc-me" data-me-distance>${esc(this._meDistance||'')}</span>${captionSub?`<span>${esc(captionSub)}</span>`:''}</div>${isDriving?'':this.memoBlockHtml(v)}</section>`;
     }
     if(this.tab==='vehicle')return this.vehicleStatusView(v);
     if(this.tab==='charge'){
@@ -651,7 +663,7 @@ class CarrotDashboard extends HTMLElement {
         if (totalKwh == null) totalKwh = hasCharges ? Math.round((sSum + fSum) * 10) / 10 : 0.0;
       }
       const splitTotal=(slowKwh||0)+(fastKwh||0);const slowPct=splitTotal>0?(slowKwh||0)/splitTotal*100:0;
-      return `<div class="o-charge-grid">${this.batteryHistory()}${this.chargeHistory()}</div><section class="o-strip o-mini">${cell('이번 달 충전량',n(totalKwh),'kWh')}${cell('이번 달 요금',n(costKrw,0),'원')}${cell('완속 분류',n(slowKwh),'kWh')}${cell('급속 분류',n(fastKwh),'kWh')}</section>`;
+      return `<div class="o-charge-grid">${this.batteryHistory()}${this.chargeHistory()}</div><section class="o-strip o-mini">${this.cellOf('vehicle','이번 달 충전량',n(totalKwh),'kWh')}${this.cellOf(v.charge_cost_totals?'vehicle':'battery','이번 달 요금',n(costKrw,0),'원')}${this.cellOf('vehicle','완속 분류',n(slowKwh),'kWh')}${this.cellOf('vehicle','급속 분류',n(fastKwh),'kWh')}</section>`;
     }
     const isSpecificTrip=isTrip&&this.selected!==null&&Boolean(this.trips[this.selected]);
     const curTrip=isSpecificTrip?(this.trips[this.selected]?.data||{}):{};
@@ -692,7 +704,7 @@ class CarrotDashboard extends HTMLElement {
         let effVal=dayAvgEff!=null?n(dayAvgEff,1):'—';
         const spdVal=dayAvgSpeed!=null?n(dayAvgSpeed,0):'—';
 
-        tiles=cell('주행거리',distVal,'km')+cell('주행시간',durVal)+cell('평균전비',effVal,'km/kWh',distWithEnergyM < totalDistM ? '측정 구간 기준' : '')+cell('평균속도',spdVal,'km/h');
+        tiles=this.cellOf('trips','주행거리',distVal,'km')+this.cellOf('trips','주행시간',durVal)+this.cellOf('trips','평균전비',effVal,'km/kWh',distWithEnergyM < totalDistM ? '측정 구간 기준' : '')+this.cellOf('trips','평균속도',spdVal,'km/h');
       }
     }else{
       tiles=cell('배터리 잔량',n(socDisplay(v.soc_percent),0),'%',`${n(v.battery_kwh)} / ${n(v.soc_capacity_kwh)} kWh`)+cell('총 주행거리',n(v.odometer_km,0),'km',v.stale?'마지막 측정값':'차량 계기판')+cell('이번 달 주행거리',n(v.month_distance_km),'km',`${n(v.month_trip_count,0)}회 주행`)+cell('충전 전력',n(v.charge_power_kw??(v.charge_power_w==null?null:v.charge_power_w/1000),v.charge_mode==='dc_charging'?0:1),'kW',v.charging?'차량 CAN 측정':'관측값 기준');
@@ -702,7 +714,7 @@ class CarrotDashboard extends HTMLElement {
       ?(isSpecificTrip?'주행 상세':(this.tripDay?`${dayTitle(this.tripDay)} 주행 요약`:'주행 요약'))
       :'주차 위치';
     const panelTime=isTrip
-      ?(isSpecificTrip?time(curTrip.started_at):(dayTrips.length?`총 ${dayTrips.length}회 주행`:'기록 없음'))
+      ?(isSpecificTrip?time(curTrip.started_at):(dayTrips.length?`총 ${dayTrips.length}회 주행`:this.orLoading('trips','기록 없음')))
       :time(v.parking_at);
 
     const estimates=isTrip?(isSpecificTrip?[curTrip]:dayTrips).flatMap(t=>this.estimatedStarts(t)):[];
@@ -713,7 +725,7 @@ class CarrotDashboard extends HTMLElement {
     const routeCaption=isTrip
       ?(isSpecificTrip
           ?`<div class="sub"><span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치${estNote}</div>`
-          :`<div class="sub">${dayTrips.length?'<span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치'+estNote:'해당 날짜에 기록된 주행이 없습니다'}</div>`
+          :`<div class="sub">${dayTrips.length?'<span class="legend-dot start"></span>출발 · <span class="legend-dot end"></span>도착 · <span class="legend-dot both"></span>동일 위치'+estNote:this.loadState('trips')==='ready'?'해당 날짜에 기록된 주행이 없습니다':''}</div>`
         )
       :`<b>${v.parking_latitude!=null?`${n(v.parking_latitude,5)}, ${n(v.parking_longitude,5)}`:'위치 정보 대기 중'}</b><div class="sub">최근 주차 또는 마지막 주행 도착 위치</div>`;
 
@@ -755,7 +767,7 @@ class CarrotDashboard extends HTMLElement {
     const selected=days.find(d=>d.key===this.chargeDay);
     const labels=d=>d.date.getUTCDate()+'일('+['일','월','화','수','목','금','토'][d.date.getUTCDay()]+')';
     const wd = d => ['일','월','화','수','목','금','토'][d.date.getUTCDay()];
-    const daysHtml = days.map(d => `<button type="button" class="o-day charge-day" data-charge-day="${d.key}" aria-pressed="${d.key===this.chargeDay}" aria-label="${d.key}, ${d.indices.length} 회 충전"><small>${d.today?'오늘':wd(d)}</small><b>${d.date.getUTCDate()}</b><span>${d.indices.length}회</span>${d.today?'<em>오늘</em>':''}</button>`).join('');
+    const daysHtml = days.map(d => `<button type="button" class="o-day charge-day" data-charge-day="${d.key}" aria-pressed="${d.key===this.chargeDay}" aria-label="${d.key}, ${d.indices.length} 회 충전"><small>${d.today?'오늘':wd(d)}</small><b>${d.date.getUTCDate()}</b><span>${this.loadState('charges')==='ready'?d.indices.length+'회':'—'}</span>${d.today?'<em>오늘</em>':''}</button>`).join('');
     // Newest charge first: the most recent session sits at the top of the day.
     const chargeStart=i=>{const e=this.charges[i],ed=e?.data||e||{};const t=new Date(ed.started_at||ed.ended_at||e?.observed_at||0).getTime();return Number.isFinite(t)?t:0;};
     const rows = selected ? (selected.indices.length ? [...selected.indices].sort((a,b)=>chargeStart(b)-chargeStart(a)||b-a).map(i => { const e=this.charges[i],ed=e?.data||e||{};
@@ -764,8 +776,8 @@ class CarrotDashboard extends HTMLElement {
       const socText = startSoc!=null&&endSoc!=null?`${startSoc}% → ${endSoc}% (+${chargedSoc!=null?chargedSoc:endSoc-startSoc}%)`:(chargedSoc!=null?`+${chargedSoc}%${isRetro?' (소급 추산)':''}`:'');
       const socStat = startSoc!=null&&endSoc!=null?`<span class="o-rc-stat" title="${startSoc}% → ${endSoc}% (+${chargedSoc!=null?chargedSoc:endSoc-startSoc}%)">${tripBatteryIcon(endSoc)}<b>${startSoc} → ${endSoc}%</b></span>`:(chargedSoc!=null?`<span class="o-rc-stat" title="소급 추산">${tripBatteryIcon(null)}<b>+${chargedSoc}%</b></span>`:'');
       return `<div class="o-charge-row row charge-row o-crow${ed.actual_cost_krw==null?' is-auto':''}" data-charge-record="${i}" tabindex="0" title="${esc(timeRangeStr.replace(/<[^>]+>/g,''))}"><button class="charge-delete-action" data-charge-delete="${i}" hidden>삭제</button><span class="o-cicon ${fast?'fast':''}">${boltSvgFor(fast)}</span><div class="o-cmain">${ed.location?.name?`<b class="charge-loc-title">${esc(ed.location.name)}</b>`:`<b class="charge-date">${timeRangeStr}</b>`}<div class="o-crow-meta"><span class="o-speed ${fast?'fast':''}">${fast?'급속':'완속'}</span><span class="o-rc-stat">${TRIP_IC_CLOCK}<b>${esc(durText.replace(/ 소요$/,''))}</b></span>${socStat}<span class="o-crow-auto">자동</span>${ed.gap_corrected?`<span class="o-badge">공백 보정 ${n(ed.corrected_energy_kwh,2)} kWh</span>`:''}${ed.merged?`<span class="o-badge">${ed.merge_count}회 병합</span>`:''}</div></div><div class="o-crow-val"><b class="o-crow-cost${ed.actual_cost_krw==null?' est':''}">${n(cost,0)}<small>원</small></b><b class="o-crow-kwh" title="${ed.merged?(ed.merge_parts||[]).map(p=>`${n(p.energy_kwh,1)} kWh`).join(' + '):''}">${n(displayKwh,2)}<small>kWh</small></b><span>${n(unitPrice,0)}원/kWh</span></div><details class="charge-menu"><summary aria-label="충전 기록 메뉴"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></summary><div class="o-cmenu">${ed.payment_id?`<button data-charge-payment="${i}" type="button">${ed.actual_cost_krw!=null?'수정':'금액 입력'}</button>`:''}<button data-charge-menu-delete="${i}" type="button">삭제</button></div></details></div>`;
-    }).join('') : '<div class="empty">기록된 충전이 없습니다.</div>') : '';
-    return `<section class="o-panel o-charges charge-history"><div class="o-panel-head"><h2>충전 기록</h2>${selected?`<span>${dayTitle(selected.key)} · ${selected.indices.length}회</span>`:''}</div><div class="o-days">${daysHtml}</div>${selected?`<div class="o-list scroll">${rows}</div>`:'<div class="empty">날짜를 선택하면 해당 날짜의 충전 기록이 표시됩니다.</div>'}</section>`;
+    }).join('') : `<div class="empty">${this.orLoading('charges','기록된 충전이 없습니다.')}</div>`) : '';
+    return `<section class="o-panel o-charges charge-history"><div class="o-panel-head"><h2>충전 기록</h2>${selected&&this.loadState('charges')==='ready'?`<span>${dayTitle(selected.key)} · ${selected.indices.length}회</span>`:''}</div><div class="o-days">${daysHtml}</div>${selected?`<div class="o-list scroll">${rows}</div>`:'<div class="empty">날짜를 선택하면 해당 날짜의 충전 기록이 표시됩니다.</div>'}</section>`;
   }
   // Desktop: the trip list ends where the map card ends; the rest fades out behind an expand button.
   // Narrow (one column): the first four trips show. Expanded: everything shows and the map grows with it.
@@ -791,7 +803,7 @@ class CarrotDashboard extends HTMLElement {
     const v = this.v || {};
     const currentTz = this._hass?.config?.time_zone;
     const days = this.tripWeekDays(), mmdd = d => d.key.slice(5).replace('-', '/');
-    const waiting = this.tripWeek > 0 && !this._older;
+    const older = this.tripWeek > 0 && !this._older, waiting = older || this.loadState('trips') !== 'ready';
     if (this.tripDay && !days.some(d => d.key === this.tripDay)) {
       this.tripDay = null;
     }
@@ -841,7 +853,7 @@ class CarrotDashboard extends HTMLElement {
 
     let cardsHtml = '';
     if (visibleIndices.length === 0) {
-      cardsHtml = `<div class="empty">${waiting ? (this._olderError ? '이전 7일을 불러오지 못했습니다. 1분 안에 다시 시도합니다.' : '이전 7일을 불러오는 중입니다.') : '기록된 주행이 없습니다.'}</div>`;
+      cardsHtml = `<div class="empty">${older ? (this._olderError ? '이전 7일을 불러오지 못했습니다. 1분 안에 다시 시도합니다.' : '이전 7일을 불러오는 중입니다.') : this.orLoading('trips','기록된 주행이 없습니다.')}</div>`;
     } else {
       cardsHtml = visibleIndices.map(i => {
         const e = this.trips[i];
@@ -921,7 +933,7 @@ class CarrotDashboard extends HTMLElement {
       : Math.round(sessionKwh * sessionUnitPrice);
     const sessionCostSub = `+${n(sessionKwh, 1)} kWh (추정)`;
 
-    const lockCell=(()=>{const hint=isLocked?'모든 도어 닫힘 및 잠김':(!openDoors.length?'도어 열림':openDoors.length===1?`${openDoors[0]} 열림`:`${openDoors[0]} 외 ${openDoors.length-1}개 열림`);
+    const lockCell=this.loadState('vehicle')!=='ready'?this.cellOf('vehicle','차량 잠금'):(()=>{const hint=isLocked?'모든 도어 닫힘 및 잠김':(!openDoors.length?'도어 열림':openDoors.length===1?`${openDoors[0]} 열림`:`${openDoors[0]} 외 ${openDoors.length-1}개 열림`);
       return `<div class="o-cell o-lock ${isLocked?'is-locked':'is-open'}"><span class="o-label">차량 잠금</span><strong><ha-icon icon="${isLocked?'mdi:lock':'mdi:lock-open-variant'}"></ha-icon>${isLocked?'잠김':'열림'}</strong><span class="o-hint">${hint}</span></div>`;})();
     const tMin=-5,tMax=50,bt=Number.isFinite(v.battery_temperature_c)?v.battery_temperature_c:null;
     const tPos=t=>Math.max(0,Math.min(100,(t-tMin)/(tMax-tMin)*100));
@@ -929,7 +941,7 @@ class CarrotDashboard extends HTMLElement {
     const tempCell=`<div class="o-cell o-temp-cell"><span class="o-label">배터리 온도</span><strong>${bt==null?'—':esc(n(bt,1))}<small>°C</small></strong><div class="o-temp-gauge" role="img" aria-label="배터리 온도 ${bt==null?'정보 없음':n(bt,1)+'°C'} (−5 ~ 50°C)"><div class="o-temp-track">${bt==null?'':`<b class="o-temp-dot" style="left:${tPos(bt)}%"></b>`}</div><div class="o-temp-scale"><span>−5</span><span>50°C</span></div></div><span class="o-hint">온도 ${ctText?`<em class="o-ct ${esc(ctStatus)}">${ctText}</em>`:'—'}</span></div>`;
     const cells = charging
       ? lockCell + tempCell + cell('실시간 충전금액', n(sessionCost, 0), '원', sessionCostSub) + cell('이번 달 충전량', n(v.month_charge_kwh), 'kWh')
-      : lockCell + cell('총 주행거리', n(v.odometer_km, 0), 'km') + cell('이번 달 충전량', n(v.month_charge_kwh), 'kWh') + cell('이번 달 충전요금', n(v.charge_cost_totals?.effective_cost_krw ?? v.month_charge_cost, 0), '원', chargeCostLabel(v.charge_cost_totals));
+      : lockCell + this.cellOf('vehicle','총 주행거리', n(v.odometer_km, 0), 'km') + this.cellOf('vehicle','이번 달 충전량', n(v.month_charge_kwh), 'kWh') + this.cellOf('vehicle','이번 달 충전요금', n(v.charge_cost_totals?.effective_cost_krw ?? v.month_charge_cost, 0), '원', chargeCostLabel(v.charge_cost_totals));
     const rangeSource = [v.range_km, v.estimated_range_km].find(x => typeof x === 'number' && Number.isFinite(x));
     const rangeKm = rangeSource ?? null;
     const rangeText = rangeKm != null ? `${rangeKm} km` : '—';
@@ -984,8 +996,8 @@ class CarrotDashboard extends HTMLElement {
       +`<div class="o-hero-car">${this.vehicleImage()}</div>`
       +(condBottom?'':`<div class="o-cond mini-condition">${this.auxBatterySpan(v)}${cameraConditionSlotHtml}</div>`)+`</section>`
       +`<section class="o-strip">${cells}</section>`
-      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>주차 위치</span>${v.parking_latitude==null?'<b>위치 수신 대기</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' 주차'}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · 주소 표시는 설정에서 카카오 API 키 등록':''}</small></div>${this.memoTileHtml(v)}<span class="o-go">${arrowSvg}</span></button>`
-      +`<button class="o-tile shortcut" data-tab="trips"><div class="mini-map trip-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-path"></ha-icon>최근 주행</span><b>${latest?n(latest.distance_m==null?null:latest.distance_m/1000,2)+' km':'기록 없음'}</b><small>${latest?shortDuration(latest.duration_s):'새 주행 기록을 기다립니다'}</small></div><span class="o-go">${arrowSvg}</span></button></div>`
+      +`<div class="o-media"><button class="o-tile shortcut" data-tab="parking"><div class="mini-map parking-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>주차 위치</span>${v.parking_latitude==null?'<b>'+this.orLoading('vehicle','위치 수신 대기')+'</b>':this.parkingAddressHtml(v)}<small>${v.parking_latitude==null?'':esc(time(v.parking_at, tz))+' 주차'}${v.parking_latitude!=null&&this._parkAddr?.reason==='not_configured'?' · 주소 표시는 설정에서 카카오 API 키 등록':''}</small></div>${this.memoTileHtml(v)}<span class="o-go">${arrowSvg}</span></button>`
+      +`<button class="o-tile shortcut" data-tab="trips"><div class="mini-map trip-mini"></div><div class="o-tile-cap"><span class="o-kicker"><ha-icon icon="mdi:map-marker-path"></ha-icon>최근 주행</span><b>${latest?n(latest.distance_m==null?null:latest.distance_m/1000,2)+' km':this.orLoading('trips','기록 없음')}</b><small>${this.loadState('trips')!=='ready'?'':latest?shortDuration(latest.duration_s):'새 주행 기록을 기다립니다'}</small></div><span class="o-go">${arrowSvg}</span></button></div>`
       +(condBottom?`<section class="o-cond o-cond-bottom mini-condition">${this.auxBatterySpan(v).replace('>배터리 <b','>12V 배터리 <b')}${cameraConditionSlotHtml}</section>`:'')+`</div>`;
   }
   // 차량 색상 피커: 렌더마다 같은 노드를 다시 붙여 열린 팝오버와 포커스가 갱신에 닫히지 않게 한다.
@@ -1185,8 +1197,10 @@ class CarrotDashboard extends HTMLElement {
   // Numbers that changed since the last render roll from the old value to the new one (unchanged ones stay still).
   tweenChangedNumbers(){
     const snap=this._numSnap;if(!snap||snap.tab!==this.tab)return;
-    [...this.shadowRoot.querySelectorAll('.o-strip .o-cell>strong')].forEach((node,i)=>{
-      const text=node.firstChild,old=snap.vals[i];if(!text||text.nodeType!==3||old==null||old===text.nodeValue)return;
+    [...this.shadowRoot.querySelectorAll('.o-soc>b, .o-strip .o-cell>strong')].forEach((node,i)=>{
+      const text=node.firstChild,old=snap.vals[i];
+      if(text&&text.nodeType!==3&&snap.words[i]!=null&&snap.words[i]!==node.textContent)node.animate([{transform:'translateY(10px)',opacity:.25},{transform:'none',opacity:1}],{duration:520,easing:'cubic-bezier(.2,1.2,.4,1)'});
+      if(!text||text.nodeType!==3||old==null||old===text.nodeValue)return;
       const re=/^(\D*?)(-?[\d,]+(?:\.\d+)?)(.*)$/s,mo=old.match(re),mn=text.nodeValue.match(re);
       node.animate([{transform:'translateY(10px)',opacity:.25,filter:'blur(3px)'},{transform:'none',opacity:1,filter:'none'}],{duration:520,easing:'cubic-bezier(.2,1.2,.4,1)'});
       if(mo&&mn&&mo[1]===mn[1]&&!/^:/.test(mn[3])&&!/^:/.test(mo[3]))this.rollNumber(node,text,mn,Number(mo[2].replace(/,/g,'')),650);
@@ -1243,9 +1257,11 @@ class CarrotDashboard extends HTMLElement {
   // ---- Parking memo: a note and up to three photos, kept in HA and removed 300 m after leaving ----
   memoBlockHtml(v){
     const memo=v.parking_memo;
+    // An existing memo may still be on its way; offering a new one could replace it.
+    if(!memo&&this.loadState('vehicle')!=='ready')return '';
     if(!memo)return `<button type="button" class="o-memo o-memo-new" data-memo-open><span class="o-memo-ic">${MEMO_PLUS_ICON}</span><span class="o-memo-body"><b>주차 메모</b><small>기둥 번호나 사진 남기기</small></span></button>`;
     const id=memo.photos?.[0],url=id&&this._memoUrls?.[id];
-    const photo=id?`<button type="button" class="o-memo-ph" data-memo-photo="${esc(id)}" aria-label="메모 사진 크게 보기">${url?`<img src="${url}" alt="">`:''}</button>`:'';
+    const photo=id?`<button type="button" class="o-memo-ph" data-memo-photo="${esc(id)}" ${url?'':'disabled data-wait'} aria-label="메모 사진 크게 보기">${url?`<img src="${url}" alt="">`:''}</button>`:'';
     return `<div class="o-memo"><div class="o-memo-body"><small>주차 메모</small>${memo.text?`<p class="o-memo-text">${esc(memo.text)}</p>`:'<p class="o-memo-text muted">사진 메모</p>'}</div>${photo}<div class="o-memo-acts"><button type="button" data-memo-open>수정</button><button type="button" data-memo-delete>삭제</button></div></div>`;
   }
   memoTileHtml(v){
@@ -1421,7 +1437,7 @@ class CarrotDashboard extends HTMLElement {
       if(previous&&previous.signature===signatures[i])return;
       if(previous){previous.map.remove();holders.delete(node);}
       if(!data[i]){
-        if(!i||this._tripsLoaded||this._initialDataSettled)node.textContent='위치 정보 없음';
+        if(this.loadState(i?'trips':'vehicle')==='ready')node.textContent='위치 정보 없음';
         return;
       }
       node.textContent='';
@@ -1441,6 +1457,7 @@ class CarrotDashboard extends HTMLElement {
 
   batteryHistory(){
     const {days,start,maxPage}=this.batteryWindow();
+    if(this.loadState('battery')!=='ready')return `<section class="battery-history"><h2>배터리 사용량</h2><p>${this.orLoading('battery','')}</p></section>`;
     if(!days?.length)return '<section class="battery-history"><h2>배터리 사용량</h2><p>시간별 기록을 불러올 수 없습니다. Carrot HA 구성요소도 함께 업데이트해 주세요.</p></section>';
     let idx=-1;
     if(this.chargeDay){
@@ -1529,7 +1546,7 @@ class CarrotDashboard extends HTMLElement {
     this._mapSignature=signature;
     if(this.tab==='trips' && ![route,...dayTrips.map(t=>t.route||[])].some(points=>points.some(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180))){
       if(this.map){try{this.map.remove();}catch{}this.map=null;this._routeLayer=null;}
-      node.innerHTML='<div class="empty">'+(dayTrips.length||this.selected!==null?'이 주행의 위치 기록이 없습니다.':this.tripWeek&&!this._older?'이전 7일을 불러오는 중입니다.':'선택한 날짜에 주행 기록이 없습니다.')+'</div>';return;
+      node.innerHTML='<div class="empty">'+(dayTrips.length||this.selected!==null?'이 주행의 위치 기록이 없습니다.':this.tripWeek&&!this._older?'이전 7일을 불러오는 중입니다.':this.orLoading('trips','선택한 날짜에 주행 기록이 없습니다.'))+'</div>';return;
     }
     try{
       const L=await leaflet();if(!node.isConnected||this._mapSignature!==signature||(reuse?!this.map:this.map))return;
@@ -1539,7 +1556,7 @@ class CarrotDashboard extends HTMLElement {
       const parkingCoord=(Number.isFinite(v.parking_latitude)&&Number.isFinite(v.parking_longitude)&&Math.abs(v.parking_latitude)<=90&&Math.abs(v.parking_longitude)<=180)?[v.parking_latitude,v.parking_longitude]:null;
       const targetPos=this.tab!=='trips' ? liveCoord||parkingCoord : null;
       const hasDayRoutes=!points.length&&dayTrips.length>0&&dayTrips.some(t=>(t.route||[]).some(p=>Number.isFinite(p.latitude)));
-      if(!points.length&&!hasDayRoutes&&!targetPos){node.innerHTML='<div class="empty">유효한 위치 좌표를 기다리고 있습니다.</div>';return;}
+      if(!points.length&&!hasDayRoutes&&!targetPos){node.innerHTML='<div class="empty">'+(this.loadState('vehicle')==='ready'?'유효한 위치 좌표를 기다리고 있습니다.':'')+'</div>';return;}
       if(reuse){const box=this.map.getContainer();if(node!==box)node.replaceWith(box);}else{
       node.querySelector(':scope>.empty')?.remove();
       this.map=L.map(node,{scrollWheelZoom:false,zoomControl:true});

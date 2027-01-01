@@ -183,7 +183,7 @@ test('card roots start their own stacking layer so map overlays never rise above
   const dir = new URL('../custom_components/carrot_ha/frontend/', import.meta.url);
   const read = (f) => readFile(new URL(f, dir), 'utf8');
   assert.match(await read('carrot-flow-base-css.js'), /ha-card\.ov3\{position:relative;isolation:isolate;/);
-  assert.match(await read('carrot-flow-base-css.js'), /\.carrot-floating-bubble\{position:absolute;[^}]*z-index:1\}/);
+  assert.match(await read('carrot-flow-base-css.js'), /\.carrot-floating-bubble\{position:sticky;[^}]*z-index:1\}/);
   for (const f of ['carrot-dashboard-ko-classic.js', 'carrot-dashboard-en-classic.js']) assert.match(await read(f), /\}ha-card\{display:block;isolation:isolate;/);
   assert.match(await read('carrot-vehicle-journal.js'), /\.shell\{isolation:isolate;/);
 });
