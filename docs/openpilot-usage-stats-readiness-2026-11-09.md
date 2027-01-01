@@ -2,7 +2,7 @@
 
 결론: 전체 거리·현재 활성 여부 기반은 있으나 누적/일별 거리 사용률·최장 연속 사용 거리를 정확히 제공하는 영속 집계와 전용 API는 확인되지 않았다.
 
-근거(로컬 HEAD 6306496 정적 조사):
+근거(로컬 HEAD f26ca05 정적 조사):
 - collector/collector.py는 selfdriveState.enabled를 읽는다. collector/engine.py는 CAN 속도로 전체 distanceM을 적분하지만 trip에는 활성 거리·연속 구간이 없다. enabled는 주행 기본 30초 텔레메트리에만 포함된다. 이 collector가 현재 차량 설치본과 같다는 확인은 아니다.
 - addons/carrot_receiver/receiver.py의 trip 정규화는 distance_m/duration_s/route/distance_quality를 제공하나 사용 통계 필드는 없다. ACK 기반 정리 기준은 telemetry 14일/trips 90일이다.
 - custom_components/carrot_ha/cloud_feed.py는 enabled를 state에 전달한다. storage.py overview의 recorded/month/today_distance_km은 전체 거리이며 사용 거리가 아니다. purge_expired 기본값은 state 14일/trip 90일/경로 축소 14일이며 운영 설정·실행 여부는 미확인.

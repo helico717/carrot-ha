@@ -6,7 +6,10 @@
 - 삭제: 쓰지 않는 `dist/`, `server.mjs`, `carrot-trip-days 2.js`, `trip-days.test 2.mjs`.
 - 버전 `1.0.0-beta.1`, 릴리즈 노트 `.github/release-notes/v1.0.0-beta.1.md` 작성. 기준은 `v0.9.2`.
 - 데모 페이지 공개 확인: https://helico717.github.io/carrot-ha/
-- 확인: JS 232건 통과. 실패 6건은 지금은 없는 옛 화면을 찾는 시험.
+- GitHub의 브랜치와 태그를 정리된 기록으로 덮어쓰고, 옛 커밋 보관본 삭제를 고객지원에 요청함(처리 대기).
+- HA 반영: `manifest.json`, `carrot-dashboard-debug.js` 반영과 재시작. 백업 폴더 `deployment-backups/8af92e793c3b/before/`. 센서 72개 정상, Carrot 오류 없음, 내 차 화면 확인.
+- 발행 전 재점검: 데모의 모든 화면을 눌러 화면 오류 없음, GitHub 자동 시험 통과, 과거 커밋 전체 개인정보 검사 통과.
+- 확인: JS 233건 통과. 실패 6건은 지금은 없는 옛 화면을 찾는 시험.
 
 ## 2027-01-01 — 개인정보 제거, 안내서 정리, 데모 페이지 공개 설정
 
@@ -212,7 +215,7 @@
 - 이유: 사용자가 원격 터미널 카드도 새 대시보드 스타일로 바꿔 달라고 요청했고, 프리뷰를 보고 HA 반영을 승인했다.
 - 변경: `carrot-terminal-card.js`의 색·모서리·글꼴을 차량 대시보드와 맞추고 이모지를 그려 넣은 아이콘으로 바꿨다. 연결 버튼과 연결 해제 버튼은 쓸 수 있는 하나만 보인다. HA의 밝은 테마와 어두운 테마를 따른다. 버튼 순서, 보내는 명령, 연결 방식은 그대로다.
 - 검증: 터미널 카드 시험 통과. 가상 연결로 PC 1280px와 휴대폰 375px에서 연결·명령 입력·사용 불가·동기화 실패 상태를 확인했다. 실제 콤마 연결은 확인 전.
-- HA 반영: `0518228`을 백업 후 반영했다. HA의 이전 카드는 2026-11-18 버전(`7923235`)이라 이번에 "다시 확인" 버튼(`c8bd39c`)이 함께 들어갔다. HA의 `terminal_ws.py`, `github_actions.py`, `github_actions_runtime.py`는 아직 이 버튼 이전 버전이어서, 카드가 거절을 받으면 일반 조회를 하도록 고쳤다. `camera_session.py`도 저장소와 다르다. 이 네 파일은 바꾸지 않았다.
+- HA 반영: `c330f55`을 백업 후 반영했다. HA의 이전 카드는 2026-11-18 버전(`e240cae`)이라 이번에 "다시 확인" 버튼(`c8bd39c`)이 함께 들어갔다. HA의 `terminal_ws.py`, `github_actions.py`, `github_actions_runtime.py`는 아직 이 버튼 이전 버전이어서, 카드가 거절을 받으면 일반 조회를 하도록 고쳤다. `camera_session.py`도 저장소와 다르다. 이 네 파일은 바꾸지 않았다.
 
 ## 2026-12-31 — 디버그 대시보드를 새 디자인으로 교체
 
@@ -310,7 +313,7 @@
 - 원인: 자동 갱신 때 읽던 위치를 지키는 `preserveView`가 탭 전환에도 똑같이 적용되어 이전 탭의 스크롤 위치를 새 탭에 되돌렸음.
 - 변경(`carrot-view-state.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`): 직전에 그린 탭과 달라졌을 때만 바깥·안쪽 세로 스크롤을 맨 위로 보냄. 하단 탭과 개요의 최근 주행·주차 위치 타일 이동에 모두 적용. 같은 탭의 갱신·날짜 선택은 기존처럼 위치 유지. 이전 디자인(classic)과 차계부는 변경 없음.
 - 테스트: `tests/dashboard-view-state.test.mjs`에 한국어·영어 각 1건 추가(탭 전환은 맨 위, 같은 탭 갱신은 유지). 대시보드 테스트 111건 중 109건 통과(실패 2건은 수정 전에도 같은 의존성 버전 테스트). 브라우저 폭 375px(하단 고정 탭)에서 5개 탭 모두 전환 후 0, 갱신 후 위치 유지를 확인(한국어, 합성 데이터). 실제 iPhone 화면은 사용자 확인 필요.
-- 배포: `main` 커밋 `6193493` 푸시. HA 서버 3개 파일이 직전 커밋과 같음을 확인(`carrot-view-state.js`는 줄 끝 문자만 CRLF로 다르고 내용 동일)하고 `/config/carrot_ha/deployment-backups/6193493/before/`에 백업한 뒤 반영. SHA256 일치(carrot-view-state.js 3e06b867, carrot-dashboard-ko.js 58eefcbc, carrot-dashboard-en.js fae44ed4). 프런트엔드 버전 0.9.2-217b4bf98f29. 재시작 불필요(새로고침).
+- 배포: `main` 커밋 `83363b9` 푸시. HA 서버 3개 파일이 직전 커밋과 같음을 확인(`carrot-view-state.js`는 줄 끝 문자만 CRLF로 다르고 내용 동일)하고 `/config/carrot_ha/deployment-backups/6193493/before/`에 백업한 뒤 반영. SHA256 일치(carrot-view-state.js 3e06b867, carrot-dashboard-ko.js 58eefcbc, carrot-dashboard-en.js fae44ed4). 프런트엔드 버전 0.9.2-217b4bf98f29. 재시작 불필요(새로고침).
 
 ## 2026-12-30 — 주차 녹화: 영상 옮기기 진행 표시줄 애니메이션 수정
 
@@ -614,14 +617,14 @@
 - **카카오 REST API 키 상태 오류:** 실제 HA 설정에서 `확인 불가`와 `Cannot read properties of undefined (reading 'callWS')`가 보였습니다. 카드가 HA 연결 정보(hass)를 받기 전에 설정 칸이 먼저 만들어져 첫 상태 확인이 실패했고, 그 결과가 계속 남았습니다(설정 칸은 한 번만 만들어 재사용). 이제 hass가 올 때까지 상태 확인을 미뤘다가 실행합니다. 프리뷰에서 같은 문구를 재현하고 수정 후 사라짐을 확인했습니다. 키가 실제로 저장됐는지는 이번 반영 후 설정의 `설정됨` 표시로 확인해야 합니다.
 - 관련 파일: `custom_components/carrot_ha/frontend/carrot-dashboard-ko.js`, `carrot-dashboard-en.js`, `carrot-flow-css.js`, 테스트(`dashboard-ko-flow`, `dashboard-location-freshness`).
 - 검증: 화면 테스트 180건 중 168건 통과(실패 12건은 기존과 같은 목록). 프리뷰에서 데스크톱·모바일 폭의 열 겹침 없음, 탭 칩 적용, 온도 게이지를 확인했습니다. 영어판은 테스트로만 확인했습니다.
-- 배포: `main` 커밋 `e899f27` 푸시. HA 서버의 3개 파일이 직전 반영(`4807646`·`49bdb76`)과 같음을 확인하고 `/config/carrot_ha/deployment-backups/b06b213/before/`에 백업한 뒤 직접 반영, SHA256 일치(`carrot-dashboard-ko.js` `735ecbe1…`, `carrot-dashboard-en.js` `3118e80e…`, `carrot-flow-css.js` `1a4b15e3…`). 프론트엔드 버전 `0.9.2-ba3591f861e9`. 화면 파일만 바뀌어 HA 재시작 없이 새로고침으로 적용됩니다. 실제 HA 화면은 미확인. 버전 변경·릴리즈 없음.
+- 배포: `main` 커밋 `e899f27` 푸시. HA 서버의 3개 파일이 직전 반영(`1b051c2`·`49bdb76`)과 같음을 확인하고 `/config/carrot_ha/deployment-backups/b06b213/before/`에 백업한 뒤 직접 반영, SHA256 일치(`carrot-dashboard-ko.js` `735ecbe1…`, `carrot-dashboard-en.js` `3118e80e…`, `carrot-flow-css.js` `1a4b15e3…`). 프론트엔드 버전 `0.9.2-ba3591f861e9`. 화면 파일만 바뀌어 HA 재시작 없이 새로고침으로 적용됩니다. 실제 HA 화면은 미확인. 버전 변경·릴리즈 없음.
 
 ## 2026-12-28 — 충전 기록 행 세로 가운데 정렬, 최신 충전이 맨 위로
 
 - 새 디자인(한국어·영어) 충전 탭의 충전 기록 행에서 아이콘·충전소/시간·금액 열이 위쪽에 붙어 있던 것(`align-items:start`)을 세로 가운데 정렬로 바꿨습니다(`carrot-flow-base-css.js`).
 - 선택한 날짜의 충전 기록을 시작 시각 기준 최신순으로 정렬해, 가장 마지막 충전이 맨 위에 오게 했습니다(`carrot-dashboard-ko.js`, `carrot-dashboard-en.js`). 기록 번호(`data-charge-record`)는 그대로라 수정·삭제 대상은 바뀌지 않습니다. 기존 디자인은 변경 없음.
 - 검증: 화면 테스트 176건 중 164건 통과(실패 12건은 기존과 같은 목록). 새 테스트로 정렬 순서와 정렬 규칙을 확인했고, 프리뷰에서 세 열의 세로 중심이 같음을 확인했습니다.
-- 배포: `main` 커밋 `4807646` 푸시. HA 서버의 3개 파일이 직전 반영과 같음을 확인하고 `/config/carrot_ha/deployment-backups/4807646/before/`에 백업한 뒤 직접 반영, SHA256 일치(`carrot-dashboard-ko.js` `dc94febe…`, `carrot-dashboard-en.js` `8b568655…`, `carrot-flow-base-css.js` `a0e49af5…`). `/api/carrot_ha/frontend-version` `0.9.2-7023d2f677ab`. 새로고침으로 적용, 실제 HA 화면은 사용자 확인 대기. 릴리즈 발행 없음.
+- 배포: `main` 커밋 `1b051c2` 푸시. HA 서버의 3개 파일이 직전 반영과 같음을 확인하고 `/config/carrot_ha/deployment-backups/4807646/before/`에 백업한 뒤 직접 반영, SHA256 일치(`carrot-dashboard-ko.js` `dc94febe…`, `carrot-dashboard-en.js` `8b568655…`, `carrot-flow-base-css.js` `a0e49af5…`). `/api/carrot_ha/frontend-version` `0.9.2-7023d2f677ab`. 새로고침으로 적용, 실제 HA 화면은 사용자 확인 대기. 릴리즈 발행 없음.
 
 ## 2026-12-28 — 영어 대시보드에도 새 디자인 적용, 화면 높이 채우기, 2D 이미지 제거, 지도 카드 블러 폭 통일
 
@@ -1056,7 +1059,7 @@
 
 ## 2026-11-18 — GitHub Actions 상태 기능 HA 직접 반영·사용자 재시작 대기
 
-- 구현7923235 main 푸시 후 HA 기존3파일해시 재확인, /config/carrot_ha/deployment-backups/github-actions-7923235b6962에 원본3파일·manifest·deployment.json·복구script 보존. 일반 SSH 쓰기는 root소유 backup디렉터리에서 설치 전 거부돼 기존sudo권한으로 동일 범위만 반영. Python4+terminalJS1 파일 설치해시가 커밋payload와 일치, Python AST·기존백업해시·rollback개행7개/sh-n 검증.
+- 구현e240cae main 푸시 후 HA 기존3파일해시 재확인, /config/carrot_ha/deployment-backups/github-actions-7923235b6962에 원본3파일·manifest·deployment.json·복구script 보존. 일반 SSH 쓰기는 root소유 backup디렉터리에서 설치 전 거부돼 기존sudo권한으로 동일 범위만 반영. Python4+terminalJS1 파일 설치해시가 커밋payload와 일치, Python AST·기존백업해시·rollback개행7개/sh-n 검증.
 - CI44216700326에서 신규12개·radar-ha-python 통과. 전체regression은 이전44205172328과 같은 test_covering_projection_never_reads_table_body 1건 실패, 관련 투영/검사는 이번diff없음. 이후 단계skip으로 전체CI통과로 보고하지 않는다. 로컬 기존GitStatus3개·카드7개 통과와 구분.
 - 사용자에게 HA Core재시작을 안내했고 “나중에 재시작” 응답. 상태는 파일반영 완료/실행중적용·실제 background Store·운영카드 확인 대기. 에이전트재시작·reload 미실행. 재시작 후 Store관측과 브라우저강력새로고침 확인 예정. docs/GITHUB_ACTIONS_HEALTH.md에 배포/한계 기록.
 - 새태그/릴리즈/manifest변경·Comma/수신기설치·DB/설정변경·푸시알림/Codex자동화 없음. 사용자기존미커밋 작업 보존, 배포기록만 분리커밋·푸시.
@@ -1119,7 +1122,7 @@
 ## 2026-11-18 — 상세기록 저장 단계별 측정·개선 착수
 
 - 사용자 요청: 저장 단계별 시간 측정으로 병목을 확인하고 개선 전후 비교. 운영 원본 DB를 시험 수정하지 않고 서버 임시 SQLite 백업에서 저장 전/후 동기화·스냅샷·투영·집계·합계·조회 시간을 측정한다. 개인 기록/식별자/금액은 출력하지 않는다.
-- 시작 점검: 기존 로컬 지침·문서·프리뷰 변경을 보존. 원격 main 004dfd7까지의 최신 변경을 fast-forward하고 문서 로컬 변경을 복원했다. 원본·병합본은 /private/tmp/carrot-save-preserve-0sv2bz_0에 보존. 사용자 스태시/스테이징 변경 없음.
+- 시작 점검: 기존 로컬 지침·문서·프리뷰 변경을 보존. 원격 main 8ceec15까지의 최신 변경을 fast-forward하고 문서 로컬 변경을 복원했다. 원본·병합본은 /private/tmp/carrot-save-preserve-0sv2bz_0에 보존. 사용자 스태시/스테이징 변경 없음.
 - 관련: scripts/profile_journal_save.py 및 저장 경로. 현재 측정 진행 중이며 실행 코드 수정·운영 배포·재시작·새 릴리즈 없음. 결과·개선 범위·검증은 후속 기록한다.
 
 ## 2026-11-18 — 충전 단가 설정 Unknown command 조사
@@ -1258,7 +1261,7 @@
 - **최신 사용자 결정 — 추후 탐구 예정:** 현재 주행가능거리 계산 로직에 만족하므로 그대로 유지한다. DID2AB6 진단 조회는 향후 참고 항목으로 보존하며 현재 구현·안전 정책 변경·실차 송신은 진행하지 않는다. 이후 Comma가 켜져 있다는 사용자 설명이 있었으므로 현재 보류 이유를 오프라인으로 해석하지 않는다. `docs/RANGE_DIAGNOSTIC_HANDOFF.md`와 하네스 문서에 이 결정을 반영했다. 기존 구현·운영 코드 변경 없음.
 - **일시정지 — 사용자 지시:** 현재 Comma가 원인 미상의 오프라인이므로 작업 기록만 남기고 중단한다. 오프라인 원인은 조사하지 않았다. 재개 지시 전 코드 적용·커밋·푸시·배포·차량 송신을 진행하지 않는다. Panda 안전 정책 변경은 아직 승인되지 않았으며, 설명 요청 이후 사용자가 작업을 일시정지했다.
 - 사용자 제공 Konik.ai `VW MEB Gateway - Harness`(17.08.25,1/1)를 `docs/hardware/`에 원본 그대로 보존하고 SHA-256을 확인했다. `docs/CURRENT_VEHICLE_HARNESS.md`에 VW/Molex 핀·시점·CAN 분기·논리버스 방향과 미검증 진단 접근을 기록한다. 다음 기능 조사에서 OBD 지원을 현재 하네스 지원으로 오인하지 않도록 한다.
-- 기존 TM_01 버튼3개/결과 센서는 이미51eefe2에서 제거됐으며, 엔터티 등록 정리는 사용자 HA 재시작 시 실행되는 상태다. 해당 종료 기능을 복원하지 않는다.
+- 기존 TM_01 버튼3개/결과 센서는 이미dc72104에서 제거됐으며, 엔터티 등록 정리는 사용자 HA 재시작 시 실행되는 상태다. 해당 종료 기능을 복원하지 않는다.
 - 새 DID2AB6 요청 준비: 로컬 코드를 확인한 결과 차량 프로세스의 단일 sendcan 소유권과 Panda 정상 MEB 정책의 송신 허용 범위 변경이 필요하다. 변경안은 bus1의 고정 읽기 요청/응답 흐름제어, P·정지·제어 해제·신선도 확인, 1회 및 재시도 없음이다. 차량 제어 경로/Panda 안전 정책 변경은 자동 승인 심사에서 별도 구체적 승인 필요로 차단됐다. 사용자가 설명을 요청하여 영향과 범위를 설명했으며, 승인 전 해당 소스를 수정·배포하거나 차량에 송신하지 않는다.
 - 검증: 원본 PDF1페이지 렌더링·배선 시각 검토, 기존 연구의7/8 FAS·13/14 Powertrain·1/2 AB 분류 대조, 기존 시험 종료 문서·정리 코드 확인. 실제 배선 연속성/진단 응답은 미측정. HA 운영 파일은 이전 시험 모듈3개 부재 및 entity_migration.py의 로컬/운영 SHA-256 일치를 확인했다. HA 재시작/실행 중 엔터티 제거 여부는 미확인이다. 문서와 원본 도면은 로컬 작업본에 보존했다. 커밋·푸시·실행 코드 배포는 하지 않았다. 새 릴리즈·태그·Comma 업데이트/재시작 없음.
 
@@ -1271,7 +1274,7 @@
 
 ## 2026-11-11 — 차계부 OCR 다운로드 진행률 HA 직접 반영
 
-- a509f47의 차계부 화면 모듈 3개를 백업 후 HA에 반영, 해시·HTTP 확인. 재시작 불필요. 실제 앱 확인 대기. 상세: vehicle-journal/CHANGELOG.md.
+- 2e1ebd4의 차계부 화면 모듈 3개를 백업 후 HA에 반영, 해시·HTTP 확인. 재시작 불필요. 실제 앱 확인 대기. 상세: vehicle-journal/CHANGELOG.md.
 
 ## 2026-11-11 — 차계부 영수증 OCR 모델 다운로드 진행률
 
@@ -1279,7 +1282,7 @@
 
 ## 2026-11-11 — 차계부 영수증 OCR 교체 HA 직접 반영
 
-- 02bae85의 차계부 화면 모듈 2개와 PaddleOCR 자산 7개를 백업 후 HA에 반영, 해시·HTTP 제공 확인. 재시작 불필요. 실제 화면 인식은 사용자 확인 대기. 상세: vehicle-journal/CHANGELOG.md.
+- 40c2566의 차계부 화면 모듈 2개와 PaddleOCR 자산 7개를 백업 후 HA에 반영, 해시·HTTP 제공 확인. 재시작 불필요. 실제 화면 인식은 사용자 확인 대기. 상세: vehicle-journal/CHANGELOG.md.
 
 ## 2026-11-11 — 차계부 주유 영수증 OCR 교체
 
@@ -1293,9 +1296,9 @@
 - Comma: openpilot 11a80a6ae에 선택형 mode35·부팅/만료 임대·서명 Init0 가설의 제한 송신·수신/반환/잠금 상태 구분을 구현·푸시. 기본 noOutput/주행 allowlist 유지, 현재 실차 설치·송신 없음.
 - 검증: 실제 C 안전 훅/C++ 임대5개, CLI 의미/가드4개, HA 백엔드3개·실제 로컬 WebSocket2개·기존 터미널5개(합계19개) 통과. 실제 H7/F4 펌웨어 빌드·서명, 갱신 cereal 생성 및 macOS의 pandad 실제 C++ 소스 컴파일 검사 통과. flipped 하네스의 논리 버스0은 컨트롤러2를 검사하도록 091b69d6c에서 수정했다. Linux 전체 링크 CI는 미확인이다.
 - 배포: HA f43329d 커밋·푸시 후 실행 파일5개를 백업·직접 반영했고 원본 백업/배포 파일 해시를 재확인했다. 백업·rollback.py: /config/carrot_ha/deployment-backups/tm01-251f4a2930fc. 첫 백업 생성은 디렉터리 권한으로 파일 변경 전 중단됐고 기존 비대화형 sudo 경로로 완료했다. Comma 091b69d6c 사용자 clean pull/재부팅 및 HA 사용자 재시작 필요. 릴리즈/태그·실차 시험·재부팅은 하지 않음. 실제 도어 동작·네이티브 source bus·서명/깨우기 수용 미검증. 관측된 canState0 오류는 현재 논리 버스2의 통계이며 시험 버스0의 컨트롤러2 통계와 혼동하지 않는다.
-- CI: HA 실행42954103492의 전체 회귀는 기존 test_covering_projection_never_reads_table_body에서 실패했다. 변경 전 ef63ef9의 실행42939438573/job130257461368에서도 같은 실패를 확인했고 관련 소스·테스트 diff는 없다. 해당 테스트 로컬4개는 통과. 이번 시험/터미널 검사를 기존 회귀 실패와 독립적으로 실행하는 tm01-trial job을 추가했다. 전체 CI 성공으로 보고하지 않는다.
-- 추가 확인: f24b827의 시험 전용 tm01-trial job130347781994는 통과했다. 실제 기기/기존 터미널 프로토콜과 마지막 대조 중 출력 필드가 data가 아닌 b64임을 확인해 결과 파서와 모의 기기 fixture를 수정했다. 수정 후 시험/WebSocket5개와 기존 터미널5개 로컬 재검증 통과. 이 추가 수정도 반영·해시 확인하며 최신 CI는 별도로 확인한다. 실제 버튼 요청은 아직 보내지 않았다.
-- 최종 반영: b64 수정 eda6036의 HA 실행 파일5개도 직접 반영·해시 확인 완료, 추가 백업/rollback.py는 /config/carrot_ha/deployment-backups/tm01-eda60364becf. 기능 전체 이전 상태 백업은 최초 tm01-251f4a2930fc를 보존한다. 최신 CI42968571895의 시험 전용 job130351439677 및 radar-ha-python은 통과했고, 전체 regression은 기존과 같은 state_projection 검사1개에서 실패했다.
+- CI: HA 실행42954103492의 전체 회귀는 기존 test_covering_projection_never_reads_table_body에서 실패했다. 변경 전 b7422bf의 실행42939438573/job130257461368에서도 같은 실패를 확인했고 관련 소스·테스트 diff는 없다. 해당 테스트 로컬4개는 통과. 이번 시험/터미널 검사를 기존 회귀 실패와 독립적으로 실행하는 tm01-trial job을 추가했다. 전체 CI 성공으로 보고하지 않는다.
+- 추가 확인: 7e8bc9f의 시험 전용 tm01-trial job130347781994는 통과했다. 실제 기기/기존 터미널 프로토콜과 마지막 대조 중 출력 필드가 data가 아닌 b64임을 확인해 결과 파서와 모의 기기 fixture를 수정했다. 수정 후 시험/WebSocket5개와 기존 터미널5개 로컬 재검증 통과. 이 추가 수정도 반영·해시 확인하며 최신 CI는 별도로 확인한다. 실제 버튼 요청은 아직 보내지 않았다.
+- 최종 반영: b64 수정 8b94e0b의 HA 실행 파일5개도 직접 반영·해시 확인 완료, 추가 백업/rollback.py는 /config/carrot_ha/deployment-backups/tm01-eda60364becf. 기능 전체 이전 상태 백업은 최초 tm01-f43329d1e8e3를 보존한다. 최신 CI42968571895의 시험 전용 job130351439677 및 radar-ha-python은 통과했고, 전체 regression은 기존과 같은 state_projection 검사1개에서 실패했다.
 - 원복 기준: 실제 기기 소스2f71f8b0d65b18421ea7e96ad22f11d0479dd200/추적 파일 clean과 기존 H7 펌웨어 파일93,264bytes(SHA256 5680d29711bee77ba62a13617d5819fe039cdbd0a306ff9172b85f32f2ac8a16)을 Git 밖 로컬 영구 공간에 읽기 백업·검증했다. 시작 시 기록된 PandaSignatures와 이미지 서명은 일치하지만 현재 플래시를 직접 SPI로 읽은 검증은 아니다. 원복 시 이번 소스 변경을 Git에서 선택적으로 되돌려 푸시하고 사용자가 pull/재부팅해 대응 펌웨어를 맞춘다. 일반 원복에 전체 Comma 재설치는 필요하지 않지만 플래시 실패 시 별도 Panda 복구가 필요할 수 있다. 실제 Comma 설치/플래시/재부팅은 아직 하지 않았다.
 
 ## 2026-11-11 — 원격 공조 연구의 하네스 접근 한계 확인
@@ -1307,7 +1310,7 @@
 
 - meb-can-research에서 meb-preheat 원저자의 실내 공조 수신 정의를 추가 확인했다. EV-CAN15/16 접근과 현재 하네스 분기를 구분하고 기존 전체 대장의 핵심 공조 ID 부재를 대조했다. 자세한 근거: docs/stationary-climate-route-followup-2026-11-11.md(연구 저장소).
 - 오프라인 수신 해석기·반례 검증 추가, 전체26검사 통과. 시작/정지 명령 수용·깨우기·실차 송신 준비는 여전히 미완료. 차량 조회·송신·UDS·HA/Comma 실행 코드 변경·설치·릴리즈 없음.
-- 이전 기록의 발행 보류는 승인 전 이력이다. 사용자가 구체적 내용·목적지를 승인한 뒤 연구 e04ee2c와 공통 기록 befa218의 GitHub main 반영을 확인했다. 이번 후속 기록도 같은 연구 범위로 Git에 보존한다.
+- 이전 기록의 발행 보류는 승인 전 이력이다. 사용자가 구체적 내용·목적지를 승인한 뒤 연구 e04ee2c와 공통 기록 034403c의 GitHub main 반영을 확인했다. 이번 후속 기록도 같은 연구 범위로 Git에 보존한다.
 
 ## 2026-11-11 — 주차 원격 공조·잠금 제어 준비 읽기 진단
 
@@ -1322,7 +1325,7 @@
 
 ## 2026-11-11 — 차계부 기록 시각 HA 직접 반영 (재시작 대기)
 
-- a21069e의 store.py와 차계부 화면 2개 파일을 백업(`deployment-backups/record-time-a21069e`, rollback.sh 포함) 후 반영, 파일·HTTP 해시 일치 확인. HA 재시작 후 동작. 상세: `vehicle-journal/CHANGELOG.md`.
+- 145f5f7의 store.py와 차계부 화면 2개 파일을 백업(`deployment-backups/record-time-a21069e`, rollback.sh 포함) 후 반영, 파일·HTTP 해시 일치 확인. HA 재시작 후 동작. 상세: `vehicle-journal/CHANGELOG.md`.
 
 ## 2026-11-11 — 차계부 기록 시각 표시·입력
 
@@ -1353,13 +1356,13 @@
 - 관련 파일: custom_components/carrot_ha/frontend/carrot-assist-stats.js(신규), carrot-dashboard-ko.js, carrot-dashboard-en.js, tests/dashboard-assist-stats.test.mjs(신규), tests/dashboard-dependency-version.test.mjs(의존 모듈 4→5개).
 - 검증: 신규 10개 시험과 의존 모듈 시험 통과. 실제 HA 집계(11-09 조회분)를 `callWS` 목으로 연결해 운영 카드 코드를 브라우저에서 확인했다(한국어·영어, 누적↔선택일, 기록 없는 날, 최근 7일 밖 막대, 스크롤 위치 유지). 전체 `tests/*.test.mjs`에서 camera-360, charging-curve, debug-freshness, motion-status, range-c3-and-fixes 5개 파일은 변경 전 origin/main에서도 같은 방식으로 실패한다(이번 변경과 무관).
 - 미확인·제외: 디버그 대시보드에는 적용하지 않았다. 실제 터치 기기, 게이지 전환의 움직임(검증 창이 숨김 상태라 끝 상태만 확인), 운영 HA 화면은 반영 후 확인이 필요하다. Python 시험은 변경이 없어 다시 돌리지 않았다. 릴리즈·태그 없음.
-- 배포 상태: c272182를 origin/main에 푸시했고 HA SSH로 직접 반영했다(사용자 승인, 11:28 KST). 반영 전 HA의 ko/en 대시보드가 53340a0과 일치함(CR 제외)을 확인하고 `/homeassistant/carrot_ha/deployment-backups/assist-ui-c272182/before`에 백업(SHA256SUMS.before)했다. 신규 `carrot-assist-stats.js`와 ko/en 3개 파일의 크기·SHA-256이 커밋과 일치한다(24a8a951…, 7b622de3…, ba9330bd…). 서버가 반환하는 프런트엔드 버전이 `0.9.0-12d0e20a7de8`로 바뀌었고 정적 파일 200을 확인했다. HA 재시작은 필요 없고 브라우저 새로고침만 하면 된다. 운영 화면의 실제 표시와 사용자 브라우저 동작은 미확인이다. 릴리즈·태그 없음.
+- 배포 상태: 4ced4cb를 origin/main에 푸시했고 HA SSH로 직접 반영했다(사용자 승인, 11:28 KST). 반영 전 HA의 ko/en 대시보드가 b895065과 일치함(CR 제외)을 확인하고 `/homeassistant/carrot_ha/deployment-backups/assist-ui-c272182/before`에 백업(SHA256SUMS.before)했다. 신규 `carrot-assist-stats.js`와 ko/en 3개 파일의 크기·SHA-256이 커밋과 일치한다(24a8a951…, 7b622de3…, ba9330bd…). 서버가 반환하는 프런트엔드 버전이 `0.9.0-12d0e20a7de8`로 바뀌었고 정적 파일 200을 확인했다. HA 재시작은 필요 없고 브라우저 새로고침만 하면 된다. 운영 화면의 실제 표시와 사용자 브라우저 동작은 미확인이다. 릴리즈·태그 없음.
 
 ## 2026-11-09 — 오픈파일럿 사용 통계 준비 상태 조사
 
 - FSD 형태 누적/일별 사용률·최장 연속 거리 조사. 전체 거리·enabled 기반은 있으나 활성 거리/구간 영속 집계·전용 API 미확인.
 - 근거·필요 작업: docs/openpilot-usage-stats-readiness-2026-11-09.md. collector/engine.py, receiver.py, HA storage/cloud_feed/history 및 driving_logs 정적 조사.
-- 검증: HEAD 6306496 기준. openpilot 경로 부재·pull 권한 제한으로 최신 차량 소스/운영 DB 미확인. 기존 사용자 변경과 복사본 보존.
+- 검증: HEAD f26ca05 기준. openpilot 경로 부재·pull 권한 제한으로 최신 차량 소스/운영 DB 미확인. 기존 사용자 변경과 복사본 보존.
 - 배포: 코드/UI 수정·재시작·릴리즈 없음. 조사 기록은 로컬 작성, 커밋·푸시 미수행.
 - 추가 기록(2026-11-11): 당시 로컬에만 남아 있던 이 조사 기록을 사용자 요청으로 커밋했다. 이후 사용 통계는 구현되어 루트 CHANGELOG.md의 2026-11-09 사용 통계 항목들에 기록돼 있다. 프리뷰 폴더 preview/assist-stats(약 40MB, 실제 주행 통계 포함)는 커밋하지 않았다.
 
@@ -1393,7 +1396,7 @@
 
 ## 2026-11-06 — 추세 순위 막대 cebf3e7 HA 직접 반영
 
-- 배포 커밋: cebf3e7(main 푸시, 원격 대비 미푸시 0). HA 기존 두 화면 파일이 직전 배포 커밋 4cb71ac와 SHA-256 일치(카드 8e57fbcbb374, 디자인 f66e2372f66c)함을 확인한 뒤 `/config/carrot_ha/deployment-backups/trend-rank-dbf56ff/before/`에 백업했다.
+- 배포 커밋: cebf3e7(main 푸시, 원격 대비 미푸시 0). HA 기존 두 화면 파일이 직전 배포 커밋 1de14ba와 SHA-256 일치(카드 8e57fbcbb374, 디자인 f66e2372f66c)함을 확인한 뒤 `/config/carrot_ha/deployment-backups/trend-rank-dbf56ff/before/`에 백업했다.
 - `carrot-vehicle-journal.js`, `carrot-journal-design.js` 두 파일만 반영했다. 설치 파일과 HA 로컬 HTTP(`/carrot_ha_static/`) 응답 SHA-256이 커밋과 일치(카드 b13d7364ff58, 디자인 7cbb90aaeb9a). `/api/carrot_ha/frontend-version` HTTP 200.
 - 운영 DB·설정·사진·Python 코드 변경 및 HA 재시작 없음. 사용자 브라우저 새로고침 후 실제 화면(순위 막대·툴팁·강조·1,680px/3열) 확인은 대기. 이전 화면이 보이면 새 화면 버전 적용 또는 사용자 HA 재시작이 필요할 수 있다. 새 릴리즈/태그 없음.
 
@@ -1470,7 +1473,7 @@
 
 ## 2026-11-06 — 위치 디버깅 UI 제거 f2dc02c HA 반영 확인
 
-- f2dc02c554c99f0a7be3543788bcfbf3fbb93225 main 커밋·푸시 및 원격 대비 미푸시 커밋 0 확인. 동시 완료된 자동 충전 수정 6aeed30을 보존했다.
+- f2dc02c554c99f0a7be3543788bcfbf3fbb93225 main 커밋·푸시 및 원격 대비 미푸시 커밋 0 확인. 동시 완료된 자동 충전 수정 1ea93c4을 보존했다.
 - HA 기존 두 파일이 직전 커밋과 일치함을 재확인하고 `/homeassistant/carrot_ha/deployment-backups/location-debug-fb2fe4211f5f/before/`에 원본 백업 및 deployment.json 해시 기록 후 두 화면 파일만 반영했다.
 - 설치 파일과 HA HTTP 응답 SHA-256 일치: carrot-vehicle-journal.js `03cfed5b8c77`, carrot-journal-design.js `f66e2372f66c`. DB·사진·설정·Python·수신기·Comma 수정 및 HA 재시작·릴리즈 발행 없음.
 - 실제 사용자 Chrome HTTPS 차계부를 새로고침하고 상세 기록 11월/10월을 확인했다. 10월 30행에서 진단 컨트롤 0개·일반 분류 30개를 확인하고 장소/금액/수정·삭제 버튼 렌더링을 시각 검증했다. 최초 기존 탭의 연결 끊김은 새로고침 후 정상 로딩됐다. 등록 패널과 하위 모듈의 Network URL 개별 추출은 미실시다.
@@ -1481,7 +1484,7 @@
 
 - 커밋 제목: vehicle-journal: remove temporary location diagnostic UI
 - 사용자 프리뷰 승인 후 상세 기록의 `주소만`·위치 조회 실패/대기 배지, 펼침 진단 패널, 진단 정보 복사, 전용 이벤트·상태·CSS를 제거한다. 일반 분류·장소·수정/사진 조작을 유지한다. 자동 위치 조회·재시도·저장 및 진단 API/DB는 변경하지 않는다.
-- 관련 파일: frontend/carrot-vehicle-journal.js, carrot-journal-design.js. 같은 세션 동안 별도 작업에서 자동 충전 수정 6aeed30/배포 기록 2896421이 커밋되어 이를 보존하며, 이번 diff는 진단 UI 제거에 한정한다.
+- 관련 파일: frontend/carrot-vehicle-journal.js, carrot-journal-design.js. 같은 세션 동안 별도 작업에서 자동 충전 수정 6aeed30/배포 기록 66de3c0이 커밋되어 이를 보존하며, 이번 diff는 진단 UI 제거에 한정한다.
 - 검증: 승인 전 실제 모듈 합성 프리뷰에서 기존 배지 11개 → 제거 후 0개, 1280/390/320px 및 pageerror 없음 확인. 프로덕션 node --check 및 실제 전체 모듈 Chromium 1280/390/320px에서 진단 UI 없음·분류/장소 표시·기록 수정창 열기 통과, pageerror 없음. 기존 browser-check.cjs는 제거 전 HEAD에서도 jIcon 미정의로 타임아웃(테스트 하네스 문제).
 - 배포: main 최신 동기화 확인. 커밋·푸시·HA 백업/직접 반영 준비 중, 실제 HA 브라우저 적용은 미확인. 새 릴리즈·태그 없음.
 
@@ -1494,7 +1497,7 @@
 
 ## 2026-11-06 — 자동 충전 기록 수정 1ea93c4 HA 직접 반영
 
-- 커밋 6aeed30b88a1f37152e373227a9df02c005c3f50을 main에 푸시했다. 다른 작업의 변경 기록/미추적 프리뷰를 분리·보존했다. 원격 main 대비 미푸시 커밋 0 확인.
+- 커밋 1ea93c4010c4f12f20f34b21aa036ea2a0cb1187을 main에 푸시했다. 다른 작업의 변경 기록/미추적 프리뷰를 분리·보존했다. 원격 main 대비 미푸시 커밋 0 확인.
 - HA 기존 4개 파일이 직전 Git 기준 SHA-256과 일치하고 새 charge_edit.py가 없음을 다시 확인한 뒤 `/config/carrot_ha/deployment-backups/automatic-charge-edit-6aeed30b88a1/before/`에 원본을 백업했다. deployment.json에 원본/변경 해시와 배포 커밋을 기록했다.
 - 5개 파일 설치 해시 앞 12자리: frontend/carrot-vehicle-journal.js a6f22cda7ac5, vehicle_journal/store.py 0c672f34b2b9, source.py 3747d484b938, station_stats.py 768d1293aed7, charge_edit.py a0d2a3840467. Python 소스 compile 검증 및 HA 로컬 `/carrot_ha_static/carrot-vehicle-journal.js` HTTP 해시 일치.
 - 첫 실행은 Windows 명령 길이 제한으로 전송 전 중단, 두 번째는 root 소유 백업 디렉터리 권한으로 파일 변경 전 중단했다. SSH 표준입력·sudo -n 경로로 최종 반영했다. DB/사진/설정 수정 및 HA 재시작을 실행하지 않았다.
@@ -1535,11 +1538,11 @@
 - Comma: openpilot `carrot-ha-assist-stats`의 7862875를 carrot-wip-model_selector-ha에 빨리 감기로 병합했다(11ac6aa1..7862875). 정정: 앞선 기록의 기준 커밋 1bfc105a는 틀렸고 실제 기준은 11ac6aa1이다. 푸시 전 test_assist_stats·test_trip_measurements·test_outbox_lanes·test_param_polling을 다시 통과했다.
 - 수신 앱 0.1.5 실행 중(공개 /health). 사용자 Comma `git pull --ff-only`·재부팅 대기. 실차 첫 주행의 assist 도착·HA 저장은 미확인. 릴리즈 없음.
 
-## 2026-11-05 — 오픈파일럿 사용 통계(5306594) HA 직접 반영
+## 2026-11-05 — 오픈파일럿 사용 통계(a96a0a4) HA 직접 반영
 
 - CI 성공 확인: https://github.com/helico717/carrot-ha/actions/runs/42020031513 (regression, radar-ha-python).
-- 반영 전 HA의 storage.py·__init__.py SHA-256이 5306594^와 일치했고, assist_stats.py·assist_ws.py는 없었다. `/config/carrot_ha/deployment-backups/assist-5306594/before/`에 백업하고 SHA256SUMS.before로 검증했다.
-- 커밋 5306594의 파일을 staging에 올려 HA 서버 Python으로 문법을 검사한 뒤 root:root 644로 반영했다. SHA-256 앞 16자리가 커밋과 일치한다: assist_stats 6ed4e8473ec2c138, assist_ws 58c5076c4fc41658, storage 749eb9855810c533, __init__ 2f6cbcdf06c63012. 남은 임시 파일 없음.
+- 반영 전 HA의 storage.py·__init__.py SHA-256이 a96a0a4^와 일치했고, assist_stats.py·assist_ws.py는 없었다. `/config/carrot_ha/deployment-backups/assist-5306594/before/`에 백업하고 SHA256SUMS.before로 검증했다.
+- 커밋 a96a0a4의 파일을 staging에 올려 HA 서버 Python으로 문법을 검사한 뒤 root:root 644로 반영했다. SHA-256 앞 16자리가 커밋과 일치한다: assist_stats 6ed4e8473ec2c138, assist_ws 58c5076c4fc41658, storage 749eb9855810c533, __init__ 2f6cbcdf06c63012. 남은 임시 파일 없음.
 - 수신 앱 공개 /health가 0.1.5를 반환했다(사용자가 이미 업데이트).
 - 사용자 HA 재시작 대기. 재시작 뒤 영구 테이블 생성·보충 처리·websocket 응답은 미확인. Comma 변경은 아직 병합 전이라 새 통계는 아직 들어오지 않는다. 릴리즈 없음.
 
@@ -1578,14 +1581,14 @@
 ## 2026-11-05 — IQ.drive 실행 코드 제거(39a9527) HA 직접 반영
 
 - CI 성공 확인: https://github.com/helico717/carrot-ha/actions/runs/42012464437
-- 반영 전 HA의 대상 8개 파일 SHA-256이 0cd121a와 모두 일치함을 확인했다. `/config/carrot_ha/deployment-backups/iq-runtime-66f7162/before/`에 백업하고 SHA256SUMS.before로 검증했다.
+- 반영 전 HA의 대상 8개 파일 SHA-256이 6bafa7d와 모두 일치함을 확인했다. `/config/carrot_ha/deployment-backups/iq-runtime-66f7162/before/`에 백업하고 SHA256SUMS.before로 검증했다.
 - 6개 파일을 root:root 644로 반영하고 `driving_logs/pilot.py`, `frontend/carrot-pilot-pause.js`를 삭제했다. SHA-256 앞 16자리가 커밋과 일치한다: __init__ 0c444c20c5aa60bc, http ead55838a210f349, transfer_policy 52a7805fd7e7ee7c, logs-card c7c4d201085b7899, parameter-tuning-card d32d1abc438d51b0, terminal-card 87641a3eee11b897. `/carrot_ha_static/`의 세 카드 응답도 같은 해시이고, carrot-pilot-pause.js는 HTTP 404. 남은 pilot 참조 없음.
 - 첫 시도는 Windows의 `git archive`가 CRLF로 바꾼 파일을 올려 해시가 달랐다(동작에는 영향 없는 줄바꿈 차이). 곧바로 Git blob 원본으로 다시 반영해 일치를 확인했다.
 - Python 백엔드 변경은 HA 재시작 후 적용된다. 재시작과 실제 화면 확인은 사용자 대기. 원복은 백업 폴더 파일을 원위치로 복사하면 된다. 릴리즈 없음.
 
 ## 2026-11-05 — HA 실행 코드의 IQ.drive 분기 제거
 
-- 사용자 요청으로 IQpilot 정리를 실행 코드까지 확대했다. a4541c0·8561893·6f38582의 실행 코드 부분만 되돌렸다.
+- 사용자 요청으로 IQpilot 정리를 실행 코드까지 확대했다. a4541c0·94037bc·cf68872의 실행 코드 부분만 되돌렸다.
 - 제거: `driving_logs/pilot.py`, `frontend/carrot-pilot-pause.js`, devices API의 `pilot_software` 필드, 파라미터 대기열과 주행 로그 세션의 `iq-` 브랜치 409 거부, 장치 전송 정책의 IQ 일시정지(`device_policy_for`는 `policy_for`로 대체), 로그·파라미터 카드의 30초 IQ 재확인과 흐림 화면, 터미널 카드의 IQ.drive 업데이트 버튼 분기(Pull은 항상 당근 명령). 관련 테스트 `test_pilot_pause.py`와 IQ 케이스도 제거했다.
 - 영향: Comma가 당근 브랜치일 때 동작은 이전과 같다. 로그 카드의 30초 장치 재조회가 사라져 HA 요청이 줄어든다.
 - 검증: 이 PC에서 params-card·terminal-git-status·대시보드 회귀 4종과 driving_logs Python 묶음이 통과했다. 남은 Python 10개·JS 6개 실패는 수정 전 origin/main에서도 똑같이 실패하는 Windows 환경 문제다. Linux CI와 HA 직접 반영 결과는 아래 반영 기록에 남긴다. 릴리즈 없음.
@@ -1599,21 +1602,21 @@
 
 ## 2026-11-05 — 테마 되돌림(4a1dfcf) HA 직접 반영
 
-- 반영 전 HA의 carrot-dashboard-ko/en.js, carrot-vehicle-journal.js, carrot-charge-payment.js, carrot-journal-panel-runtime.js, carrot-ui-theme.js SHA-256이 6306496과 모두 일치함을 확인했다. 6개 파일을 `/homeassistant/carrot_ha/deployment-backups/ui-theme-revert-065eaac/before/`에 백업하고 SHA256SUMS.before로 검증했다.
-- 065eaac의 5개 파일을 root:root 644로 반영하고 carrot-ui-theme.js를 삭제했다. HA 파일과 `/carrot_ha_static/` HTTP 응답의 SHA-256 앞 12자리가 커밋과 일치: ko a744aaaf2350, en b6202ed5f788, journal f87742e69c37, charge-payment aab0e2aa439b, journal-panel-runtime 20951b10481b. carrot-ui-theme.js는 HTTP 404.
+- 반영 전 HA의 carrot-dashboard-ko/en.js, carrot-vehicle-journal.js, carrot-charge-payment.js, carrot-journal-panel-runtime.js, carrot-ui-theme.js SHA-256이 f26ca05과 모두 일치함을 확인했다. 6개 파일을 `/homeassistant/carrot_ha/deployment-backups/ui-theme-revert-065eaac/before/`에 백업하고 SHA256SUMS.before로 검증했다.
+- 4a1dfcf의 5개 파일을 root:root 644로 반영하고 carrot-ui-theme.js를 삭제했다. HA 파일과 `/carrot_ha_static/` HTTP 응답의 SHA-256 앞 12자리가 커밋과 일치: ko a744aaaf2350, en b6202ed5f788, journal f87742e69c37, charge-payment aab0e2aa439b, journal-panel-runtime 20951b10481b. carrot-ui-theme.js는 HTTP 404.
 - 첫 시도는 HA 로그인 셸이 변수를 단어 분리하지 않아 백업 복사에서 중단됐다(운영 파일 변경 없음). sh 스크립트로 다시 실행했다.
 - 프런트 버전 값(manifest+JS 해시)은 HA 시작 시 계산되므로 HA 재시작 전까지 갱신되지 않는다. 브라우저 강력 새로고침(Ctrl+F5)으로 적용하며, 이전 화면이 남으면 HA 재시작이 필요하다. 실제 HA 화면 확인은 사용자 대기. 원복은 백업 폴더 파일을 frontend로 복사하면 된다. 릴리즈 없음.
 
 ## 2026-11-05 — HA 테마 연동·포인트 색상 설정 전체 되돌림(아카이브 보존)
 
-- 사용자 요청으로 통합 화면 설정(HA 테마 따르기/라이트/다크 3단 모드, 포인트 색상, 공용 팝업 스킨, 차계부 라이트 팔레트)을 모두 되돌렸다. 대상 커밋: f4af7e6, 78f1d44, 9bb9aee, 46d16d7, a14b7b5, 6306496.
+- 사용자 요청으로 통합 화면 설정(HA 테마 따르기/라이트/다크 3단 모드, 포인트 색상, 공용 팝업 스킨, 차계부 라이트 팔레트)을 모두 되돌렸다. 대상 커밋: f4af7e6, 78f1d44, 9bb9aee, 46d16d7, a14b7b5, f26ca05.
 - 방법: 기능 파일을 직전 커밋 4b6c7c4 상태로 복원했다. carrot-dashboard-ko/en.js, carrot-vehicle-journal.js, carrot-journal-panel-runtime.js, carrot-charge-payment.js, tests/dashboard-dependency-version.test.mjs 복원. carrot-ui-theme.js, docs/dashboard-theme-settings.md, preview/theme-style/, scripts/ui-theme-rollback*.sh, tests/ui-theme.test.mjs 삭제. 변경 기록은 이력 보존을 위해 되돌리지 않았다. 11-03 차량 색상 피커(21721c2)는 범위 밖이라 유지했다.
-- 아카이브: 원격 브랜치 `archive/ui-theme-2026-11-04`(6306496)에 전체 작업을 보존했다. 재사용 시 `git cherry-pick f4af7e6 9bb9aee a14b7b5` 또는 해당 브랜치에서 파일을 가져온다.
-- 검증: e84a87b와 기능 파일 diff 없음(변경 기록만 차이). 대시보드 회귀 테스트 4개 파일 13건 통과.
-- 배포 상태: Git 커밋·푸시만 수행했다. HA에는 아직 테마 코드(b7cdd57판)가 직접 반영된 상태이며 HA 직접 반영·릴리즈는 하지 않았다.
+- 아카이브: 원격 브랜치 `archive/ui-theme-2026-11-04`(f26ca05)에 전체 작업을 보존했다. 재사용 시 `git cherry-pick f4af7e6 9bb9aee a14b7b5` 또는 해당 브랜치에서 파일을 가져온다.
+- 검증: 4b6c7c4와 기능 파일 diff 없음(변경 기록만 차이). 대시보드 회귀 테스트 4개 파일 13건 통과.
+- 배포 상태: Git 커밋·푸시만 수행했다. HA에는 아직 테마 코드(a14b7b5판)가 직접 반영된 상태이며 HA 직접 반영·릴리즈는 하지 않았다.
 
 ## 2026-11-05 — 실제 HA 테마 23종 점검에서 찾은 버그 4건 수정
-- 배포 상태: 커밋 b7cdd57을 HA에 SSH 직접 반영(2026-11-05). 반영 전 ko·en·ui-theme(0d308ee판)이 HA 파일과 일치함을 확인하고 /homeassistant/carrot_ha/deployment-backups/ui-theme-fix2-b7cdd57/before 에 백업(rollback.sh 포함, 이 수정만 되돌림). 반영 후 HA 파일·HTTP 응답 SHA-256 앞 12자리가 커밋과 일치: carrot-ui-theme.js 5fff5a9e8cb1, carrot-dashboard-ko.js 6f4cd5fd1b8b, carrot-dashboard-en.js a7241e85c942, 프런트 버전 0.9.0-d08f92110a03. 재시작 불필요. 릴리즈 없음.
+- 배포 상태: 커밋 a14b7b5을 HA에 SSH 직접 반영(2026-11-05). 반영 전 ko·en·ui-theme(9bb9aee판)이 HA 파일과 일치함을 확인하고 /homeassistant/carrot_ha/deployment-backups/ui-theme-fix2-b7cdd57/before 에 백업(rollback.sh 포함, 이 수정만 되돌림). 반영 후 HA 파일·HTTP 응답 SHA-256 앞 12자리가 커밋과 일치: carrot-ui-theme.js 5fff5a9e8cb1, carrot-dashboard-ko.js 6f4cd5fd1b8b, carrot-dashboard-en.js a7241e85c942, 프런트 버전 0.9.0-d08f92110a03. 재시작 불필요. 릴리즈 없음.
 - 실제 HA 재측정: 버그1 설정 창이 라이브 갱신 약 22초 동안 모달·고정 위치(y=50) 유지, 강제 render()도 미뤘다가 닫을 때 반영. 버그2 visionOS·Liquid Glass 라이트·Graphite·E-ink Dark가 모두 글자색 극성(dark)으로 판정, 글자 변수가 테마 값. 버그3·4 차계부 HA 기본 라이트 글자 대비 미달 178→0, 기록 유형 팝업 10→0, 상단 버튼 어두운 글자+10% 오버레이, Frosted Glass Light 0, 다크 변동 없음(46). 남은 항목(수정 대상 아님): 차계부 설정 창 2~16건, 배경 사진 테마·Graphite 다크의 보조 글자 3~4대 대비, 대시보드 라이트 팔레트의 기존 문제.
 
 - 점검: 사용자 Chrome(Claude in Chrome)으로 HA에 설치된 테마 23개를 라이트·다크로 전환하며 대시보드·차계부의 글자 대비(자동 측정)와 화면을 확인. 결과 목록은 대화에 정리(수정은 사용자 승인 후).
@@ -1625,7 +1628,7 @@
 - 검증(로컬): 신규 ui-theme 10개·의존성·lazy-runtime·view-state·live-loading·charge-payment 통과, 기존 실패 5건(camera-360·charging-curve·debug-freshness·motion-status·range-c3)은 변경 전과 동일. 배포 상태: 커밋 후 HA 직접 반영 예정(릴리즈 없음). 미확인: 실제 HA에서의 재측정.
 
 ## 2026-11-05 — 차계부 라이트 고정이 다크로만 보이던 버그 수정
-- 배포 상태: 커밋 0d308ee를 HA에 SSH 직접 반영. 반영 전 carrot-ui-theme.js(e0fd23a판)·carrot-journal-panel-runtime.js를 /homeassistant/carrot_ha/deployment-backups/ui-theme-fix1-0d308ee/before 에 백업(rollback.sh 포함, 이 수정만 되돌림). 반영 후 HA 파일·HTTP 응답 SHA-256: carrot-ui-theme.js 0180806f9e7e, carrot-journal-panel-runtime.js 4008038b6c81, 프런트 버전 0.9.0-618e7c1e84b2. 재시작 불필요(새로고침).
+- 배포 상태: 커밋 9bb9aee를 HA에 SSH 직접 반영. 반영 전 carrot-ui-theme.js(f4af7e6판)·carrot-journal-panel-runtime.js를 /homeassistant/carrot_ha/deployment-backups/ui-theme-fix1-0d308ee/before 에 백업(rollback.sh 포함, 이 수정만 되돌림). 반영 후 HA 파일·HTTP 응답 SHA-256: carrot-ui-theme.js 0180806f9e7e, carrot-journal-panel-runtime.js 4008038b6c81, 프런트 버전 0.9.0-618e7c1e84b2. 재시작 불필요(새로고침).
 - 사고 기록: 첫 반영 시도에서 배포 스크립트의 반복문이 파일 이름을 한 문자열로 처리해(zsh 단어 분리 없음) 원격 carrot-ui-theme.js가 약 1분간 0바이트가 되었다(그동안 대시보드·차계부가 새 모듈 로드 실패 가능). 백업 해시와 새 파일로 즉시 재반영해 크기·해시를 검증했다. 이후 배포는 파일 이름을 명시한 반복문만 쓴다.
 
 - 사용자 보고(실제 HA): 차계부에서 라이트/다크를 골라도 계속 다크로만 보임. 원인 2가지: (1) 차계부 라이트 고정을 "기존에 다크만 있음"으로 처리해 다크를 유지하도록 구현했음, (2) HA 사이드바 패널 래퍼(carrot-journal-panel-runtime.js)가 배경·머리글 색을 다크 고정값으로 하드코딩해, 카드 안을 바꿔도 페이지 바깥 틀이 항상 다크였음.
@@ -1639,13 +1642,13 @@
 - 변경: 공용 모듈 carrot-ui-theme.js 추가(포인트 색 엔진·설정창·팝업 스킨·비상 끄기). 대시보드 ko/en, 차계부, 충전 금액 팝업에 연결(각 몇 줄). 프리셋 3색(주황·보라·민트), HA 아이콘 견본, 차계부 기존 설정창에 "화면" 항목 추가. 라이트 모드 선택 안 된 날짜 라벨(#d1d5db) 대비 결함 수정.
 - 관련 파일: custom_components/carrot_ha/frontend/{carrot-ui-theme,carrot-dashboard-ko,carrot-dashboard-en,carrot-vehicle-journal,carrot-charge-payment}.js, tests/{ui-theme,dashboard-dependency-version}.test.mjs, docs/dashboard-theme-settings.md, preview/theme-style/.
 - 검증(로컬): 신규 ui-theme 7개 통과, 의존성 테스트는 신규 모듈 포함으로 갱신해 통과, 기존 node 테스트는 변경 전과 동일(camera-360·charging-curve·debug-freshness·motion-status·range-c3 5건은 변경 전에도 실패). 브라우저에서 운영 코드 하네스로 HA 테마 따라가기·라이트/다크 고정·포인트 색·설정창·충전 금액 팝업·차계부 화면 항목 확인. 프리뷰의 가독성 전수 검사(40,400건)에서 포인트 색 때문에 악화된 곳 0건.
-- 배포 상태: 커밋 f4af7e6(main 푸시 완료)를 2026-11-05(HA 시계 11/04 16:49~) HA에 SSH 직접 반영했다. 반영 전 4개 파일(ko·en·차계부·충전 팝업)이 직전 커밋 e84a87b과 일치함(CRLF 제외)을 확인하고 /homeassistant/carrot_ha/deployment-backups/ui-theme-e0fd23a/before 에 백업(SHA256SUMS.before)했다. 반영 후 HA 파일·내부 HTTP 응답 SHA-256 앞 12자리가 커밋과 일치: carrot-ui-theme.js fa3051b143d2, carrot-dashboard-ko.js 9e616d9c75db, carrot-dashboard-en.js 46d2a17cd161, carrot-vehicle-journal.js 4c7bfa757a03, carrot-charge-payment.js 5528a76f50e7. 프런트 버전 해시가 0.9.0-f52224b3a520 으로 바뀌었다(재시작 불필요, 브라우저 새로고침으로 적용). 릴리즈 발행 없음.
+- 배포 상태: 커밋 f4af7e6(main 푸시 완료)를 2026-11-05(HA 시계 11/04 16:49~) HA에 SSH 직접 반영했다. 반영 전 4개 파일(ko·en·차계부·충전 팝업)이 직전 커밋 4b6c7c4과 일치함(CRLF 제외)을 확인하고 /homeassistant/carrot_ha/deployment-backups/ui-theme-e0fd23a/before 에 백업(SHA256SUMS.before)했다. 반영 후 HA 파일·내부 HTTP 응답 SHA-256 앞 12자리가 커밋과 일치: carrot-ui-theme.js fa3051b143d2, carrot-dashboard-ko.js 9e616d9c75db, carrot-dashboard-en.js 46d2a17cd161, carrot-vehicle-journal.js 4c7bfa757a03, carrot-charge-payment.js 5528a76f50e7. 프런트 버전 해시가 0.9.0-f52224b3a520 으로 바뀌었다(재시작 불필요, 브라우저 새로고침으로 적용). 릴리즈 발행 없음.
 - 롤백: `sudo sh /homeassistant/carrot_ha/deployment-backups/ui-theme-e0fd23a/rollback.sh`(백업 검증 후 복원, 새 파일 제거, 반영 후 해시 검사). 재배포 없이 끄기: 주소 끝 ?carrot_ui=off. 스크립트 사본: scripts/ui-theme-rollback.sh. 미확인: 실제 HA 화면(사용자 테마·실기기)에서의 동작은 사용자 새로고침 후 확인 대기.
 
 ## 2026-11-04 — 충전 기록 개선 CI 성공·운영 반영 대기
 
 - Carrot 코드27e02e26baa3c905f6de484fa501912ab2404639의 충전전용 Linux CI41765211369 success, 결과기록 cc0872fff까지carrot-wip-model_selector-ha게시/원격확인. https://github.com/helico717/openpilot/actions/runs/41765211369
-- HA코드/분석06cbfc5e733e2085ea34fb65917ff0f12e53d1ac의 Direct receiver validation41766513568 success(radar-ha-python/regression). https://github.com/helico717/carrot-ha/actions/runs/41766513568
+- HA코드/분석2be6e0b9e3db53e9c0b0b645275e211d3e271d54의 Direct receiver validation41766513568 success(radar-ha-python/regression). https://github.com/helico717/carrot-ha/actions/runs/41766513568
 - 확보한원본시계열로재생26건/충전량보존/구형partial정상출발패턴5건검증. 분석보고서는 docs/charging-history-analysis-2026-11-04.md. 상세29후보를모두완전세션이나완충으로간주하지않음.
 - HA직접반영,차량설치/pull/재부팅,실차충전확인은미완료. 사용자VPN불안정으로내부HA SSH추가시도중단. 외부HTTPS API/기존웹터미널은가능경로지만현재인증·접속가능성미검증. 버전/태그/릴리즈없음. 별도사용자작업 .claude/launch.json·preview/theme-style/은본커밋에서제외.
 
@@ -1683,7 +1686,7 @@
 ## 2026-11-04 — 기존 급속 커브·CAN 충전 모드 연결 재조사
 
 - 사용자 지적을 확인: charging_mode.py는 실제 CAN 0xCF BMS mode4=AC/mode6=DC를 구분하고, 구형 수집기는0x503 요청 모드로 호환한다. vehicle.py는 이 모드를 상태·요금에 사용하지만 ETA 호출에는 전달하지 않는다.
-- 이력: 9/22 d2a0c16에서 ID.4 0~100% 커브+실측전력 상한 적분+3단계 스무딩 도입. 같은 날3c99d18에서 측정시각 기반 EMA/180~300초 잔량 증가율/조건부 감속으로 개편, 커브는 보존. 현재 기본은 min(유효전력, 구간 커브)이며 관측 감속 조건 충족 시에만 상대 커브 하락도 반영한다. 현재 출력 비율로 전체 커브를 항상 재조정하는 모델은 아니다.
+- 이력: 9/22 28353e1에서 ID.4 0~100% 커브+실측전력 상한 적분+3단계 스무딩 도입. 같은 날a37313e에서 측정시각 기반 EMA/180~300초 잔량 증가율/조건부 감속으로 개편, 커브는 보존. 현재 기본은 min(유효전력, 구간 커브)이며 관측 감속 조건 충족 시에만 상대 커브 하락도 반영한다. 현재 출력 비율로 전체 커브를 항상 재조정하는 모델은 아니다.
 - 운영 한국어/영어 카드는 Python ETA를 표시하며 debug JS 별도 모델과 구분. docs/CHARGING_ESTIMATION.md에 과거80% 도달1세션 재생 검증(평균절대오차12.609→6.921분), 100% 검증 불가가 명시되어 있음. 문서의 표시 SOC/설정용량 동일 기준 설명은10/28 CAN SOC 전환 이후 현행과 불일치.
 - 상태: 코드·Git 이력·설계문서 읽기 전용 조사. 앞선 답변의 급속 커브 신규 제안은 기존 구현을 충분히 구분하지 못한 설명으로 정정. 실행 코드/설정/배포/재시작/릴리즈 변경 없음, 운영 설치본 동일성 미확인.
 
@@ -1704,11 +1707,11 @@
 - 사용자 요청: 최근 50km만으로 계산해 비관적이고 흔들리는 추정치를 최근 30일·최대 300km 기준 70% + 최근 50km 30%로 조정해 관찰한다. km/kWh 산술 평균 대신 kWh/km 소비율을 혼합한다. SOC 표시·배터리 잔량 모델·공조 소비 계산은 변경하지 않는다.
 - 장기 기록은 30일 안에서 확보된 만큼 사용하며 상태/주행 기록 중 거리 커버리지가 큰 한 경로만 선택해 중복 합산을 막는다. 장기 기록이 없으면 기존 최근 50km, 주행 기록 자체가 없으면 설정 참고 전비를 사용한다. 센서에 혼합 전비·각 기준 전비·거리·출처·가중치를 노출한다. 상태 구간의 마지막 경계도 목표 거리만큼 비례 반영한다.
 - 관련 파일: custom_components/carrot_ha/storage.py, vehicle.py, sensors_v3.py, tests/test_range_efficiency.py, tests/test_new_sensors.py.
-- 검증·배포: 관련 합성 회귀 96개 통과, diff 공백 검사 통과. 구현 커밋 567e54d를 main에 푸시하고 HA 기존 세 파일이 직전 기준 커밋과 일치함을 확인했다. /config/carrot_ha/deployment-backups/567e54d93d1a88976362881c73e734b49421f3a7/에 백업 후 세 파일 직접 반영 및 SHA-256 일치 확인. 실행 중 Python 적용은 사용자 HA 재시작 대기이며 실차/계기판 비교 미완료. 버전 상승·태그·릴리즈 없음. 추정 개선이 모든 SOC에서 계기판 일치를 보장하지 않는다.
+- 검증·배포: 관련 합성 회귀 96개 통과, diff 공백 검사 통과. 구현 커밋 3107de6를 main에 푸시하고 HA 기존 세 파일이 직전 기준 커밋과 일치함을 확인했다. /config/carrot_ha/deployment-backups/567e54d93d1a88976362881c73e734b49421f3a7/에 백업 후 세 파일 직접 반영 및 SHA-256 일치 확인. 실행 중 Python 적용은 사용자 HA 재시작 대기이며 실차/계기판 비교 미완료. 버전 상승·태그·릴리즈 없음. 추정 개선이 모든 SOC에서 계기판 일치를 보장하지 않는다.
 
 ## 2026-11-03 — 대시보드 차량 색상 피커 HA 직접 반영
 
-- 335fdbf의 carrot-dashboard-ko.js·carrot-dashboard-en.js·carrot-vehicle-3d.js를 반영 전 해시가 직전 커밋과 같음을 확인하고 백업(`/config/carrot_ha/deployment-backups/335fdbf/frontend/`)한 뒤 반영했다. 파일·HTTP 응답 SHA-256이 커밋과 일치하고 권한(root:root 644)도 기존과 같다. 브라우저 새로고침으로 적용되며 HA 재시작은 필요 없다. 실제 HA 화면 확인은 사용자 대기. 릴리즈 발행 없음.
+- 21721c2의 carrot-dashboard-ko.js·carrot-dashboard-en.js·carrot-vehicle-3d.js를 반영 전 해시가 직전 커밋과 같음을 확인하고 백업(`/config/carrot_ha/deployment-backups/335fdbf/frontend/`)한 뒤 반영했다. 파일·HTTP 응답 SHA-256이 커밋과 일치하고 권한(root:root 644)도 기존과 같다. 브라우저 새로고침으로 적용되며 HA 재시작은 필요 없다. 실제 HA 화면 확인은 사용자 대기. 릴리즈 발행 없음.
 
 ## 2026-11-03 — 대시보드 차량 색상 피커(기기별 localStorage 저장)
 
@@ -1719,7 +1722,7 @@
 
 ## 2026-11-03 — 차계부 모바일 위치 시트·현재 위치 수정 HA 직접 반영
 
-- 507379b의 carrot-vehicle-journal.js·carrot-journal-design.js를 백업(`/config/carrot_ha/deployment-backups/507379b/`) 후 반영했고 파일·HTTP 응답 SHA-256이 커밋과 일치했다. 실제 iPhone 확인은 사용자 대기. 상세는 vehicle-journal/CHANGELOG.md.
+- a5f36af의 carrot-vehicle-journal.js·carrot-journal-design.js를 백업(`/config/carrot_ha/deployment-backups/507379b/`) 후 반영했고 파일·HTTP 응답 SHA-256이 커밋과 일치했다. 실제 iPhone 확인은 사용자 대기. 상세는 vehicle-journal/CHANGELOG.md.
 
 ## 2026-11-03 — 차계부 모바일 위치 시트 겹침 수정·지도 기본 중심을 현재 기기 위치로
 
@@ -1727,7 +1730,7 @@
 
 ## 2026-11-03 — 차계부 기록 입력창 개편 HA 직접 반영
 
-- 3e9b6ea의 carrot-vehicle-journal.js·carrot-journal-design.js를 백업(`/config/carrot_ha/deployment-backups/3e9b6ea/`) 후 HA에 반영했고 파일·HTTP 응답 SHA-256이 커밋과 일치했다. 브라우저 새로고침으로 적용되며 실제 화면 확인은 사용자 대기. 상세는 vehicle-journal/CHANGELOG.md.
+- 52b7cb4의 carrot-vehicle-journal.js·carrot-journal-design.js를 백업(`/config/carrot_ha/deployment-backups/3e9b6ea/`) 후 HA에 반영했고 파일·HTTP 응답 SHA-256이 커밋과 일치했다. 브라우저 새로고침으로 적용되며 실제 화면 확인은 사용자 대기. 상세는 vehicle-journal/CHANGELOG.md.
 
 ## 2026-11-03 — 차계부 기록 입력창 개편(데스크톱 2단·모바일 위치 지도 시트·주유 방식 스위처)
 
@@ -1735,7 +1738,7 @@
 
 ## 2026-11-03 — 차계부 수동 충전 기록 저장 수정 HA 직접 반영
 
-- 10754b6의 carrot-vehicle-journal.js·vehicle_journal/api.py를 백업(`/config/carrot_ha/deployment-backups/10754b6/`) 후 HA에 반영했고 파일·HTTP 응답 SHA-256이 커밋과 일치했다. 브라우저 적용·HA 재시작은 사용자 확인 대기. 상세는 vehicle-journal/CHANGELOG.md.
+- c3de111의 carrot-vehicle-journal.js·vehicle_journal/api.py를 백업(`/config/carrot_ha/deployment-backups/10754b6/`) 후 HA에 반영했고 파일·HTTP 응답 SHA-256이 커밋과 일치했다. 브라우저 적용·HA 재시작은 사용자 확인 대기. 상세는 vehicle-journal/CHANGELOG.md.
 
 ## 2026-11-03 — 차계부 수동 충전 기록 저장 실패 수정·단가 회색 미리 표시·충전량 라벨
 
@@ -1759,7 +1762,7 @@
 - 사용자 명시 지시: 이번에는 연동 성공까지 에이전트가 설치 재시도를 직접 진행. 반복 Enter 대기를 중단하되 Git 전용 소스 배포·보안 우회 금지 원칙은 유지.
 - 후보 a9018ea Linux CI41448488444 success. 사용자 재실행에서 공식 origin fetch는 성공, 안전 검사에서 untracked/ignored 충돌로 전환 전 중단. 순정 HEAD11fcd742 유지 확인. 충돌360개가 모두 __pycache__/*.pyc임을 파일명/형식으로 확인(다른 설정·기록0).
 - Git 설치 프로그램이 해당 Python 캐시만 Git 밖의 전용 디렉터리로 보존하도록 보완. 다른 파일·링크·경로 이탈은 여전히 거절하며 강제 삭제 없음. 혼합된 사용자 설정 충돌 시 캐시도 이동하지 않는 회귀 시험 추가.
-- HA 터미널 카드 1개는 커밋6f38582 원본으로 백업 후 직접 반영했고 SHA256 전체 일치. 백업 /homeassistant/carrot_ha/deployment-backups/driving-logs-hud-6f385821da3b/before. HA runtime devices API에 pilot_software 필드가 실제 로드돼 있음 확인(장치정보·키 출력 없음). HA 재시작/릴리즈 없음.
+- HA 터미널 카드 1개는 커밋cf68872 원본으로 백업 후 직접 반영했고 SHA256 전체 일치. 백업 /homeassistant/carrot_ha/deployment-backups/driving-logs-hud-6f385821da3b/before. HA runtime devices API에 pilot_software 필드가 실제 로드돼 있음 확인(장치정보·키 출력 없음). HA 재시작/릴리즈 없음.
 - 상태: 캐시 보존 보완 검증·후보 갱신 후 에이전트가 같은 설치를 이어 수행. 연결 설정 복원·재부팅 후 실제 HA 수신은 아직 미완료.
 
 ## 2026-11-02 — IQ.OS 기본 Git 관리 인터페이스 대응
@@ -1815,7 +1818,7 @@
 
 ## 2026-11-02 — Astra 검토 P1·P2 조치
 
-- P1: 복귀 스크립트가 IsOnroad 누락·읽기 실패 시 진행하던 문제 수정. IsOffroad=1·IsOnroad=0 확인 시에만 진행, 불명 상태는 사용자의 명시적 --confirm-parked(복구 안내 시)에서만 진행, 주행 중이면 항상 거부. 회귀 시험 3개 추가, 11개 통과. carrot-ha 6604665, iq-ha 9637e6c(CI 41399208645 success).
+- P1: 복귀 스크립트가 IsOnroad 누락·읽기 실패 시 진행하던 문제 수정. IsOffroad=1·IsOnroad=0 확인 시에만 진행, 불명 상태는 사용자의 명시적 --confirm-parked(복구 안내 시)에서만 진행, 주행 중이면 항상 거부. 회귀 시험 3개 추가, 11개 통과. carrot-ha 66e39bb, iq-ha 9637e6c(CI 41399208645 success).
 - P2: 매뉴얼 2-7 실패를 "상태 미확인"으로 수정. 당근 OS/IQ.OS 구분용 읽기 전용 확인과 상태별 판단 기준 추가. 매뉴얼 후보 번호 9637e6c로 갱신, 바탕화면 사본 동기화. 검토 기록 docs/IQPILOT_HA_REVIEW_2026-11-02.md에 조치 추가.
 - 기기·HA 변경 없음. pre-release 미발행. 실차 미검증.
 
@@ -1828,11 +1831,11 @@
 
 ## 2026-11-02 — IQ.drive 업데이트 버튼과 IQ 원본 자동 갱신 작업
 
-- 사용자 승인(프리뷰 preview/iq-pull): 터미널 카드가 Comma 보고 브랜치가 iq- 이면 Git 버튼을 "📥 IQ.drive 업데이트"로 바꾸고 `git pull --ff-only && git submodule update --init --depth 1 -- vendor/iqpilot`를 실행한다(reset --hard 없음). 당근일 때는 기존과 같다. tests/terminal-git-status.test.mjs 5개 통과. 커밋 8561893을 HA에 SSH 직접 반영: 사전 충돌 검사 통과, 백업 /homeassistant/carrot_ha/deployment-backups/driving-logs-hud-85618934d4c7/before, 설치 SHA256 일치. HA 재시작은 사용자 작업(미확인).
+- 사용자 승인(프리뷰 preview/iq-pull): 터미널 카드가 Comma 보고 브랜치가 iq- 이면 Git 버튼을 "📥 IQ.drive 업데이트"로 바꾸고 `git pull --ff-only && git submodule update --init --depth 1 -- vendor/iqpilot`를 실행한다(reset --hard 없음). 당근일 때는 기존과 같다. tests/terminal-git-status.test.mjs 5개 통과. 커밋 94037bc을 HA에 SSH 직접 반영: 사전 충돌 검사 통과, 백업 /homeassistant/carrot_ha/deployment-backups/driving-logs-hud-85618934d4c7/before, 설치 SHA256 일치. HA 재시작은 사용자 작업(미확인).
 - 자동 갱신: scripts/refresh_iq_ha.py 추가, 조립 스크립트가 IQ 원본 번호를 입력으로 받도록 변경. iq-ha를 (carrot-ha 조립 스크립트, 고정 당근 5ec4868a, IQ 원본 번호)의 조립 결과 그대로 만들고, 후보 시험 통과 시에만 커밋한다. IQ.OS 버전 변경·연동 수정 적용 실패는 NEEDS_REVIEW로 멈춘다. 필요한 공개 파일은 한 번에 받는다(IQ 942, 당근 48).
 - 조사: IQ 원본 release는 배포마다 커밋 1개로 강제 갱신되며 태그가 없다. 이전 고정 번호는 원본 서버에서 사라질 수 있으므로 커밋 메시지에는 IQ 자체 CHANGELOG 상단을 넣는다. 매뉴얼에 영향 기록.
 - helico717/openpilot 기본 브랜치 carrot-wip에 .github/workflows/iq_ha_upstream_refresh.yml 추가(77723f7→97a5ef3): 매일 04:17 KST, 수동 실행(force/dry_run), 워크플로 수정 시 강제 재조립·푸시 없는 자체 점검. 결과는 공개 주석으로 남는다. 이 푸시로 기존 tests/user docs 워크플로도 실행됐다(user docs 성공, tests는 기록 시점 진행 중, 이번 변경과 무관).
-- 검증: 로컬 강제 재조립 IDENTICAL, IQ beta 끝 커밋으로 가상 갱신 시 조립·시험·커밋 성공(푸시 안 함). GitHub 자체 점검 첫 결과 COMMITTED(HA_CANDIDATE.json, PORTABILITY.json): macOS/Linux 폴더 순서 차이. 조립 스크립트에서 목록 정렬(6878528), iq-ha a35b564에 정렬된 manifest 게시(내용 동일, CI41396971640 success), 재점검 41396994577 IDENTICAL.
+- 검증: 로컬 강제 재조립 IDENTICAL, IQ beta 끝 커밋으로 가상 갱신 시 조립·시험·커밋 성공(푸시 안 함). GitHub 자체 점검 첫 결과 COMMITTED(HA_CANDIDATE.json, PORTABILITY.json): macOS/Linux 폴더 순서 차이. 조립 스크립트에서 목록 정렬(789d6f3), iq-ha a35b564에 정렬된 manifest 게시(내용 동일, CI41396971640 success), 재점검 41396994577 IDENTICAL.
 - 매뉴얼: 후보 a35b564로 갱신, 5절 "IQ 사용 중 업데이트" 추가, 자동 갱신으로 번호가 달라졌을 때의 대응 추가.
 - 미검증: 실제 IQ 신규 release에서의 자동 커밋·푸시, 기기에서 버튼 동작, 실차 전반. pre-release 미발행 — 다음 pre-release 포함 대상.
 
@@ -1846,7 +1849,7 @@
 - 후보 iq-ha 25d213b: 실기 진단에 fast_sleep_off 추가. CI41392571135 success.
 - docs/IQPILOT_HA_INSTALL_AND_RETURN.md: 단계별 기대 결과·문제 대응표·Mac 보고 방법·FastSleep 끄기·일시중지 기능 설명으로 보강. 후보 SHA 25d213b로 갱신.
 - 배포 상태: HA 설치본(0.9.0)의 대상 파일이 저장소 HEAD와 동일함을 SSH로 확인한 뒤 UI 승인을 받았다. HACS pre-release 미발행 — 다음 pre-release에 포함할 미발행 변경이다. 실기 미검증.
-- HA 직접 반영(사용자 승인 후): 커밋 fdb0c5a의 7개 파일을 scripts/deploy_driving_logs_ha.py로 반영. 사전 충돌 검사 통과, 기존 5개 파일 백업 /homeassistant/carrot_ha/deployment-backups/driving-logs-hud-fdb0c5a8730c/before, 설치 SHA256 7개 일치(별도 재확인 포함), Python 4개 AST 통과. HA 재시작은 사용자 작업이며 아직 미확인. 현재 Comma는 당근이므로 재시작 후에도 화면 변화 없음이 정상. pre-release 미발행.
+- HA 직접 반영(사용자 승인 후): 커밋 a4541c0의 7개 파일을 scripts/deploy_driving_logs_ha.py로 반영. 사전 충돌 검사 통과, 기존 5개 파일 백업 /homeassistant/carrot_ha/deployment-backups/driving-logs-hud-fdb0c5a8730c/before, 설치 SHA256 7개 일치(별도 재확인 포함), Python 4개 AST 통과. HA 재시작은 사용자 작업이며 아직 미확인. 현재 Comma는 당근이므로 재시작 후에도 화면 변화 없음이 정상. pre-release 미발행.
 - 별도 발견(조치 안 함): 추적 파일 custom_components/carrot_ha/frontend/carrot-trip-days 2.js(커밋 1f19af2)는 iCloud 복사본 형식 이름이다. 사용자 확인 전 삭제하지 않는다.
 
 ## 2026-11-02 — IQ.OS→당근 복귀 위험 확인, 복귀 판정·Git 복귀 스크립트, 사용자 설치·복귀 절차
@@ -1986,7 +1989,7 @@
 ## 2026-10-30 — HA 재시작 후 Carrot HA setup_error 읽기 전용 진단
 
 - 사용자 보고: HA 재시작 후 구성요소 로딩 실패, Comma 업데이트/재부팅 전. 현재 운영 로그·Core 엔트리 상태·DB 잠금을 읽기 전용으로 조사했다.
-- 오류: 2026-10-30 08:42:41.653 KST homeassistant.config_entries, async_setup_entry->__init__.py:113 Archive 생성->storage.py:31/58 transaction commit에서 sqlite3.OperationalError: database is locked. 이후 camera no-entries 경고는 통합 미로딩의 후속 증상. switch/transfer_policy/Comma 호환 오류 traceback은 확인되지 않았다. 오류시각은 토글 실행 커밋24d8d90(09:00:57 KST)과 직접 반영보다 이전이다.
+- 오류: 2026-10-30 08:42:41.653 KST homeassistant.config_entries, async_setup_entry->__init__.py:113 Archive 생성->storage.py:31/58 transaction commit에서 sqlite3.OperationalError: database is locked. 이후 camera no-entries 경고는 통합 미로딩의 후속 증상. switch/transfer_policy/Comma 호환 오류 traceback은 확인되지 않았다. 오류시각은 토글 실행 커밋8ee5ae4(09:00:57 KST)과 직접 반영보다 이전이다.
 - 현재09:06 KST API domain carrot_ha state=setup_error, disabled_by=null, supports_unload=true. 원본 archive414,400,512B, journal_mode=delete, WAL/rollback journal 없음. mode=ro/query_only 스키마 읽기 정상, /proc/locks에서 해당 inode 활성 잠금0, SSH 진단 Python 장기 실행0. 잠금 주체는 사후 확정 불가. 앞선 장시간 데이터 조회와 재시작이 겹친 가능성을 배제하지 않는다. DB 손상 여부 전체 검사를 수행한 것은 아님.
 - 로그 접근: sudo 환경의 ha CLI는 인증누락401. 기존 SSH 앱 /run/s6/container_environment/SUPERVISOR_TOKEN을 메모리로만 읽어 기존 Supervisor read API/CLI에 전달해 정상 조회. 토큰은 출력/저장하지 않음. Docker protection mode는 변경하지 않았다.
 - 사용자 조치: HA 설정→기기 및 서비스→Carrot HA→다시 불러오기(또는 사용자 HA 재시작)로 현재 해제된 일시 잠금 이후 재시도. Comma 업데이트는 이 DB 시작 실패 해결의 선행조건이 아님. 에이전트는 통합 reload/HA·Comma 재시작/DB 쓰기/잠금 파일 삭제/정책 변경을 실행하지 않았다. 코드 변경·새 릴리즈 없음. 통합 복구 성공은 사용자 재시도 후 미확인.
@@ -2026,7 +2029,7 @@
 - 변경(vehicle_journal/api.py): 카카오 키워드 검색 결과에 `phone`과 `category_name`을 함께 돌려준다. 기존 필드와 주소 검색 대체 경로는 그대로다.
 - 검증: tests/receipt-parser.test.js 27개 통과(기존 20개 + 신규 7개: 열 배치·띄어쓴 라벨·줄바꿈 주소, 선승인 취소 제외, 여러 번 인식 투표, 오인식 합계보다 검증된 금액 우선, 무관한 숫자로 조합을 만들지 않음, `경우`·0 건물번호, 전화번호·상호 매칭). 신규 테스트의 상호·주소·전화·카드 값은 가상 값이다. 이 PC에 jsc가 없어 node에서 jsc의 readFile/print만 대신하는 실행기로 돌렸다. vehicle-journal/tests/test_location_search.py·test_api_authorization.py 통과(Windows 기본 인코딩 문제로 `PYTHONUTF8=1` 필요, 변경 전에도 같음). carrot-vehicle-journal.js `node --check` 통과.
 - 실제 사진 검증: 사용자 사진 두 장을 로컬 브라우저에서 실제 Tesseract로 처리했다. 두 장 모두 날짜 2026-10-16, 경유, 단가 1,815원, 주유량 44.077L / 4.408L, 금액 80,000원 / 8,000원, 전화번호가 정확했고 계산 검증을 통과했다. 2번은 상호·주소도 맞았다. 1번은 다섯 번 모두 주소 둘째 줄을 잘못 읽어 주소가 비었지만 상호·전화번호는 맞았다. 데스크톱 기준 약 6~11초 걸렸다. 사진은 Git에 넣지 않았다.
-- 배포 상태: 커밋 e7a4f00을 main에 푸시했다. 반영 전 HA 설치본 세 파일의 SHA-256이 직전 커밋 72f6c06의 파일과 일치함을 확인했다. 기존 파일을 /config/carrot_ha/deployment-backups/e7a4f00…/에 백업하고 임시 파일을 쓴 뒤 mv로 carrot-receipt-ocr.js·carrot-vehicle-journal.js·vehicle_journal/api.py 세 개를 반영했다. 설치본 SHA-256(62d767a4…, 3e906174…, f2b90043…)이 커밋과 일치하고, 두 화면 파일의 HTTP 제공본(200)도 일치한다. api.py는 HA에서 py_compile을 통과했다. frontend-version은 0.9.0-beta.1-445708268577이다. 영수증 인식·주유소 검색 순서는 새로고침만으로 적용된다. 검색 결과에 전화번호를 담는 api.py 변경은 사용자 HA 재시작 후 적용되며, 그 전에는 전화번호 일치 대신 주소·상호로 매칭한다. 실제 HA 화면에서의 동작은 아직 확인하지 않았다. 버전 상승·태그·Release는 없다.
+- 배포 상태: 커밋 10909f3을 main에 푸시했다. 반영 전 HA 설치본 세 파일의 SHA-256이 직전 커밋 076238d의 파일과 일치함을 확인했다. 기존 파일을 /config/carrot_ha/deployment-backups/e7a4f00…/에 백업하고 임시 파일을 쓴 뒤 mv로 carrot-receipt-ocr.js·carrot-vehicle-journal.js·vehicle_journal/api.py 세 개를 반영했다. 설치본 SHA-256(62d767a4…, 3e906174…, f2b90043…)이 커밋과 일치하고, 두 화면 파일의 HTTP 제공본(200)도 일치한다. api.py는 HA에서 py_compile을 통과했다. frontend-version은 0.9.0-beta.1-445708268577이다. 영수증 인식·주유소 검색 순서는 새로고침만으로 적용된다. 검색 결과에 전화번호를 담는 api.py 변경은 사용자 HA 재시작 후 적용되며, 그 전에는 전화번호 일치 대신 주소·상호로 매칭한다. 실제 HA 화면에서의 동작은 아직 확인하지 않았다. 버전 상승·태그·Release는 없다.
 - 알려진 제한·미확인: 휴대폰에서는 인식 시간이 더 길 수 있으며 아직 측정하지 않았다. 카카오 키워드 검색이 전화번호 검색어로 해당 주유소를 돌려주는지는 실제 HA에서 확인하지 않았다(실패하면 주소·상호 검색으로 넘어간다). 영수증 양식이 다른 주유소(SK·S-OIL·셀프 등)의 실제 사진으로는 아직 검증하지 않았다. 실제 HA 화면에서의 자동 입력은 아직 확인하지 않았다.
 
 ## 2026-10-29 — 차계부 사이드바 아이콘을 노트 아이콘으로 변경
@@ -2034,7 +2037,7 @@
 - 사용자 요청: HA 사이드바의 차계부 메뉴가 차량 아이콘(`mdi:car-electric`)이라 차량 대시보드(ID.4)와 구분되지 않고 차계부답지 않았다.
 - 변경: custom_components/carrot_ha/__init__.py의 `async_register_panel` 호출에서 `sidebar_icon`을 `mdi:notebook-edit-outline`(기록하는 노트)으로 바꿨다. 패널 URL·제목·관리자 제한·모듈은 그대로다. 사이드바의 "ID.4" 메뉴는 이 통합이 등록한 패널이 아니라 HA 대시보드 설정 항목이라 이번 변경 대상이 아니다.
 - 검증: `python -m py_compile` 통과. 이 아이콘을 검사하는 테스트는 없다.
-- 배포 상태: 커밋 f8a9b439b4feb33e16293e2a968bfbc5a0709ec8을 main에 푸시했다. 반영 전 HA 설치본 SHA-256(561bb306…)이 직전 커밋 bd401b3의 파일과 일치함을 확인했다. 기존 파일을 /config/carrot_ha/deployment-backups/f8a9b439b4feb33e16293e2a968bfbc5a0709ec8/에 백업하고, 임시 파일을 쓴 뒤 mv로 바꿔 __init__.py 한 개만 반영했다. 설치본 SHA-256 0c444c20…이 커밋과 일치한다. 패널 등록은 통합 시작 시 실행되므로 사용자 HA 재시작 후 적용되며, 실제 사이드바 표시는 아직 확인하지 않았다. 버전 상승·태그·Release는 없다.
+- 배포 상태: 커밋 a24d370afeb052e077c1bfa1ab9c64e03e54514c을 main에 푸시했다. 반영 전 HA 설치본 SHA-256(561bb306…)이 직전 커밋 715f54e의 파일과 일치함을 확인했다. 기존 파일을 /config/carrot_ha/deployment-backups/f8a9b439b4feb33e16293e2a968bfbc5a0709ec8/에 백업하고, 임시 파일을 쓴 뒤 mv로 바꿔 __init__.py 한 개만 반영했다. 설치본 SHA-256 0c444c20…이 커밋과 일치한다. 패널 등록은 통합 시작 시 실행되므로 사용자 HA 재시작 후 적용되며, 실제 사이드바 표시는 아직 확인하지 않았다. 버전 상승·태그·Release는 없다.
 
 ## 2026-10-29 — 높은 모니터에서 차계부 배경이 화면 끝까지 이어지지 않던 문제 수정
 
@@ -2042,7 +2045,7 @@
 - 원인: carrot-journal-panel-runtime.js의 패널 `:host`가 `min-height:100%`였다. HA가 커스텀 패널을 넣는 상위 요소에는 정해진 높이가 없어서 브라우저가 이 퍼센트 값을 무시했다. 그래서 내용이 화면보다 짧을 때만 문제가 보였다.
 - 변경: `min-height:100vh;min-height:100dvh`로 바꿔 화면 높이를 최소 높이로 쓴다. 모바일 주소창 높이 변화는 dvh로 반영하고, 지원하지 않는 브라우저는 vh를 쓴다. 내용이 길면 지금처럼 늘어난다. 레이아웃·카드·색상 변경은 없다.
 - 프리뷰·검증: vehicle-journal/review-panel-height.html은 높이가 정해지지 않은 밝은 상위 요소 안에 실제 패널 runtime과 차계부를 띄운다. 2000×1500 화면에서 예전 값은 패널 높이가 1133px에서 끝나 문제가 재현됐고, 새 값은 1500px까지 채웠다. 가로 넘침은 없었다. `node --check` 통과. 실제 HA 화면은 아직 확인하지 않았다.
-- 배포 상태: 커밋 e0a1bbb4abffc663585dc19b928c7e561d6221c6을 main에 푸시했다. 반영 전 HA 설치본 SHA-256(266ed944…)이 직전 커밋 4a2cbad의 파일과 일치함을 확인했다. 기존 파일을 /config/carrot_ha/deployment-backups/e0a1bbb4abffc663585dc19b928c7e561d6221c6/에 백업하고, 임시 파일을 쓴 뒤 mv로 바꿔 carrot-journal-panel-runtime.js 한 개만 반영했다. 설치본과 HTTP 제공본(200)의 SHA-256 20951b10…이 커밋과 일치하고, frontend-version은 0.9.0-beta.1-4374fee9fea2로 바뀌었다. HA 재시작 없이 새로고침하면 적용된다. 2026-10-29 사용자가 높은 모니터의 실제 HA 화면에서 배경이 끝까지 채워지는 것을 확인했다. 버전 상승·태그·Release는 없다.
+- 배포 상태: 커밋 4e55973a405626064fc4571683d3c9512c21af0e을 main에 푸시했다. 반영 전 HA 설치본 SHA-256(266ed944…)이 직전 커밋 3ffd3ce의 파일과 일치함을 확인했다. 기존 파일을 /config/carrot_ha/deployment-backups/e0a1bbb4abffc663585dc19b928c7e561d6221c6/에 백업하고, 임시 파일을 쓴 뒤 mv로 바꿔 carrot-journal-panel-runtime.js 한 개만 반영했다. 설치본과 HTTP 제공본(200)의 SHA-256 20951b10…이 커밋과 일치하고, frontend-version은 0.9.0-beta.1-4374fee9fea2로 바뀌었다. HA 재시작 없이 새로고침하면 적용된다. 2026-10-29 사용자가 높은 모니터의 실제 HA 화면에서 배경이 끝까지 채워지는 것을 확인했다. 버전 상승·태그·Release는 없다.
 
 ## 2026-10-29 — 절약 비교 주행거리 선택을 세그먼트 선택기로 변경
 
@@ -2050,7 +2053,7 @@
 - 변경: carrot-journal-design.js의 `#page2 .distance-choices` 스타일만 바꿨다. 한 묶음 바탕(`--j-bg`)과 테두리(`--j-border`) 안에 버튼을 한 줄로 배치하고, 선택한 칸은 `--j-raised` 바탕과 그림자, 굵은 글씨로 표시한다. 기존 민트 채움은 쓰지 않는다. 절약 비교 패널이 540px 이하이면 container query로 3칸×2줄로 바꿔 가로 잘림과 스크롤을 막는다. 버튼 구성·aria-pressed 상태·거리 계산·직접 입력 동작은 바꾸지 않았다.
 - 프리뷰: vehicle-journal/review-distance-selector.html. 저장소 루트에서 `python -m http.server`로 연다. 실제 차계부 모듈에 합성 mockHass를 넣었고, 현재/A/B 스타일 전환과 데스크톱·모바일 폭 전환을 제공한다.
 - 검증: 프리뷰에서 실제 디자인 파일을 불러와 확인했다. 2000px 폭에서는 한 줄로 표시되고(clientWidth=scrollWidth), 375px 폭에서는 3×2 grid로 표시되며 페이지 가로 넘침이 없다. 10,000km 선택 시 값과 aria-pressed가 갱신되고, 직접 입력 선택 시 입력칸이 열린다. `node --check` 통과. vehicle-journal/tests/browser-check.cjs는 이 Windows PC에 playwright가 없어 실행하지 못했다. 실제 HA 화면은 아직 확인하지 않았다.
-- 배포 상태: 커밋 b15c8059382dde9cb59f063625c47182ed2fbeb7을 main에 푸시했다. 반영 전 HA 설치본 SHA-256(dfe53ef3…)이 직전 커밋 bf781c4의 파일과 일치함을 확인했다. 기존 파일을 /config/carrot_ha/deployment-backups/b15c8059382dde9cb59f063625c47182ed2fbeb7/에 백업하고, 임시 파일을 쓴 뒤 mv로 바꿔 carrot-journal-design.js 한 개만 반영했다. 설치본과 HTTP 제공본(200)의 SHA-256 46a77813…이 커밋과 일치하고, frontend-version은 0.9.0-beta.1-9a7dc0026046으로 바뀌었다. 화면 모듈만 바뀌었으므로 HA 재시작은 필요 없고 차계부를 새로고침하면 된다. 실제 사용자 브라우저 화면은 아직 확인하지 않았다. 버전 상승·태그·Release는 없다.
+- 배포 상태: 커밋 32e1a7a7fed72279fc7d5e23505f2f03f22ad12c을 main에 푸시했다. 반영 전 HA 설치본 SHA-256(dfe53ef3…)이 직전 커밋 0019c0f의 파일과 일치함을 확인했다. 기존 파일을 /config/carrot_ha/deployment-backups/b15c8059382dde9cb59f063625c47182ed2fbeb7/에 백업하고, 임시 파일을 쓴 뒤 mv로 바꿔 carrot-journal-design.js 한 개만 반영했다. 설치본과 HTTP 제공본(200)의 SHA-256 46a77813…이 커밋과 일치하고, frontend-version은 0.9.0-beta.1-9a7dc0026046으로 바뀌었다. 화면 모듈만 바뀌었으므로 HA 재시작은 필요 없고 차계부를 새로고침하면 된다. 실제 사용자 브라우저 화면은 아직 확인하지 않았다. 버전 상승·태그·Release는 없다.
 
 ## 2026-10-28 — 수신 앱 SOC 설명 정정 및 기존 배터리 엔터티 실제 적용 확인
 
@@ -2061,8 +2064,8 @@
 
 ## 2026-10-28 — CAN 표시 SOC 전환 후 CI 전체 성공 확인
 
-- 실행 코드 bd1343f 및 검증 보완 b8e9eda를 포함한 새 Actions https://github.com/helico717/carrot-ha/actions/runs/40690379321 완료 success. radar-ha-python·regression 모두 success 확인. 이전 실행 40689714991의 실패와 구분한다.
-- HA 설치 코드는 57ead34의 14개 파일과 동일하고 2622441 이후 운영 코드 추가 변경은 없다. 파일 백업/원자 교체/해시·HTTP 4개 파일 제공 확인 완료, 사용자 HA 재시작과 기존 sensor.id_4_battery의 실제 CAN SOC·Recorder 및 화면·차계부 확인은 대기다.
+- 실행 코드 bd1343f 및 검증 보완 2622441를 포함한 새 Actions https://github.com/helico717/carrot-ha/actions/runs/40690379321 완료 success. radar-ha-python·regression 모두 success 확인. 이전 실행 40689714991의 실패와 구분한다.
+- HA 설치 코드는 bd1343f의 14개 파일과 동일하고 2622441 이후 운영 코드 추가 변경은 없다. 파일 백업/원자 교체/해시·HTTP 4개 파일 제공 확인 완료, 사용자 HA 재시작과 기존 sensor.id_4_battery의 실제 CAN SOC·Recorder 및 화면·차계부 확인은 대기다.
 - 별도 관찰 엔터티 정의를 제거했고 기존 배터리 unique_id/entity_id를 보존한다. 원본 0.5%·정수 반올림 표시, 에너지/전비/비용/주행가능거리/충전 ETA 에너지 모델 유지. CAN이 없는 과거 기록은 출처를 구분해 보존한다. 버전 상승·태그·pre-release 없음.
 
 ## 2026-10-28 — 기존 배터리 엔터티의 표시 SOC를 CAN으로 전환
@@ -2091,7 +2094,7 @@
 ## 2026-10-28 — 검증용 SOC 후보 진단 센서 HA 직접 반영
 
 - 사용자 요청: 기존 sensor.id_4_battery를 유지하고 후보를 임시 별도 엔터티로 등록해 기록한 뒤 신뢰도를 비교한다.
-- 코드: 기존 main a763ea1의 telemetry.py 후보 정의·속성을 배포. sensors_v3.py는 이미 후보 진단 분류 및 measurement state_class를 지원하고 기본 활성화 대상이다. 기존 SOC 계산 변경·새 릴리즈 없음.
+- 코드: 기존 main 250ee3e의 telemetry.py 후보 정의·속성을 배포. sensors_v3.py는 이미 후보 진단 분류 및 measurement state_class를 지원하고 기본 활성화 대상이다. 기존 SOC 계산 변경·새 릴리즈 없음.
 - 검증: test_display_soc_candidate.py 3개 통과. HA 설치본이 후보 변경만 빠진 예상 내용과 일치함을 확인하고 백업 후 한 파일만 반영, Python compile 구문 검사 통과. 설치/커밋 SHA-256 5ceb8817a8acc8418977d5f88d045d1b561896f935b39e525a90005e8016d4cd 일치. 백업 /config/carrot_ha/deployment-backups/a763ea1-soc-candidate-20261028T115037Z/telemetry.py.
 - Recorder: 기존 배터리 states_meta 기록 존재, 후보는 아직 미등록. configuration.yaml의 recorder purge_keep_days=7, 제외 엔터티는 휠속도뿐으로 후보는 제외 대상 아님. 후보 %/measurement는 장기 통계 대상 조건을 갖추지만 실제 통계 생성은 미확인. 7일 원시 이력과 장기 집계 통계는 구분한다.
 - 상태: 파일 반영 완료, 사용자 HA 재시작 후 엔터티 ID/활성화·숫자 수신·Recorder/통계 생성 확인 대기. 에이전트가 재시작하지 않았다. 검증 전 기존 SOC 우선순위를 유지한다.
@@ -2110,7 +2113,7 @@
 - SOC 조사: HA archive를 SQLite mode=ro로 조회. 10월 27일 이후 상태 3,118건 중 후보 숫자 포함 1,953건. 측정 후 180초 이내 967행/고유 측정시각 627개, 범위 58.5~100.0%. 같은 행의 Wh/640 대비 후보 차이는 평균 +0.520%p, -0.812~+2.109%p(동일 CAN 시각의 독립 계기판 대조는 아님). 최신 보관값 58.5%, 실제 측정 2026-10-28 18:29:56 KST이며 이후 반복값을 최신 측정으로 해석하지 않는다. HA 센서 등록이 없어도 수집·보관 값은 존재한다. 대시보드/차계부 SOC 계산 변경 없음.
 - 극값 후속 확인: +2.109375%p는 2026-10-28 07:45:13~07:45:30 KST 보관 기록(고유 후보 측정 1개)에서 후보 100.0%, Wh 62,650/640=97.890625%. 후보 측정 07:45:12, Wh 측정 07:45:13으로 1초 차이이며 장시간 stale 값끼리의 비교가 아니다. 07:45:43에는 99.5%/97.8125%(+1.6875%p), 07:46:44에는 99.0%/97.734375%(+1.265625%p). 조사 집계의 -0.8125%p는 10월 27일 22:22:09 KST 충전 기록에서 89.5%/90.3125%(57,800Wh), 두 신호 측정시각 차이 1초. 실제 계기판 숫자 일치·차이의 원인은 아직 미확인.
 - 검증: Node 전체 118건 중 112통과/6실패. 4개 파일은 vm import.meta 처리, 1개 motion-status 기대값 불일치, 1개 python3 실행 경로 오류. Python 기존 격리 venv에서 55스위트 중 47통과/8실패(Windows 잠금·cp949·numpy 누락 및 receiver_options NameError 포함). 별도 range 19개, aux 14개 통과. journal 25개 실행은 Windows 파일 잠금 cleanup 오류 8개로 전체 통과 아님.
-- CI: 최신 코드 b258662의 Actions 40636283795에서 radar-ha-python 성공, regression의 Python 회귀 단계 실패. 공개 로그는 403으로 상세 원인 미확인. 로컬 실패와 CI 원인이 같다고 단정하지 않는다.
+- CI: 최신 코드 338ecaa의 Actions 40636283795에서 radar-ha-python 성공, regression의 Python 회귀 단계 실패. 공개 로그는 403으로 상세 원인 미확인. 로컬 실패와 CI 원인이 같다고 단정하지 않는다.
 - 상태: 사용자 SOC 설명 요청으로 beta.2 종합 점검을 잠시 중단하고 수신 근거를 확인했다. 조사·기록만 수행, 운영 코드/DB/설정·HA/Comma 재시작·버전/태그/Release 변경 없음. 발행 준비 완료 아님.
 
 ## 2026-10-28 — beta.2 준비를 위한 현재 HA 읽기 전용 대조 및 과거 미확인 상태 정정
@@ -2215,7 +2218,7 @@
 - 전비 클램프를 3~10에서 1~10 km/kWh로 바꿨다. 센서 오류 같은 이상치만 걸러내고 겨울철 실제 저전비(예: 2.5)는 그대로 반영한다. 신규 시즌이라 실제 겨울 전비 분포는 미확인이다.
 - 관련 파일: custom_components/carrot_ha/{storage.py,vehicle.py,sensors_v3.py}, tests/{test_range_efficiency.py,test_new_sensors.py}.
 - 검증: test_range_efficiency(겨울 2.5 보존 신규), test_new_sensors(장기 평균 무시 신규), test_trip_repair, test_trip_energy, test_history_cache, test_incremental_sync 91개 통과.
-- 배포 상태: 커밋 `7851220` main 푸시 확인. HA 설치 파일 3개가 직전 커밋과 일치함(vehicle.py는 주석 한 줄 차이)을 해시로 확인하고 `/homeassistant/carrot_ha/deployment-backups/7851220/before`에 백업한 뒤 직접 반영했다. 반영 후 해시가 커밋 파일과 일치(storage 8f6087d3…, vehicle ac3853d1…, sensors_v3 28b5b424…). HA의 구문 검사는 hassio 계정의 `__pycache__` 쓰기 권한 오류로 실행되지 못했고 로컬 py_compile만 통과했다. **Python 변경이므로 HA 재시작 전에는 적용되지 않음.** 재시작 후 센서 값은 미확인. 버전 상승·태그·릴리즈 없음.
+- 배포 상태: 커밋 `c941040` main 푸시 확인. HA 설치 파일 3개가 직전 커밋과 일치함(vehicle.py는 주석 한 줄 차이)을 해시로 확인하고 `/homeassistant/carrot_ha/deployment-backups/7851220/before`에 백업한 뒤 직접 반영했다. 반영 후 해시가 커밋 파일과 일치(storage 8f6087d3…, vehicle ac3853d1…, sensors_v3 28b5b424…). HA의 구문 검사는 hassio 계정의 `__pycache__` 쓰기 권한 오류로 실행되지 못했고 로컬 py_compile만 통과했다. **Python 변경이므로 HA 재시작 전에는 적용되지 않음.** 재시작 후 센서 값은 미확인. 버전 상승·태그·릴리즈 없음.
 
 ## 2026-10-28 — 주행가능거리 기본 전비 주석의 차종 고정 표현 제거
 
@@ -2449,7 +2452,7 @@
 - 검증: 3D 통합·디버그 테스트 28/28 통과(신규 2건). 전체 JS 테스트의 실패 6건(`camera-360`, `charging-curve`, `debug-freshness`, 백엔드 캐시 키, `motion-status`, `range-c3-and-fixes`)은 이번 변경을 제외한 상태에서도 동일하게 실패하는 기존 문제. Python 테스트는 이 PC에 pytest가 없어 미실행. 로컬 프리뷰에서 센서상 트렁크·운전석 문이 열린 주행 상태(오른쪽 잠금 카드는 "열림")에서 3D 문이 모두 닫혀 보임, 오픈파일럿 꺼짐 회색·켜짐 초록 차선, 1300px·390px에서 지붕이 보이는 높아진 각도와 축소 확인, 콘솔 오류 없음. 실제 엔터티 상태 전환·실차 주행 화면은 미확인.
 - 추가 조정(사용자 피드백 "각도가 너무 올라갔다, 조금만 내려 달라, 차 앞(차선)이 조금 멀리 보이게, 너무 쨍하지 않은 조금 더 밝은 초록"): `drive` 카메라 높이 4.3→3.5(앙각 약 28°→23°, 원래 2.6은 약 18°), 조준점을 차 앞쪽으로 0.45 이동(`look` z 0.4→0.85, 카메라도 같이 이동해 수평 방향 유지)해 차량 앞 도로가 더 보이게 했다. 0.7 이동은 390px에서 뒷범퍼가 카드 가장자리에 닿아 0.45로 줄였다. 작동 중 차선 색 `#34d873`→`#7ee6a6`(더 밝고 채도 낮음), 불투명도 0.55→0.72(꺼짐 회색은 0.55 유지). 프리뷰 1300px·390px에서 확인, 3D 테스트 28/28 통과.
 - 추가 조정(사용자 요청 "그냥 쨍한 초록색 사용해볼래?"): 작동 중 차선 색 `#7ee6a6`→`#1fff5e`(채도 높은 밝은 초록), 불투명도 0.72→0.9. 프리뷰 1300px 확인, 3D 테스트 28/28 통과.
-- 배포 상태: `2879352`(두 항목 공통 커밋)를 main에 푸시한 뒤 HA SSH(`sudo`)로 3개 파일(`frontend/carrot-vehicle-3d.js`, `frontend/carrot-assets/vehicle-3d.js`, `__init__.py`)을 직접 반영했다. 반영 전 설치 파일이 직전 커밋과 해시가 같음을 확인하고 `/homeassistant/carrot_ha/deployment-backups/vehicle-3d-framing-2879352/before`에 백업(SHA256SUMS.before 포함). 반영 후 설치 파일 SHA-256이 커밋과 일치(`carrot-vehicle-3d.js` `dc3c03e5…`, `vehicle-3d.js` `6ecf08b4…`, `__init__.py` `17d0dee8…`), 프론트엔드 2개의 HTTP 응답도 200·같은 해시. `__init__.py`(엔터티 ID `enabled` 노출)는 HA 재시작 후 적용(미수행, 재시작 전에도 카드 데이터 `enabled`로 동작). 브라우저 강력 새로고침 필요. 운영 화면·실차 주행·오픈파일럿 전환은 미확인. 버전·태그·릴리즈 없음.
+- 배포 상태: `7af63e7`(두 항목 공통 커밋)를 main에 푸시한 뒤 HA SSH(`sudo`)로 3개 파일(`frontend/carrot-vehicle-3d.js`, `frontend/carrot-assets/vehicle-3d.js`, `__init__.py`)을 직접 반영했다. 반영 전 설치 파일이 직전 커밋과 해시가 같음을 확인하고 `/homeassistant/carrot_ha/deployment-backups/vehicle-3d-framing-2879352/before`에 백업(SHA256SUMS.before 포함). 반영 후 설치 파일 SHA-256이 커밋과 일치(`carrot-vehicle-3d.js` `dc3c03e5…`, `vehicle-3d.js` `6ecf08b4…`, `__init__.py` `17d0dee8…`), 프론트엔드 2개의 HTTP 응답도 200·같은 해시. `__init__.py`(엔터티 ID `enabled` 노출)는 HA 재시작 후 적용(미수행, 재시작 전에도 카드 데이터 `enabled`로 동작). 브라우저 강력 새로고침 필요. 운영 화면·실차 주행·오픈파일럿 전환은 미확인. 버전·태그·릴리즈 없음.
 
 ## 2026-10-26 — 3D 차량: 카드 제목 아래 영역 기준 구도와 문·트렁크 열림 시점 줌 아웃 (HA 반영)
 
@@ -2462,7 +2465,7 @@
 - 변경(래퍼 `carrot-vehicle-3d.js`): `headingBottom(box, stage)`로 `.hero-copy` 하단까지의 거리를 `frameTop`으로 넘기고, 렌더마다 `refreshFrame()`를 호출한다. 데이터 요청 추가 없음.
 - 관련 파일: `tools/vehicle3d/viewer.src.js`, `custom_components/carrot_ha/frontend/{carrot-vehicle-3d.js,carrot-assets/vehicle-3d.js}`, `tests/vehicle-3d-integration.test.mjs`.
 - 검증: three 0.170.0/esbuild 0.28.2로 번들 재생성. 3D 통합·디버그 테스트 26/26 통과(신규 1건, 휠 규칙 테스트를 새 동작으로 갱신). 실제 한국어 카드 + 합성 hass + 운영 모델(HA에서 읽기 전용 복사) 로컬 프리뷰에서 390/900/1300px 폭으로 주차·트렁크·문 전체·충전·충전+문 열림·주행 중(62km/h, 하향등)을 확인(주행 중은 사용자 지적 후 추가 검증: 인셋 1300px 58px·390px 39.6px 적용, 차량이 제목 아래 영역에 온전히 표시, 콘솔 오류 없음; 마우스 휠 아래로 축소·페이지 스크롤 없음 확인): 인셋 58px 적용, 정면·충전 장면이 제목 아래 영역 중앙, 열린 트렁크가 위 가장자리와 여백을 두고 전부 보임. 실기 모바일·운영 HA 화면은 미확인.
-- 배포 상태: `2879352`(두 항목 공통 커밋)를 main에 푸시한 뒤 HA SSH(`sudo`)로 3개 파일(`frontend/carrot-vehicle-3d.js`, `frontend/carrot-assets/vehicle-3d.js`, `__init__.py`)을 직접 반영했다. 반영 전 설치 파일이 직전 커밋과 해시가 같음을 확인하고 `/homeassistant/carrot_ha/deployment-backups/vehicle-3d-framing-2879352/before`에 백업(SHA256SUMS.before 포함). 반영 후 설치 파일 SHA-256이 커밋과 일치(`carrot-vehicle-3d.js` `dc3c03e5…`, `vehicle-3d.js` `6ecf08b4…`, `__init__.py` `17d0dee8…`), 프론트엔드 2개의 HTTP 응답도 200·같은 해시. `__init__.py`(엔터티 ID `enabled` 노출)는 HA 재시작 후 적용(미수행, 재시작 전에도 카드 데이터 `enabled`로 동작). 브라우저 강력 새로고침 필요. 운영 화면·실차 주행·오픈파일럿 전환은 미확인. 버전·태그·릴리즈 없음.
+- 배포 상태: `7af63e7`(두 항목 공통 커밋)를 main에 푸시한 뒤 HA SSH(`sudo`)로 3개 파일(`frontend/carrot-vehicle-3d.js`, `frontend/carrot-assets/vehicle-3d.js`, `__init__.py`)을 직접 반영했다. 반영 전 설치 파일이 직전 커밋과 해시가 같음을 확인하고 `/homeassistant/carrot_ha/deployment-backups/vehicle-3d-framing-2879352/before`에 백업(SHA256SUMS.before 포함). 반영 후 설치 파일 SHA-256이 커밋과 일치(`carrot-vehicle-3d.js` `dc3c03e5…`, `vehicle-3d.js` `6ecf08b4…`, `__init__.py` `17d0dee8…`), 프론트엔드 2개의 HTTP 응답도 200·같은 해시. `__init__.py`(엔터티 ID `enabled` 노출)는 HA 재시작 후 적용(미수행, 재시작 전에도 카드 데이터 `enabled`로 동작). 브라우저 강력 새로고침 필요. 운영 화면·실차 주행·오픈파일럿 전환은 미확인. 버전·태그·릴리즈 없음.
 
 ## 2026-10-26 — 3D 차량: 모바일 카드 높이를 조금 늘리고 시점별 폭 맞춤 구도 적용
 
@@ -2686,13 +2689,13 @@
 - 목적: 폐기된 Cloudflare 중계 설명과 현재 연결을 구분하기 위해 HA 통합·독립 수신기 코드를 읽기 전용으로 대조했다.
 - 확인: 상태/일반 주행/파라미터/터미널 bootstrap은 자체 수신기, 터미널·카메라·영상/rlog는 HA Core 경로다. receiver_url이 있으면 해당 주소를 선택하며 실패에 따른 Cloudflare 주소 자동 전환은 없다. cloud_* 파일명·옵션은 현재 수신기 구현과 과거 호환 코드에 함께 남아 있다.
 - 관련 파일: addons/carrot_receiver/{receiver.py,config.yaml,DOCS.md}, custom_components/carrot_ha/{cloud.py,cloud_live.py,terminal_bootstrap.py,terminal_http.py,camera_http.py,__init__.py,config_flow.py}, driving_logs/http.py, docs/CLEAN_INSTALL_RECOVERY.md.
-- 검증/한계: 로컬 HEAD 3527e6b의 코드·설치 문서 대조. git pull은 FETCH_HEAD 권한 오류로 실패. 지정된 로컬 openpilot 경로가 없어 차량 실행 코드 대조 및 운영 HA/Comma 연결 상태 확인은 하지 못했다.
+- 검증/한계: 로컬 HEAD 0664102의 코드·설치 문서 대조. git pull은 FETCH_HEAD 권한 오류로 실패. 지정된 로컬 openpilot 경로가 없어 차량 실행 코드 대조 및 운영 HA/Comma 연결 상태 확인은 하지 못했다.
 - 배포 상태: 조사 기록만 추가. 실행 코드·운영 설정·문서 본문 변경, 배포·재시작·태그·릴리즈 없음. 기존 사용자 작업은 유지했다.
 - 원격 준비: Comma `5ec4868a12a9038547b373eb95be3a5fa86d30aa`를 carrot-wip-model_selector-ha에 푸시하고 ls-remote 일치 확인. HA CI companion pin을 이 커밋으로 갱신했다. HA 직접 반영 후 사용자 재시작 전까지는 새 Python 정책이 활성화되지 않는다.
 
 ## 2026-10-30 — 전송 토글 직접 반영 완료·사용자 재시작 대기
 
-- HA 실행 커밋24d8d9001b90e7aff418afbddb75b5a465d2e0d8 main 푸시. Actions40976946905 전체 success 확인: https://github.com/helico717/carrot-ha/actions/runs/40976946905 . Comma 원격5ec4868a12a9038547b373eb95be3a5fa86d30aa 확인.
+- HA 실행 커밋8ee5ae422a0e97a3ceb7f197b7af58ba700831b8 main 푸시. Actions40976946905 전체 success 확인: https://github.com/helico717/carrot-ha/actions/runs/40976946905 . Comma 원격5ec4868a12a9038547b373eb95be3a5fa86d30aa 확인.
 - HA 실행4파일을 기존 경로로 직접 반영하고 SHA-256 전부 일치, Python3 compile() 메모리 검사 통과. 백업 /config/carrot_ha/deployment-backups/driving-logs-hud-24d8d9001b90/before 및 상위 DEPLOYMENT.json에 실제 이전 해시·대상 해시·커밋 기록. http.py preflight 차이는 CRLF445개뿐이며 정규화SHA0b921103…가 기준과 일치함을 확인. 배포 도구는 CRLF만 정규화한 기준 해시 일치도 허용하도록 보강했다. 다른 내용 변경은 계속 거부한다.
 - 정책 파일은 아직0개이며 새 코드 활성 시 기본OFF. HA Core 재시작·Comma Git Pull/재부팅·실차ON/OFF 검증은 사용자 단계로 남아 있다. 에이전트는 재시작하지 않았고 기존 원본 로그/보관 데이터/원시CAN 설정을 변경하지 않았다. 새 태그·버전·Release 없음.
 ## 2026-10-30 — 정식 0.9.0 적합성 및 운영 전송 차단 재검증
@@ -2700,7 +2703,7 @@
 - 사용자 요청으로 HA 운영 상태를 읽기 전용 확인. 10:10 KST 차량 state API 200, transfer.enabled=false, complete 0, floor 0. 인증된 begin/commit 빈 요청 및 가상 경로 chunk 요청 모두 403 `Driving log transfer disabled or expired`. 설정·재시작·기기 변경 없음. 앞선 구버전 API 잔존 미확인 상태는 이번 실응답으로 해소됐다. ON 전송·실제 Comma 적용은 별도 검증이다.
 - Carrot HA 엔트리 loaded/disabled_by=null, 전송 스위치 off. 조회한 최근 Core 로그 100줄에 Carrot 경고/오류 0건. 전체 과거 로그의 무오류를 뜻하지 않는다. 사용자 현재 불만 없음은 실사용 수용 근거로 반영한다.
 - Git HEAD 38f587e 기준 통합 파일 322개 대조: 317개 SHA-256 일치, 3개 줄바꿈만 차이, 기본 vehicle.glb 1개 미설치, carrot-vehicle-3d.js 1개 실질 차이. HA 기본 URL은 /carrot_ha_models/vehicle.glb(200), Git은 패키지 모델. 두 모델 해시도 다름. 현재 HA 그대로와 main 발행본은 3D 기본 모델에서 동일하지 않으므로 발행 전 범위를 맞추거나 의도한 차이를 확인해야 한다. 운영 파일 덮어쓰기 없음.
-- 최신 실행 코드 9244a4a의 Direct receiver validation 40982887630 success 확인. 현재 manifest 0.9.0-beta.1 유지. 정식 발행 후보로 판단하되 모델 차이 정리·0.9.0 메타데이터/누적 노트 준비는 남음. 버전·태그·Release 발행 없음.
+- 최신 실행 코드 b479fac의 Direct receiver validation 40982887630 success 확인. 현재 manifest 0.9.0-beta.1 유지. 정식 발행 후보로 판단하되 모델 차이 정리·0.9.0 메타데이터/누적 노트 준비는 남음. 버전·태그·Release 발행 없음.
 
 ## 2026-10-30 — 패키지 3D 모델과 실제 HA 모델의 내부 일치 검증
 
@@ -2730,7 +2733,7 @@
 
 ### 2026-11-09 — 첫 로딩 개선 통합 검증
 
-- 원격 main의 주행 통계 패널 cbbdc06을 보존해 병렬 모듈 목록에 통합했다. 모듈 버전 테스트를 병렬 import 및 지연 import에도 적용하고, 통계 연결 테스트가 순차 await 문법에 의존하지 않게 수정했다.
+- 원격 main의 주행 통계 패널 4815430을 보존해 병렬 모듈 목록에 통합했다. 모듈 버전 테스트를 병렬 import 및 지연 import에도 적용하고, 통계 연결 테스트가 순차 await 문법에 의존하지 않게 수정했다.
 - Node 회귀 27건 통과, 한국어·영어 Chromium 전체 탭과 비동기 갱신 후 스크롤 보존 재검증 통과. Python 서버 회귀는 로컬/번들 런타임에서 진행이 멈춰 통과 여부 미확인(서버 코드 변경 없음). pytest는 설치되지 않음.
 - 사용자 기존 공통/차계부 changelog 수정은 별도 백업 후 최신 main에 병합·복구했고 다른 작업을 커밋하지 않았다. HA 직접 반영은 아래 후속 기록으로 확인한다.
 
@@ -2779,7 +2782,7 @@
 
 ### 2026-11-09 — 첫 진입 경량화·탭 유지 HA 직접 반영 완료
 
-- 실행 코드 c38ee78f65ab2e19fca0668a68ab313dc1fd3ada main 게시. HA ko/en/runtime 3파일은 기준 0261f9f와 사전 일치 확인, 백업·반영 후 SHA-256 모두 일치.
+- 실행 코드 c38ee78f65ab2e19fca0668a68ab313dc1fd3ada main 게시. HA ko/en/runtime 3파일은 기준 f1d223c와 사전 일치 확인, 백업·반영 후 SHA-256 모두 일치.
 - 백업: /homeassistant/carrot_ha/deployment-backups/driving-logs-hud-72a6af92dff0/before. HA/Comma 재시작·릴리즈·태그 없음. 브라우저 강력 새로고침으로 새 프론트엔드를 적용한다. 사용자 회선의 첫 표시 5초 달성과 탭 강제 이동 실사용 재발 여부는 미확인이다.
 
 ## 2026-11-11 - TM01 independent evaluation handoff

@@ -22,7 +22,7 @@
 | `952ee3d`, `d810e01` | 주행 거리/에너지 보정 및 조회 시 계산 | 데이터 품질 개선. 반복 조회 시 HA CPU/SQLite 비용도 발생. |
 | `98c2a8d`, `b0671d5`, `d717cc9`, `5147e31` | 주행 합치기·기간별 목록·SOC/에너지 표시 개선 | 기능은 유지하되 이 계산을 최신 상태 표시의 선행조건으로 두지 않아야 함. 최근 8일 주행은 100개씩 끝까지 읽음. |
 | `73707cf` | `/api/latest-state` 추가, 주행 페이지 제한·재개 | 최신 상태는 장치 PK 조회 1개로 가벼움. 다만 HA에서 그 뒤 이력 처리를 같은 sync 실행에 묶음. |
-| `8475469` | ~~Worker~~ 실패 시 레거시 API 대체, 누락 테이블/경로 방어 | 복구 기능은 유효. 대체 `/api/json`은 더 무거움. 빠른 상태 조회에 반복적인 무거운 대체 호출을 넣으면 안 됨. |
+| `533cb50` | ~~Worker~~ 실패 시 레거시 API 대체, 누락 테이블/경로 방어 | 복구 기능은 유효. 대체 `/api/json`은 더 무거움. 빠른 상태 조회에 반복적인 무거운 대체 호출을 넣으면 안 됨. |
 | `8847404` → `4c9ad77` | 터미널 discovery를 KV에서 D1으로 이동 | 유지. 60초 publish는 하루 약 1,440회로 ~~KV~~ 무료 쓰기 1,000회/일을 넘길 수 있었음. |
 | `0a3f159` | 프런트 버전 파일 읽기를 HA executor로 이동 | 유지. HA 이벤트 루프 차단 방지. |
 | `f283286` | 캐시 복원/지도 안정화, 현재 상태와 모든 이력을 Promise.all로 결합 | **최신 상태 표시 회귀.** 기존에는 dashboard 응답 즉시 render, 이후 이력 조회. 변경 후 가장 느린 이력이 완료되어야 최신값 표시. 지도 lifecycle 수정은 유지 가능. |
@@ -156,14 +156,14 @@ AGENTS의 성능 계약을 이후 변경의 기준으로 삼는다. 측정된 �
 c561977 2026-10-01 fix(frontend): expand mobile 360 camera modal, fix trip day picker crash, and strip charge time parentheses
 5147e31 2026-10-01 feat: mobile camera modal fix, trip & charge badging improvements, entity categorization, and GPS stabilization (v0.8.5)
 f283286 2026-09-30 Improve dashboard loading and map stability
-5059146 2026-09-30 feat(frontend): integrate 360 camera monitoring into ko and en main dashboards
+b6aeda2 2026-09-30 feat(frontend): integrate 360 camera monitoring into ko and en main dashboards
 7c53e25 2026-09-30 feat(camera): remove snapshot entities, purge legacy image/camera registry, and route 360 viewer directly to WSS
 b255526 2026-09-30 feat(camera-360): support Option A image entities, PTZ controls, theme-adaptive loading, and SOC blue styling
 0a3f159 2026-09-30 fix: offload frontend version reads from HA event loop
 4c9ad77 2026-09-30 fix: move terminal discovery from KV to D1
 2c815dc 2026-09-30 feat: convert camera to snapshot entity and upgrade 360 viewer to ultra-low-latency WebCodecs WSS
 d717cc9 2026-09-30 fix: resolve trip energy rejection on short trips and preserve merged trip SoC and efficiency
-8475469 2026-09-29 Harden cloud sync and trip resilience
+533cb50 2026-09-29 Harden cloud sync and trip resilience
 8847404 2026-09-29 feat: auto-bootstrap remote terminal discovery via worker without Comma file edits
 6c04850 2026-09-29 feat: add parked reverse terminal relay
 73707cf 2026-09-28 Add lightweight state and trip resume
@@ -208,19 +208,19 @@ d810e01 2026-09-19 Add trip energy enrichment and UI metrics
 6b9e119 2026-09-16 feat(frontend): port 2-column overview layout, 50% wide mini-maps, and freshness indicators to core dashboard (v0.5.0)
 d0a23c9 2026-09-16 feat: add emergency charging binary sensor and 1kW debug option for ID.4
 3cb84af 2026-09-16 Highlight low battery SOC states
-4899180 2026-09-16 Frontend: theme, safety fixes, trips & version bump
+9eeb2f9 2026-09-16 Frontend: theme, safety fixes, trips & version bump
 4250104 2026-09-16 Improve debug dashboard UX and charge history
 1f19af2 2026-09-16 Add trip analytics and debug dashboard
 3b3ae1f 2026-09-15 Improve dashboard charging visuals
 3625219 2026-09-15 Adjust EV charging marker styling
 e4960b6 2026-09-15 feat(frontend): 충전 시 좌측통합/미충전 시 좌우분리, 상하 여백 격리 및 모바일 2x2 카드 복구 (v0.4.16)
-4445763 2026-09-15 feat(frontend): 충전 시각화(80/100% 마커, 스윕 애니메이션, 동적 2x2 카드) 추가 (v0.4.15)
+cac6a4d 2026-09-15 feat(frontend): 충전 시각화(80/100% 마커, 스윕 애니메이션, 동적 2x2 카드) 추가 (v0.4.15)
 2f55584 2026-09-15 Add charging ETA and charging power fields
-6994617 2026-09-15 Keep charging detection with 60s parking uploads
+fab1a23 2026-09-15 Keep charging detection with 60s parking uploads
 e643ccc 2026-09-14 feat(frontend): 위치 탭 주차/운행 상태별 UI 개선 및 차량 컨디션 카드 추가 (v0.4.12)
 25fcc20 2026-09-14 Normalize charge metrics and trip history
 ba78f3b 2026-09-14 fix(frontend): 상태 탭 아이콘 정렬 기준선 보정 및 테마 컬러 일치 (주황색 제거, v0.4.10)
-3333756 2026-09-14 feat(frontend): 상태 탭 카드형 아이콘 UI 개편 및 수신 데이터 전체 복사 기능 추가 (v0.4.9)
+5af19f5 2026-09-14 feat(frontend): 상태 탭 카드형 아이콘 UI 개편 및 수신 데이터 전체 복사 기능 추가 (v0.4.9)
 132eca6 2026-09-14 fix(frontend): 모바일 충전목록 줄바꿈 방지 및 프론트엔드 캐시 무효화 버전 0.4.8 갱신
 4ca4ae0 2026-09-14 fix(frontend): 충전 날짜 텍스트 왼쪽 정렬 강제 (병합 배지로 인한 우측 쏠림 해결)
 2a3a2c5 2026-09-14 feat(frontend): 15분 이내 인접 충전 기록 자동 병합 및 병합 사유 표기

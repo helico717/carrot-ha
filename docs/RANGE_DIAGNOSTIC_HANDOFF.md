@@ -13,7 +13,7 @@
 ## 요청과 확인한 상태
 
 - 요청: 시험용 기능의 잠금/잠금해제/통신 활성화 대조 버튼3개 및 잠금 시험 결과 센서 제거, 주행가능거리 DID2AB6 진단 읽기 기능 준비.
-- 기존 제거는51eefe2에서 이미 구현됐다. HA 서버의 button.py/tm01_experiment.py/tm01_sensor.py 부재와 entity_migration.py 로컬/운영 hash 일치를 읽기 전용으로 확인했다. 사용자 HA 재시작 및 실행 중 엔터티 정리 여부는 확인하지 않았다.
+- 기존 제거는dc72104에서 이미 구현됐다. HA 서버의 button.py/tm01_experiment.py/tm01_sensor.py 부재와 entity_migration.py 로컬/운영 hash 일치를 읽기 전용으로 확인했다. 사용자 HA 재시작 및 실행 중 엔터티 정리 여부는 확인하지 않았다.
 - 현재 하네스 원본은 docs/hardware/VW_MEB_Gateway_Harness.pdf, 배선 설명은 docs/CURRENT_VEHICLE_HARNESS.md에 보존했고 AGENTS.md에서 연결했다. 로컬 미커밋 상태다.
 - 10월11일 연구에0x710→0x77A/DID2AB6 조회 후보가 있지만 당시 CAN에서 응답 없음/진단 송신 미수행이었다. 다른 실제 조회 시험 결과는 이번 검색에서 확보하지 못했다.
 

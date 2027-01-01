@@ -153,8 +153,8 @@ Comma → HTTPS 차량 수신 애드온(영속 SQLite) → HA 로컬 동기화 �
 
 - 수신기 0.1.2 설치/실행, boot auto/Watchdog 확인. 실제 외부 HTTPS health 200,
   provisioning 200 및 scoped credential 내부 대조 성공. 기존 HA / 응답 200.
-- HA 최종 실행 소스 63개 SHA-256/문법 검증. 코드는 967beff와 동일하며 이후
-  main 21b358d는 수신기 측 기존 주행 품질 보존 보정이다. 새 HA 태그/Release 없음.
+- HA 최종 실행 소스 63개 SHA-256/문법 검증. 코드는 d2a6713와 동일하며 이후
+  main 224e1c2는 수신기 측 기존 주행 품질 보존 보정이다. 새 HA 태그/Release 없음.
 - 일회 직접 연결 설정은 HA 서버 내부 0600 파일에 준비했다. 다음 사용자 HA Core
   재시작 때 기존 모든 options를 보존하고 receiver 필드만 적용한다. HACS 재다운로드는
   직접 배포한 개발 코드를 덮어쓸 수 있으므로 이번 설치 절차와 혼용하지 않는다.
