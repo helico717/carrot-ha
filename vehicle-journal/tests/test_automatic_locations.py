@@ -294,12 +294,12 @@ class AddressFallbackTests(unittest.IsolatedAsyncioTestCase):
         station=Stations(None)
         async def cached(key,service,path,params,ttl=900):
             if path=='geo/coord2address.json':return {'documents':[{'road_address':{'address_name':'충남 솔빛군 해안읍 솔길 1','building_name':''},'address':{'address_name':'lot'}}]}
-            if path=='search/address.json':return {'documents':[{'x':'126.3','y':'36.5'}] if address_hit else []}
+            if path=='search/address.json':return {'documents':[{'x':'126.3','y':'36.7'}] if address_hit else []}
             raise AssertionError(path)
         station.cached=cached;return station
     async def test_address_location_uses_geocoded_coordinate_not_gps(self):
         place=await self.station().address_location(36.70012,126.30009)
-        self.assertEqual((place['latitude'],place['longitude']),(36.5,126.3))
+        self.assertEqual((place['latitude'],place['longitude']),(36.7,126.3))
         self.assertEqual((place['selection_source'],place['address'],place['name']),('automatic_address','충남 솔빛군 해안읍 솔길 1','충남 솔빛군 해안읍 솔길 1'))
         self.assertNotIn('station_id',place);Journal.validate_location(place)
     async def test_address_location_without_geocode_is_not_saved(self):
