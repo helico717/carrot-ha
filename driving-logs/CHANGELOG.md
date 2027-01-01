@@ -1183,7 +1183,7 @@
 - 로컬 검증: 수신기 HTTP 8건, HA 증분 5·latest 6·ACK 1·압축 2·history cache 1,
   대시보드 10건 통과. Windows 기본 cp949 읽기 오류는 UTF-8 실행으로 통과.
   Comma 69건 중 65 통과; 기존 Windows fcntl 2·symlink 권한 1·bash 경로 1 실패.
-- 사용자 확인: 외부 HA ha.example.com(443). Supervisor 읽기 확인으로
+- 사용자 확인: 외부 HA my-home.duckdns.org(443). Supervisor 읽기 확인으로
   Nginx Proxy Manager가 443을 처리하며 사용자 include 경로 존재 확인.
 - 사용자 지시: Comma는 별도 답장 전까지 오프라인으로 간주. 연결 시도/실기 검증 없음.
 - 현재: 애드온 실제 설치·독립 HTTPS 경로·HA 코드 반영 준비 단계. 전환 완료 아님.
@@ -1284,7 +1284,7 @@
   파라미터 구현은 `carrot-parameter-tuning-card.js`로 분리.
 - 이름 수정: 사용자 피드백에 따라 정식 타입 `custom:carrot-logs-card`, 리소스
   `/carrot_ha_static/carrot-logs-card.js`, 표시 이름 **Carrot HA — 당근웹 로그**.
-- 검증 대상: 사용자 지정 `https://ha.example.com/lovelace/8`.
+- 검증 대상: 사용자 지정 `https://my-home.duckdns.org/lovelace/8`.
 - 지원: 목록·정렬·선택·영상 창·원본 개별 다운로드. 분석·지도·외부 전송·선택 ZIP·
   화면 녹화 수신·실제 썸네일은 다음 단계이며 현재 UI에서 미지원 안내.
 - 재현: `scripts/build_logs_port.py`, 원본 commit `baf47a6f` 고정·provenance 저장.

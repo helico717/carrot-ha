@@ -15,4 +15,4 @@
 4. 차량/기간별 summary·daily·선택 날짜 최장 구간 API. 관측 시작일·coverage·추정/누락 상태도 반환.
 5. 과거 자료는 완전한 rlog가 있는 범위에서 재계산 가능성 평가. 저주기 enabled 표본만으로 정확한 해제 시점·연속 거리는 복원 불가. 미수집은 0%로 처리하지 않는다.
 
-제약: /Users/me/Documents/openpilot 경로 부재. git pull --ff-only는 FETCH_HEAD 쓰기 권한 제한으로 실패. 원격 최신·차량 설치본·운영 DB 미확인. 실행 코드/UI 변경·테스트·배포·릴리즈 없음. 기존 .claude/launch.json 변경 보존. frontend/carrot-trip-days 2.js 복사본 발견, 삭제·수정하지 않음. 조사 기록은 로컬 작성 상태, 커밋·푸시 미수행.
+제약: ~/Documents/openpilot 경로 부재. git pull --ff-only는 FETCH_HEAD 쓰기 권한 제한으로 실패. 원격 최신·차량 설치본·운영 DB 미확인. 실행 코드/UI 변경·테스트·배포·릴리즈 없음. 기존 .claude/launch.json 변경 보존. frontend/carrot-trip-days 2.js 복사본 발견, 삭제·수정하지 않음. 조사 기록은 로컬 작성 상태, 커밋·푸시 미수행.

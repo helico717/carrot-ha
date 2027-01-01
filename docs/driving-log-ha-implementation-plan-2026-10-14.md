@@ -43,7 +43,7 @@ Comma 코드, Worker/D1/KV를 변경하지 않았고 파일 시험 업로드도 
 | HA 관리 CLI | core/apps 조회가 API 인증 오류로 실패 | SSH 성공과 Supervisor CLI 권한은 별개 |
 | 로컬 소스 기준 | carrot-ha `851ce3e`, openpilot HA 브랜치 `baf47a6f` | 조사 시점 HEAD; 별도 미커밋 작업 존재 |
 
-외부 호스트는 사용자가 제공한 `https://ha.example.com/`이다.
+외부 호스트는 사용자가 제공한 `https://my-home.duckdns.org/`이다.
 인증정보·개인키·config entry 원문·GPS 원문은 조회 결과나 계획서에 넣지 않는다.
 DuckDNS는 주소 서비스이며 이름만으로 ~~Cloudflare~~ 경유 여부를 입증하지 않는다.
 프록시 상위 경로와 include 유효값은 추가 확인한다. 무료 한도 보장은 하지 않는다.

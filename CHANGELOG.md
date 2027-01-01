@@ -1,3 +1,9 @@
+## 2027-01-01 — 문서에서 개인 이름과 집 주소 제거
+
+- 이유: 저장소는 불특정 다수가 쓰는 서비스. 설치 안내에 실제 집 HA 주소가 적혀 있어 처음 쓰는 사람이 그대로 따라 넣을 수 있었음. 사용자가 변경을 승인.
+- 변경(문서 9개): 집 HA 주소는 예시 주소 `my-home.duckdns.org`로, 사용자 이름은 일반 표현으로, 개인 컴퓨터 경로는 `~`로 바꿈. 설치 안내에 본인 주소로 바꿔 입력하라는 말을 추가. 실행 코드 변경 없음.
+- 남은 것: 이전 커밋의 내용은 그대로임. 루트의 일회성 스크립트 `patch_dashboard.js`, `replace_charge_cards.js`에는 개인 컴퓨터 경로가 남아 있음.
+
 ## 2027-01-01 — 특정 차량 전용 정비 태그를 HA 설정 파일로 분리, README에 화면 띄우는 방법 추가
 
 - 차계부의 정비 태그 목록을 저장소에서 빼고 `/config/carrot_ha/vehicle_journal/vehicle-options.json`에 적힌 차량에만 표시. 방문 지도는 선택한 기간의 점에 맞춰 확대. HA 재시작 필요.
@@ -700,7 +706,7 @@
 - 배포 및 실차 검증:
   - `carrot-ha`(`main`, 커밋 `a8a3f38` + 폴링 중 `<video>` DOM 유실 수정 후속 커밋) HA 서버(`192.168.0.140`) 기존 파일 백업(`/homeassistant/carrot_ha/deployment-backups/a8a3f38/before/`)·직접 반영·SHA256 일치 검증 후 HA Core 재시작 완료 (`carrot-parking-nvr.js` 최종 해시 `b4759f329ddf5e9acdafffd72c61ce93d057826cbf27925f25e1beed0c8856ef`).
   - `openpilot`(`carrot-wip-model_selector-ha`, 커밋 `c6dc09ff5`) 콤마 원격 터미널에서 `git pull --ff-only` 및 기기 재부팅 완료.
-  - 실차 E2E 검증 (`https://ha.example.com/i-d4/0` `주차 녹화` 탭): 프리셋 `수동 중지까지 (최대 20시간)` / `HAOS 로컬 (29.93 GB 여유)` 확인 → 수동 `[주차 녹화 시작]` → 39.55초 실시간 저장(`/media/carrot_ha/parking_recordings/rec_20261218_150527/part_0001_wide.mp4` 2.7MB + `part_0001_driver.mp4` 2.7MB) → `[녹화 중지]` → `전방+실내 분할` 및 `360° 통합` WebGL 실제 영상 재생·`4x` 배속·연속 타임라인 정상 동작 확인(콘솔 NVR/미디어 오류 0건). 릴리즈 발행 없음.
+  - 실차 E2E 검증 (`https://my-home.duckdns.org/i-d4/0` `주차 녹화` 탭): 프리셋 `수동 중지까지 (최대 20시간)` / `HAOS 로컬 (29.93 GB 여유)` 확인 → 수동 `[주차 녹화 시작]` → 39.55초 실시간 저장(`/media/carrot_ha/parking_recordings/rec_20261218_150527/part_0001_wide.mp4` 2.7MB + `part_0001_driver.mp4` 2.7MB) → `[녹화 중지]` → `전방+실내 분할` 및 `360° 통합` WebGL 실제 영상 재생·`4x` 배속·연속 타임라인 정상 동작 확인(콘솔 NVR/미디어 오류 0건). 릴리즈 발행 없음.
 
 - 후속 수정 (2026-12-19): `carrot-parking-nvr.js` — `전방 광각` / `실내 광각`을 WebGL 360° 셰이더 대신 원본 `<video>` 직접 출력 + `object-fit: contain`(잘림 없는 전체 화면)으로 전환, `Camera360Renderer.updateTexture(0/1, video)` 텍스처 유닛 인자 오류 수정(전방/실내 뒤바뀜·실내 공백 해결), `360° 뷰`를 별도 토글 스위치(기본값 OFF)로 분리해 HA 서버(`192.168.0.140`, 해시 `6b16716c…`)에 즉시 반영.
 
@@ -857,7 +863,7 @@
 ## 2026-12-02 — HA 서버 전체 반영·재시작 및 라이브 대시보드 검증 완료
 
 - 배포: `custom_components/carrot_ha/__init__.py`, `blueprint_sync.py`, `blueprints/automation/carrot_ha/ev_charging_live_activity.yaml`, `vehicle_journal/favorite_visit.py`, `frontend/{carrot-charge-payment,carrot-dashboard-ko,carrot-dashboard-en,carrot-vehicle-journal}.js`를 HA 서버(`192.168.0.140`)에 백업(`/homeassistant/carrot_ha/deployment-backups/25fe0d8/before/`) 후 반영하고 SHA-256 일치 검증 및 Home Assistant Core 재시작 완료(`/api/carrot_ha/frontend-version`: `0.9.1-671908ec567a`).
-- 라이브 확인(`https://ha.example.com/i-d4/0`): `2026-11-29` 충전 목록(`5% → 100% (+95%)`) 및 `수정` 모달에서 기존 충전소 이름·주소·지도 핀 표시, `충전 세션 시간`·`충전 소요시간` 요약, `★ 자주 가는 충전소 3 ⌄` 토글, `이 위치로 핀 꽂기` 제거 동작 모두 정상 확인.
+- 라이브 확인(`https://my-home.duckdns.org/i-d4/0`): `2026-11-29` 충전 목록(`5% → 100% (+95%)`) 및 `수정` 모달에서 기존 충전소 이름·주소·지도 핀 표시, `충전 세션 시간`·`충전 소요시간` 요약, `★ 자주 가는 충전소 3 ⌄` 토글, `이 위치로 핀 꽂기` 제거 동작 모두 정상 확인.
 
 ## 2026-12-02 — 로컬 충전 편집 프리뷰(`review-dashboard-charge-edit.html`) 최신 모달 동기화
 
@@ -959,7 +965,7 @@
 - 운영 HA의 `ID4 충전 라이브 액티비티`(`automation.id4_cungjeon_sijag_raibeu_aegtibiti`)에서 `sensor.id_4_battery` 속성 갱신마다 반복 트리거되던 문제(`to: null` 추가), `eta_recovered`의 `from: [unknown, unavailable]` 제한, `stop` 트리거의 `unknown` 전이 누락 보완, 활성 헬퍼 확인 및 HA 재시작 정리 분기 추가, 중복 메시지 템플릿의 `variables` 통합, Android 호환 `alert_once: true`를 반영했다.
 - 과거 분리 자동화 잔여 엔티티 2건(`automation.id4_cungjeon_eobdeiteu_raibeu_aegtibiti`, `automation.id4_cungjeon_jongryo_raibeu_aegtibiti`)을 엔티티 레지스트리에서 정리했다.
 - 커스텀 구성요소에 iOS(Live Activities) 및 Android(Live Updates) 공용 블루프린트(`custom_components/carrot_ha/blueprints/automation/carrot_ha/ev_charging_live_activity.yaml`)와 시작 시 `/config/blueprints` 자동 동기화(`custom_components/carrot_ha/blueprint_sync.py`, `__init__.py`)를 추가했다. 알림 대상은 `mobile_app` 기기 다중 선택 드롭다운(`device` 셀렉터 `multiple: true` + `device_attr` 슬러그 변환)으로 여러 기기를 고를 수 있고, 아이콘/배경 색상은 `color_rgb` 컬러 피커로 선택해 `#rrggbb`로 변환하도록 구성했다.
-- 검증: `python3 -m unittest tests/test_ev_charging_blueprint.py` 통과(로컬 PyYAML 미설치 환경으로 텍스트 검사 및 `sync_blueprints` 단위 테스트 수행). 운영 HA에서 `carrot_ha/ev_charging_live_activity.yaml` 저장 및 `automation.carrot_ha_ev_cungjeon_raibeu_aegtibiti_live_update` 실기기(`사용자의 iPhone`) 스키마 검증·적용 완료. 커스텀 구성요소 변경분은 `main` 푸시 후 HACS 릴리즈 발행 대기 상태다.
+- 검증: `python3 -m unittest tests/test_ev_charging_blueprint.py` 통과(로컬 PyYAML 미설치 환경으로 텍스트 검사 및 `sync_blueprints` 단위 테스트 수행). 운영 HA에서 `carrot_ha/ev_charging_live_activity.yaml` 저장 및 `automation.carrot_ha_ev_cungjeon_raibeu_aegtibiti_live_update` 실기기(`사용자 iPhone`) 스키마 검증·적용 완료. 커스텀 구성요소 변경분은 `main` 푸시 후 HACS 릴리즈 발행 대기 상태다.
 - 수정(줄바꿈): `ev_charging_live_activity.yaml`의 `notif_message` 블록 스칼라가 YAML 접힘(`>-`)으로 선언되어 `급속 · 70 kW`와 `80%까지 35분` 사이의 개행이 공백으로 합쳐지던 문제를 리터럴 블록(`|-`)으로 변경해 두 줄 표시를 복원했다. `python -m unittest tests/test_ev_charging_blueprint.py` 2건 통과. (현재 환경에서 HA SSH 직접 접속 불가로 운영 HA 반영 및 실기기 재확인은 대기 중)
 
 ## 2026-11-20 — 지도 범위 장소 검색과 목록 길이 제한
@@ -2533,7 +2539,7 @@
 ## 2026-10-26 — 저장소 위치 이동 및 여러 Mac 작업·시작 점검 규칙 문서화
 
 - 이유: 저장소가 iCloud 동기화 대상인 `~/Documents`에 있어 git 작업 중 `이름 2.js`·`api 2.py`·`CHANGELOG 2.md` 충돌 복사본이 생겼고(9월 19일의 `carrot-trip-days 2.js`도 확인), 같은 날 GitHub Desktop pull이 `driving-logs/` 충돌로 병합을 미완료로 남겨 303개 파일이 스테이징된 상태가 됐다.
-- 변경: 저장소를 `/Users/me/Documents/carrot-ha`에서 `/Users/me/Developer/carrot-ha`로 `mv` 이동했다(새로 클론하지 않음). 이동 전 `git bundle`로 `~/carrot-ha-backup.bundle`에 백업했다. 루트 `AGENTS.md`에 저장소 위치·여러 Mac 작업 순서·에이전트 시작 점검·이동 절차를 추가하고, 차계부 지침 2곳(`vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`)에 프리뷰 선행 규칙 보강과 HA 반영 전 해시 확인을 추가했다. `vehicle-journal/deployment.md`와 일회성 스크립트 `patch_dashboard.js`·`replace_charge_cards.js`의 옛 절대 경로를 갱신했다.
+- 변경: 저장소를 `~/Documents/carrot-ha`에서 `~/Developer/carrot-ha`로 `mv` 이동했다(새로 클론하지 않음). 이동 전 `git bundle`로 `~/carrot-ha-backup.bundle`에 백업했다. 루트 `AGENTS.md`에 저장소 위치·여러 Mac 작업 순서·에이전트 시작 점검·이동 절차를 추가하고, 차계부 지침 2곳(`vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`)에 프리뷰 선행 규칙 보강과 HA 반영 전 해시 확인을 추가했다. `vehicle-journal/deployment.md`와 일회성 스크립트 `patch_dashboard.js`·`replace_charge_cards.js`의 옛 절대 경로를 갱신했다.
 - 검증: 이동 후 `git status`/`git fsck --connectivity-only`, 브랜치 9개(로컬 전용 4개 포함)와 스태시 1개 보존, git에 없는 `cloudflare/wrangler.json`·`.preview/` 존재, 새 위치가 iCloud 동기화 폴더 밖임을 확인했다.
 - 미확인/후속: 두 번째 Mac의 클론·SSH 키·HA 키 등록은 사용자 작업이다. GitHub Desktop 저장소 경로와 Claude Code 프로젝트 경로는 새 위치로 다시 지정해야 한다. 추적되지 않은 `… 2.js` 복사본 4개는 삭제하지 않고 남겼다. 로컬 전용 브랜치 4개는 푸시하지 않았다.
 - 배포 상태: 문서·경로 변경만이며 HA·Comma 반영, 릴리즈 없음.

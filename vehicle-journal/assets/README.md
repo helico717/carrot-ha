@@ -7,7 +7,7 @@
 
 ## 편집 요청
 
-1. 원본: `/Users/me/Downloads/Firefly_RemoveBackground.png`.
+1. 원본: `~/Downloads/Firefly_RemoveBackground.png`.
    배경 제거, 전체 차량·휠·범퍼·유리창 보존, 투명 캔버스와 안전 여백 요청.
 2. 첫 결과의 외곽 배경을 정리하는 추가 편집 후 `id4-hero.png`로 보관했다.
 

@@ -44,7 +44,7 @@ Comma는 집에 보내지 못한 기록을 잠시 보관하지만 모든 과거 
 
 | 보관할 항목 | 어디에서 확인하나요? |
 | --- | --- |
-| HA 외부 주소 | 예: `https://ha.example.com` |
+| HA 외부 주소 | 예: `https://my-home.duckdns.org`. 이 문서의 `my-home.duckdns.org`는 모두 본인 주소로 바꿔 입력 |
 | 차량 ID | HA의 Carrot HA 설정과 수신 앱의 `device_id` — 두 곳이 같아야 함 |
 | 차량 업로드 키 | 수신 앱 구성의 `upload_token` |
 | HA 조회 키 | 수신 앱 구성의 `view_token` — 업로드 키와 다른 값 |
@@ -86,7 +86,7 @@ devices:
     upload_token: YOUR_RANDOM_UPLOAD_TOKEN
     view_token: YOUR_DIFFERENT_RANDOM_VIEW_TOKEN
 max_database_mb: 1024
-public_url: "https://ha.example.com/carrot-receiver"
+public_url: "https://my-home.duckdns.org/carrot-receiver"
 log_level: INFO
 debug_minutes: 15
 ```
@@ -123,7 +123,7 @@ ha addons info 874ccb4c_carrot_receiver
 
 ```nginx
 location ^~ /carrot-receiver/ {
-    if ($host != ha.example.com) { return 404; }
+    if ($host != my-home.duckdns.org) { return 404; }
     proxy_pass http://874ccb4c-carrot-receiver:8099/;
     proxy_set_header Authorization $http_authorization;
     proxy_set_header Host $host;
@@ -135,7 +135,7 @@ location ^~ /carrot-receiver/ {
 
 4. Nginx Proxy Manager를 다시 시작합니다. 인증서도 해당 도메인으로 복구/발급합니다.
 5. **휴대전화 Wi-Fi를 끄고** 아래 주소를 열어 외부 접속을 확인합니다.
-   `https://ha.example.com/carrot-receiver/health`
+   `https://my-home.duckdns.org/carrot-receiver/health`
    `ok`와 앱 버전이 표시되면 경로가 열렸습니다. 이 확인은 차량 기록 저장 확인과는 다릅니다.
    인증이 필요한 자료 조회 주소가 비밀번호 없이 열리도록 설정하지 마세요.
 
@@ -145,7 +145,7 @@ location ^~ /carrot-receiver/ {
 2. 통합의 **구성**을 열고 다음 값을 설정합니다.
    - 자체 수신기 주소: `http://874ccb4c-carrot-receiver:8099` — 실제 Hostname으로 변경.
    - 수신기 조회 키/업로드 키: 수신 앱에서 설정한 각각의 값.
-   - 원격 터미널: 켬. HA 외부 HTTPS 주소: `https://ha.example.com`.
+   - 원격 터미널: 켬. HA 외부 HTTPS 주소: `https://my-home.duckdns.org`.
    - 주차 카메라: 사용한다면 켬. 기존 카메라 키 또는 새 별도 키 입력.
 3. 저장하고 HA를 다시 시작합니다. 차량 ID가 다른 새 통합을 중복 추가하지 마세요.
 4. 기존 백업이 없다면 대시보드 카드도 다시 추가합니다.
@@ -327,7 +327,7 @@ python3 tools/receiver-recovery.py --host "$COMMA_IP" --identity "$HOME/.ssh/car
 
 | 화면 질문 | 입력할 값 |
 | --- | --- |
-| External receiver HTTPS URL | `https://ha.example.com/carrot-receiver` |
+| External receiver HTTPS URL | `https://my-home.duckdns.org/carrot-receiver` |
 | Existing receiver device ID | 수신 앱의 기존 `device_id` |
 | Receiver upload token | 수신 앱의 `upload_token` — 입력 글자가 안 보여도 정상 |
 

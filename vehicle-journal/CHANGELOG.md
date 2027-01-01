@@ -217,7 +217,7 @@
 
 - 제목: `docs(vehicle-journal): record HA deployment, Core restart, and live verification of eccbf56`.
 - 변경·배포: `40c3461`·`679f921`·`25fe0d8`·`eccbf56`의 모든 변경 파일(`__init__.py`, `blueprint_sync.py`, `ev_charging_live_activity.yaml`, `favorite_visit.py`, `carrot-charge-payment.js`, `carrot-dashboard-ko.js`, `carrot-dashboard-en.js`, `carrot-vehicle-journal.js`)을 HA 서버(`192.168.0.140`)에 백업 후 반영하고 SHA-256 일치 검증 완료. Home Assistant Core 재시작 후 `/api/carrot_ha/frontend-version` `0.9.1-671908ec567a` 응답 확인.
-- 라이브 브라우저 검증(`https://ha.example.com/i-d4/0`):
+- 라이브 브라우저 검증(`https://my-home.duckdns.org/i-d4/0`):
   - `11. 29.` `5% → 100% (+95%)` 충전 기록 `수정` 모달에서 기존 충전소 이름·주소·지도 핀 정상 표기 확인.
   - `11. 29.` `3% → 21% (+18%)` 충전 기록 `수정` 모달에서도 기존 충전소 이름·주소 정상 표기 확인.
   - `충전 세션 시간`·`충전 소요시간` 요약 카드, `★ 자주 가는 충전소 3 ⌄` 접힘 토글, `이 위치로 핀 꽂기` 제거 및 `Math.round` `100%` 표기 모두 정상 확인.
@@ -1410,7 +1410,7 @@
 ## 2026-10-26 — 저장소 위치 이동 및 여러 Mac 작업·시작 점검 규칙 문서화
 
 - 이유: 저장소가 iCloud 동기화 대상인 `~/Documents`에 있어 git 작업 중 `이름 2.js`·`api 2.py`·`CHANGELOG 2.md` 충돌 복사본이 생겼고(9월 19일의 `carrot-trip-days 2.js`도 확인), 같은 날 GitHub Desktop pull이 `driving-logs/` 충돌로 병합을 미완료로 남겨 303개 파일이 스테이징된 상태가 됐다.
-- 변경: 저장소를 `/Users/me/Documents/carrot-ha`에서 `/Users/me/Developer/carrot-ha`로 `mv` 이동했다(새로 클론하지 않음). 이동 전 `git bundle`로 `~/carrot-ha-backup.bundle`에 백업했다. 루트 `AGENTS.md`에 저장소 위치·여러 Mac 작업 순서·에이전트 시작 점검·이동 절차를 추가하고, 차계부 지침 2곳(`vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`)에 프리뷰 선행 규칙 보강과 HA 반영 전 해시 확인을 추가했다. `vehicle-journal/deployment.md`와 일회성 스크립트 `patch_dashboard.js`·`replace_charge_cards.js`의 옛 절대 경로를 갱신했다.
+- 변경: 저장소를 `~/Documents/carrot-ha`에서 `~/Developer/carrot-ha`로 `mv` 이동했다(새로 클론하지 않음). 이동 전 `git bundle`로 `~/carrot-ha-backup.bundle`에 백업했다. 루트 `AGENTS.md`에 저장소 위치·여러 Mac 작업 순서·에이전트 시작 점검·이동 절차를 추가하고, 차계부 지침 2곳(`vehicle-journal/AGENTS.md`, `.agents/rules/vehicle-journal.md`)에 프리뷰 선행 규칙 보강과 HA 반영 전 해시 확인을 추가했다. `vehicle-journal/deployment.md`와 일회성 스크립트 `patch_dashboard.js`·`replace_charge_cards.js`의 옛 절대 경로를 갱신했다.
 - 검증: 이동 후 `git status`/`git fsck --connectivity-only`, 브랜치 9개(로컬 전용 4개 포함)와 스태시 1개 보존, git에 없는 `cloudflare/wrangler.json`·`.preview/` 존재, 새 위치가 iCloud 동기화 폴더 밖임을 확인했다.
 - 미확인/후속: 두 번째 Mac의 클론·SSH 키·HA 키 등록은 사용자 작업이다. GitHub Desktop 저장소 경로와 Claude Code 프로젝트 경로는 새 위치로 다시 지정해야 한다. 추적되지 않은 `… 2.js` 복사본 4개는 삭제하지 않고 남겼다. 로컬 전용 브랜치 4개는 푸시하지 않았다.
 - 배포 상태: 문서·경로 변경만이며 HA·Comma 반영, 릴리즈 없음.
@@ -2302,10 +2302,10 @@
 
 ## 2026-10-12 — vehicle-journal: support per-user default vehicle assignment
 
-- 요청 및 배경: 이용자가 2명(person.david, person.james)이고 차량이 2대(ID.4, 아테온)인 환경에서, 각 사용자가 차계부 진입 시 본인 차량을 기본으로 보되, 드롭다운을 통해 상대방 차량도 자유롭게 조회할 수 있도록 개선.
+- 요청 및 배경: 이용자가 2명이고 차량이 2대(ID.4, 아테온)인 환경에서, 각 사용자가 차계부 진입 시 본인 차량을 기본으로 보되, 드롭다운을 통해 상대방 차량도 자유롭게 조회할 수 있도록 개선.
 - 변경:
   1. 백엔드 사용자별 기본 차량 관리 (`vehicles.py`, `api.py`):
-     - `default_vehicles` 영구 매핑 저장 및 초기 배정(person.david/사용자 → ID.4, person.james/임재균 → 아테온).
+     - `default_vehicles` 영구 매핑 저장 및 초기 배정(첫 번째 사용자 → ID.4, 두 번째 사용자 → 아테온).
      - `entries` 조회 시 현재 로그인한 `user_id`를 기반으로 기본 차량(`is_default: true`)을 식별하고 목록 1순위로 자동 정렬.
      - 사용자 기본 차량 설정 WebSocket 명령(`carrot_ha/journal/user_default/set`) 추가 및 관리자 인증 적용.
   2. 프론트엔드 연동 및 UI (`carrot-vehicle-journal.js`, `carrot-journal-design.js`):
