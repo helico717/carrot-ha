@@ -94,7 +94,7 @@ test('nerd mode: English for every text, and only columns the converter writes',
   for(const x of rows)for(const text of [x[3],x[4]])if(text&&!/^[\w ]+$/.test(text))assert.ok(text in EN,text);
   for(const [,x] of s.matchAll(/sec\('([^']+)'/g))assert.ok(x in EN,x);
   const nerd=s.slice(s.indexOf('const NERD_CSS'));for(const [,x] of nerd.matchAll(/\bt\('([^']*[가-힣][^']*)'\)/g))assert.ok(x in EN,x);
-  for(const x of ['코드','ABS 개입','TCS 개입','ESC 개입','출력 제한','제동'])assert.ok(x in EN,x);
+  for(const x of ['코드','준비 중','작동','꺼짐','ABS 개입','TCS 개입','ESC 개입','출력 제한','제동'])assert.ok(x in EN,x);
   for(const [,x] of nerd.matchAll(/img\('(\w+)'/g))assert.ok(readFileSync(new URL(`carrot-assets/replay/${x}.webp`,F)).length>1000,x);
   for(const x of ['x_wheels','x_shell'])assert.ok(readFileSync(new URL(`carrot-assets/replay/${x}.webp`,F)).length>1000,x);
 });
