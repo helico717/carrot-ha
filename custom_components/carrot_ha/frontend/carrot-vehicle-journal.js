@@ -11,6 +11,7 @@ const CONSUMABLE_TAG_CSS=`
 const journalVersion=new URL(import.meta.url).searchParams.get('v')||'journal-20261026-unit-price-1';
 const journalModuleURL=name=>{const url=new URL(name,import.meta.url);url.searchParams.set('v',journalVersion);return url.href;};
 const {journalDesign}=await import(journalModuleURL('./carrot-journal-design.js'));
+const {openChargeCompare,flowCss}=await import(journalModuleURL('./carrot-charge-compare.js'));
 const {installChargeTariffs}=await import(journalModuleURL('./carrot-charge-tariffs.js'));
 // Time of day a record happened, or '' when unknown. Never invents 00:00 for date-only records.
 const recordClock=(r,tz)=>{
@@ -255,7 +256,7 @@ export class VehicleJournal extends HTMLElement {
   $(id){return this.shadowRoot.getElementById(id);}
   build(){
     this.ready=true;
-    this.shadowRoot.innerHTML=`<link rel="stylesheet" href="${assetBase}leaflet.css"><style>${styles}${journalDesign}${CONSUMABLE_TAG_CSS}${journalSkin}</style><div class="shell">
+    this.shadowRoot.innerHTML=`<link rel="stylesheet" href="${assetBase}leaflet.css"><style>${styles}${journalDesign}${flowCss}${CONSUMABLE_TAG_CSS}${journalSkin}</style><div class="shell">
     <div class="jx-load" role="status"><i aria-hidden="true"></i><span>기록을 불러오는 중이에요</span></div>
     <div class="card-settings-top" id="cardSettingsTop"><h2>차계부</h2><button type="button" id="journalSettings" class="compact">설정</button></div><header class="mast"><div class="mast-left"><div class="title-controls-row"><select class="select-pill" id="entry" aria-label="차량"></select><button id="pinDefault" type="button" class="btn-pin-default" title="내 기본 차량으로 지정" aria-label="기본 차량 지정">${jIcon('star')}</button><div class="date-navigation" role="group" aria-label="기록 기간 이동"><button class="date-step" id="periodPrev" type="button" aria-label="이전 달" title="이전 달">${jIcon('left')}</button><input class="date-pill" id="month" type="month" aria-label="기록 기간"><button class="date-step" id="periodNext" type="button" aria-label="다음 달" title="다음 달">${jIcon('right')}</button><button class="date-current" id="periodCurrent" type="button" title="현재 기간으로 돌아가기">이번 달</button></div></div></div><div class="mast-right"><button id="add" class="btn-record-primary">${jIcon('plus')}기록 남기기</button><div class="period-segmented" role="group" aria-label="집계 기간 선택">${[['month','월별'],['year','연도별']].map(([key,label])=>`<button class="period-tab-btn ${key==='month'?'active':''}" data-scope="${key}" aria-pressed="${key==='month'}">${label}</button>`).join('')}</div></div></header>
     <nav class="tabs" role="tablist" aria-label="차계부 메뉴">${['대시보드','추세','절약 비교','상세 기록'].map((n,i)=>`<button type="button" role="tab" id="tab${i}" aria-controls="page${i}" aria-selected="${i===0}">${TAB_ICONS[i]}<span>${n}</span></button>`).join('')}<button type="button" class="tab-add" id="tabAdd" aria-haspopup="dialog" aria-label="기록 남기기">${TAB_ICONS[4]}<span>기록</span></button></nav>
@@ -549,7 +550,7 @@ export class VehicleJournal extends HTMLElement {
   }
   selectTab(index){this.tab=index;for(let i=0;i<4;i++){const page=this.$('page'+i);if(page)page.hidden=i!==index;const tab=this.$('tab'+i);if(tab)tab.setAttribute('aria-selected',String(i===index));}if(index===1){this.renderTrendsDashboard();this.initTrendsMap();}}
   hasPendingInput(){return !!(this.$('recordTypeDialog')?.open||this.$('receiptSourceDialog')?.open||this.$('vehicleDialog')?.open||this.$('vehicleManageDialog')?.open||this.$('recordDialog')?.open||this.$('save')?.disabled||this.draftDirty||this.comparisonDirty||this.pendingWrites||this.selectedPhotos?.length);}
-  async call(type,params={}){const write=['record/save','record/status','record/purge','record/location','comparison/save'].includes(type);if(write)this.pendingWrites=(this.pendingWrites||0)+1;try{return await this._hass.callWS({type:'carrot_ha/journal/'+type,...(['query','record/save','record/status','record/purge','record/location','comparison/save','refuel/compare'].includes(type)?{entry_id:this.entry}:{}),...params});}finally{if(write)this.pendingWrites--;}}
+  async call(type,params={}){const write=['record/save','record/status','record/purge','record/location','comparison/save'].includes(type);if(write)this.pendingWrites=(this.pendingWrites||0)+1;try{return await this._hass.callWS({type:'carrot_ha/journal/'+type,...(['query','record/save','record/status','record/purge','record/location','comparison/save','refuel/compare','charge/compare'].includes(type)?{entry_id:this.entry}:{}),...params});}finally{if(write)this.pendingWrites--;}}
   // 정비 항목은 HA의 vehicle-options.json에 적힌 차량에만 보여요. 저장소에는 목록을 두지 않아요.
   maintenanceItems(){return this.data?.vehicle_options?.maintenance_items||[];}
   maintenanceLabel(id){return this.maintenanceItems().find(item=>item.id===id)?.label;}
@@ -2314,6 +2315,7 @@ export class VehicleJournal extends HTMLElement {
     if(this.removedPhotoIds?.size)payload.remove_attachment_ids=[...this.removedPhotoIds];
     const photos=[...(this.selectedPhotos||[])],photoLimit=this.getPhotoLimit();if(photos.length+((this.editing?.attachments||[]).filter(p=>!this.removedPhotoIds?.has(p.id)).length)>photoLimit||photos.some(f=>!f.size||f.size>20*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type))){this.$('recordError').textContent=`20MiB 이하 JPG·PNG·WEBP 사진을 최대 ${photoLimit}장 골라 주세요.`;return;}
     if(this.recordMode==='refueling'&&payload.kind==='expense'&&!this.editing?.id){this.$('recordError').textContent='';this.startRefuelFlow(payload,photos);return;}
+    if(this.recordMode==='charging'&&payload.kind==='expense'&&this.editing?.origin==='automatic'&&this.editing.actual_krw==null&&payload.actual_krw!=null){this.startChargeFlow(payload,photos);return;}
     const saveBtn=this.$('save'),fill=saveBtn.querySelector('.progress-fill'),label=saveBtn.querySelector('.btn-label')||saveBtn;
     saveBtn.disabled=true;saveBtn.classList.add('loading');
     const updateProgress=(text,pct)=>{
@@ -2354,6 +2356,15 @@ export class VehicleJournal extends HTMLElement {
     this.call('refuel/compare',{payload:draft,record_id:this.pendingId}).then(result=>{if(this.refuelFlow!==flow)return;flow.result=result;flow.pages=refuelFlowPages(result);flow.loading=false;this.renderRefuelPage();this.renderRefuelChrome();})
       .catch(()=>{if(this.refuelFlow!==flow)return;flow.loading=false;flow.compareFailed=true;this.renderRefuelPage();this.renderRefuelChrome();});
     this.runRefuelSave();
+  }
+  // 자동 충전 기록에 실제 청구 금액을 처음 넣을 때: 저장하는 동안 이전 충전과 비교해 보여 준다.
+  startChargeFlow(payload,photos){
+    const dialog=this.$('recordDialog');this.endRefuelFlow();this.$('recordError').textContent='';dialog.classList.add('flow-mode');
+    const draft=Object.fromEntries(['actual_krw','billed_charge_kwh','unit_price_krw','odometer_km'].filter(k=>payload[k]!=null).map(k=>[k,payload[k]]));
+    const flow=this.refuelFlow=openChargeCompare({host:dialog,
+      compare:()=>this.call('charge/compare',{payload:draft,record_id:this.pendingId}),
+      save:async()=>{await this.persistRecord(payload,photos);if(this.refuelFlow&&this.refuelFlow!==flow)return;this.setDraftDirty(false);this.selectedPhotos=[];this.$('photos').value='';this.renderSelectedPhotos();this.offset=0;void this.applySaved();},
+      close:()=>dialog.close(),back:text=>{this.$('recordError').textContent=text;this.endRefuelFlow();}});
   }
   async runRefuelSave(){
     const flow=this.refuelFlow;if(!flow)return;

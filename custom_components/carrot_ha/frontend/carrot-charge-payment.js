@@ -1,4 +1,10 @@
 // The editor lives outside the card tree so periodic renders preserve typing.
+// A parent's query string is not inherited by relative imports.
+const compareModule = () => {
+  const url = new URL('./carrot-charge-compare.js', import.meta.url), version = new URL(import.meta.url).searchParams.get('v');
+  if (version) url.searchParams.set('v', version);
+  return import(url.href);
+};
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PIN_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
 const STAR_SVG = '<svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor" aria-hidden="true" style="flex:none"><path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.2Z"/></svg>';
@@ -697,6 +703,9 @@ export function openChargePayment(card, charge, en=false) {
     setBtnProgress(removeBtn, 'idle', defaultDeleteText, 0);
   };
 
+  // The first real amount of an automatic charge opens the comparison while it is being saved.
+  const comparison = data.actual_cost_krw == null ? compareModule().catch(() => null) : null;
+  let flow = null;
   const submit = async deleting => {
     if (pending) return;
     let amount;
@@ -718,6 +727,23 @@ export function openChargePayment(card, charge, en=false) {
 
     const activeBtn = deleting ? removeBtn : saveBtn;
     const lockedControls = [saveBtn, cancelBtn, closeBtn, removeBtn, $('ccdPlaceSearch'), $('ccdClearLoc'), amountEl, kwhEl, priceEl, locNameEl, queryEl, $('ccdFavCheck')];
+    if (!deleting && !flow && comparison && data.actual_cost_krw == null) {
+      pending = true; saveBtn.disabled = true;
+      const module = await comparison;
+      pending = false; saveBtn.disabled = false;
+      if (module) {
+        errorEl.textContent = '';
+        dialog.classList.add('flow-mode');
+        flow = {};
+        flow = module.openChargeCompare({
+          host: dialog, en, css: module.chargeDialogCss, close, save: () => submit(false),
+          compare: () => card._hass.callWS({type:'carrot_ha/journal/charge/compare', entry_id:entryId, payment_id:data.payment_id,
+            payload:{actual_krw:amount, billed_charge_kwh:kwh, unit_price_krw:unitPrice}}),
+          back: text => { flow.el.remove(); flow = null; dialog.classList.remove('flow-mode'); errorEl.textContent = text; }
+        });
+        return;
+      }
+    }
     pending = true;
     for (const el of lockedControls) if (el) el.disabled = true;
     errorEl.textContent = '';
@@ -761,14 +787,14 @@ export function openChargePayment(card, charge, en=false) {
       setBtnProgress(activeBtn, 'loading', en ? 'Updating...' : '화면에 반영하는 중...', 90);
       const shown = await refreshChargeCosts(card).then(() => true, () => false);
       setBtnProgress(activeBtn, 'done', deleting ? (en ? 'Removed' : '삭제 완료') : (en ? 'Saved' : '저장 완료'), 100);
-      await new Promise(r => setTimeout(r, 450));
-      pending = false; close();
+      if (!flow) { await new Promise(r => setTimeout(r, 450)); pending = false; close(); }
       if (!shown) { card.error = en ? 'Saved. Refresh to update totals.' : '저장되었습니다. 합계 갱신을 위해 새로고침하세요.'; card.render(); }
     } catch (failure) {
       resetButtons();
       errorEl.textContent = failure?.code === 'conflict'
         ? (en ? 'Record changed. Cancel, refresh and try again.' : '기록이 변경되었습니다. 취소 후 새로고침하고 다시 입력하세요.')
         : (en ? 'Could not save. Your input is preserved; please retry.' : '저장하지 못했습니다. 입력값을 유지했습니다. 다시 시도하세요.');
+      if (flow) throw Error(errorEl.textContent);
     } finally {
       pending = false;
       for (const el of lockedControls) if (el) el.disabled = false;

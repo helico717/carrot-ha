@@ -509,6 +509,18 @@ export function createSyntheticStore() {
         if (t === 'carrot_ha/vehicle/parking_address') {
           return { address: CITY_HALL.address, provider: 'synthetic' };
         }
+        if (t === 'carrot_ha/journal/charge/compare') {
+          const list = charges.map(c => c.data).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+          const i = list.findIndex(d => d.payment_id === msg.payment_id), c = list[i], p = msg.payload;
+          const mode = d => (d.can_mode === 6 ? 'fast' : 'slow'), day = d => new Date(d.started_at).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+          const same = list.slice(0, i).filter(d => mode(d) === mode(c)).pop(), last = list[i - 1];
+          return {
+            current: { date: day(c), mode: mode(c), cost_krw: p.actual_krw, estimated_krw: c.estimated_cost_krw, unit_price_krw: p.unit_price_krw, billed_kwh: p.billed_charge_kwh ?? c.billed_charge_kwh ?? null, battery_kwh: c.energy_kwh, odometer_km: 34302 },
+            previous: same ? { date: day(same), unit_price_krw: same.unit_price_krw + 13 } : null,
+            since: last ? { date: day(last), days: Math.round((Date.parse(day(c)) - Date.parse(day(last))) / 864e5), distance_km: 138, odometer_km: 34164, km_per_kwh: 5.4 } : null,
+            before: { km_per_kwh: 5.0 },
+          };
+        }
         if (t === 'carrot_ha/charge_payment/save') {
           const target = charges.find(c => c.data?.payment_id === msg.payment_id);
           if (target) {
