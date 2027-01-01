@@ -400,7 +400,7 @@ const SPOT={fl:[34,75,35,8],fr:[9,53,62,30],rl:[72,31,0,51],rr:[46,10,25,72]},PA
 // Drawn in cm across (x) and along (z) the car; the matrix puts that plane into the picture.
 const FLOW=['M-55 6H-25Q-14 6 -14 17V118','M55 6H35Q24 6 24 17V118'],PLANE='matrix(.642 -.466 .766 .391 240.4 169.3)',SWEEP=[44,38,32,26,20,14,8].map(n=>[n,.2]);
 // Side of the car as plain lines, on the measures of the 3D model. 1 unit is 1 cm.
-// Codes of the battery's cell balancing, as in the open MEB decoder Battery-Emulator. 1 has not been seen on this car yet.
+// Codes of the battery's cell balancing, as in the open MEB decoder Battery-Emulator. On this car 1 is rare: 19 of 542,842 rows.
 const BALANCE=['준비 중','작동','꺼짐'];
 // Drive shafts from the gearbox to the wheel hubs, as they lie in the picture: the shaft itself is coloured in x_motorB/G, only the light runs over it. The left one goes behind its wheel.
 const SHAFT=['M331 227.3 296 252.7','M374.400 195.9 393.600 181.9'];
