@@ -533,6 +533,7 @@ export function createSyntheticStore() {
               target.data.configured_unit_price = msg.unit_price_krw;
             }
             if (msg.location) target.data.location = msg.location;
+            if (msg.memo != null) target.data.memo = msg.memo;
             target.data.payment_version = (target.data.payment_version || 1) + 1;
             recomputeChargeTotals();
           }
@@ -555,6 +556,9 @@ export function createSyntheticStore() {
           charges = charges.filter(c => c.data?.payment_id !== msg.payment_id);
           recomputeChargeTotals();
           return { ok: true };
+        }
+        if (t === 'carrot_ha/journal/charge_memo') {
+          return { memo: charges.find(c => c.data?.payment_id === msg.payment_id)?.data.memo || null };
         }
         if (t === 'carrot_ha/journal/settings') {
           return { kakao_rest_configured: true, kakao_rest_key: '' };

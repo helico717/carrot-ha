@@ -8,6 +8,25 @@ Carrotpilot이 실행 중인 콤마에서 차량 정보를 모아 집 서버의 
 
 ID.4에서 사용한 구현을 일반화한 버전입니다. ID. Buzz 등 다른 MEB 차량과 모든 Carrotpilot 브랜치의 호환성을 보장하지 않습니다. HA 2026.9 이상이 필요하며 다른 차량은 아래 사전 확인을 거치세요. 현재 대시보드 API는 HA 관리자 계정만 사용할 수 있습니다.
 
+## 주요 기능
+
+| 화면 | 할 수 있는 일 |
+| --- | --- |
+| **내 차** | 배터리 잔량, 주행가능거리, 잠금, 12V 배터리, 누적거리 확인. 충전 중에는 전력과 80%·100% 예상 시각 표시 |
+| **주행** | 최근 14일의 경로, 거리, 시간, 전비, 배터리 사용량. 30분 이하로 떨어진 주행 묶어 보기, 오픈파일럿 사용 통계 |
+| **주행 리플레이** | 최근 14일의 영상, 계기, 지도를 함께 재생. 너드 모드에서 모터, 배터리, 바퀴별 속도와 제동, TCS·ABS 개입 표시 |
+| **위치** | 마지막 주차 위치와 주소. 기둥 번호와 사진을 남기는 주차 메모 |
+| **충전** | 충전 기록, 월 충전량과 요금, 날짜·시간별 배터리 사용량. 실제 청구 금액을 저장하면 지난 충전과 단가·전비·충전 손실 비교 |
+| **주차 녹화** | 앞쪽과 실내를 최대 20시간 녹화. 360° 둘러보기, 1~16배속, 내려받기, 저장 폴더 변경. 주차 중 실시간 360° 보기 |
+| **차계부** | 충전·주유·정비·세차·보험 등 지출 기록, 추세와 지도, 절약 비교. 주유 영수증 자동 입력, 지난 주유와 비교, 사진 첨부, 휴지통 |
+| **차계부 관리** | 차량 여러 대, 내연기관 차량, 마이클 앱의 엑셀 기록 가져오기, NAS 백업과 복구 |
+| **파라미터** | 당근파일럿 설정을 HA에서 변경 |
+| **주행 로그** | 당근웹 로그 화면으로 최근 주행을 구간별로 보기 |
+| **원격 터미널** | 주차 중 콤마 접속, 업데이트 확인, Git Pull, 재부팅 |
+| **디버그** | 차량 신호와 콤마 상태 확인 |
+
+영수증은 사진을 밖으로 보내지 않고 브라우저 안에서 읽습니다. 차계부는 한국어로만 제공합니다.
+
 ## 화면 미리보기
 
 모든 화면은 가짜 데이터로 만든 예시입니다. 실제 차량의 기록·위치·영상은 들어 있지 않습니다.
@@ -28,6 +47,10 @@ ID.4에서 사용한 구현을 일반화한 버전입니다. ID. Buzz 등 다른
 <td align="center"><img src="docs/images/demo/nvr-ko-nvr.webp" alt="주차 녹화" width="260"><br><sub>주차 녹화</sub></td>
 </tr></table>
 
+<table><tr>
+<td align="center"><img src="docs/images/demo/compare-ko.webp" alt="지난 충전과 비교" width="260"><br><sub>지난 충전과 비교</sub></td>
+</tr></table>
+
 ### 주차 녹화 360° 보기
 
 <img src="docs/images/demo/parking-360-ko.webp" alt="주차 녹화를 끌어서 둘러보는 모습" width="100%">
@@ -35,6 +58,8 @@ ID.4에서 사용한 구현을 일반화한 버전입니다. ID. Buzz 등 다른
 ### 주행 리플레이
 
 <img src="docs/images/demo/replay-ko.webp" alt="주행 영상, 계기, 지도를 함께 재생하는 모습" width="100%">
+
+<img src="docs/images/demo/nerd-ko.webp" alt="너드 모드에서 바퀴별 속도와 TCS 개입을 보는 모습" width="100%">
 
 ### 차계부
 
@@ -44,6 +69,10 @@ ID.4에서 사용한 구현을 일반화한 버전입니다. ID. Buzz 등 다른
 <td align="center"><img src="docs/images/demo/tour-journal.webp" alt="화면 둘러보기" width="260"><br><sub>화면 둘러보기</sub></td>
 <td align="center"><img src="docs/images/demo/journal-phone-1.webp" alt="추세" width="260"><br><sub>추세</sub></td>
 <td align="center"><img src="docs/images/demo/journal-phone-2.webp" alt="절약 비교" width="260"><br><sub>절약 비교</sub></td>
+</tr></table>
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/receipt.webp" alt="영수증 자동 입력" width="260"><br><sub>영수증 자동 입력</sub></td>
 </tr></table>
 
 ### 그 밖의 화면

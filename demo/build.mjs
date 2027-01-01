@@ -5,7 +5,7 @@ export function build(out, base = '/') {
   const here = path.dirname(fileURLToPath(import.meta.url)), front = path.join(here, '../custom_components/carrot_ha/frontend');
   if (fs.existsSync(out) && fs.readdirSync(out).length && !fs.existsSync(path.join(out, '.carrot-demo'))) throw Error(out + ' is not a demo folder');
   fs.rmSync(out, {recursive: true, force: true}); fs.mkdirSync(out, {recursive: true}); fs.writeFileSync(path.join(out, '.carrot-demo'), ''); fs.writeFileSync(path.join(out, '.nojekyll'), '');
-  const skip = /(-classic\.js|paddleocr|tesseract|hls\.min\.js| 2\.js)$/, text = /\.(js|html|css)$/;
+  const skip = /(-classic\.js|hls\.min\.js| 2\.js)$/, text = /\.(js|html|css)$/;
   const copy = (from, to) => { for (const e of fs.readdirSync(from, {withFileTypes: true})) { const a = path.join(from, e.name), b = path.join(to, e.name); if (skip.test(e.name)) continue; if (e.isDirectory()) copy(a, b); else { fs.mkdirSync(to, {recursive: true}); if (text.test(e.name)) fs.writeFileSync(b, fs.readFileSync(a, 'utf8').replaceAll('/carrot_ha_static/', base + 'fe/')); else fs.copyFileSync(a, b); } } };
   copy(front, path.join(out, 'fe')); for (const d of ['src', 'media']) copy(path.join(here, d), path.join(out, d)); fs.copyFileSync(path.join(here, 'index.html'), path.join(out, 'index.html'));
   const assets = path.join(out, 'fe/carrot_web_modern/assets'), logs = '/api/carrot_ha/v1/carrot_web/logs/';

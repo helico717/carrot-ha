@@ -8,6 +8,25 @@ Collect vehicle data on a comma device running Carrotpilot, store it in your own
 
 The implementation was used on an ID.4 and adapted for configurable MEB vehicles. **ID. Buzz and other MEB models, and all Carrotpilot branches, have not been validated.** Home Assistant 2026.9 or later is required. The dashboard API currently requires an HA administrator account.
 
+## Features
+
+| Screen | What you can do |
+| --- | --- |
+| **My car** | Battery level, range, locks, 12V battery and odometer. While charging: power and the expected time to 80% and 100% |
+| **Trips** | Routes, distance, time, efficiency and battery use of the last 14 days. Merge trips up to 30 minutes apart; openpilot usage statistics |
+| **Drive replay** | Video, gauges and map of the last 14 days, played together. Nerd mode adds the motor, battery, speed and braking of each wheel, and TCS/ABS activity |
+| **Location** | Last parking location and address, with a parking note for a pillar number or photo |
+| **Charging** | Charging records, monthly energy and cost, battery use by day and hour. Saving the billed amount compares price, efficiency and charging loss with earlier charges |
+| **Parking recordings** | Up to 20 hours from the front and cabin cameras. 360° view, 1–16x speed, download, choice of storage folder. Live 360° view while parked |
+| **Vehicle journal** | Charging, fuel, maintenance, washing, insurance and other costs, with trends, a map and a savings comparison. Fills in fuel receipts from a photo, compares with the last refuel, keeps photos, has a trash |
+| **Journal management** | Several vehicles, including combustion cars; import of spreadsheet records from the Michael app; NAS backup and restore |
+| **Parameters** | Change CarrotPilot settings from HA |
+| **Drive logs** | Recent drives by segment, in the Carrot web log screen |
+| **Remote terminal** | Connect to the comma while parked, check for updates, Git Pull, reboot |
+| **Debug** | Vehicle signals and comma status |
+
+Receipts are read inside the browser; the photo is not sent anywhere. The vehicle journal is in Korean only.
+
 ## Screens
 
 Every screen below uses made-up data. No real trips, locations or video are shown.
@@ -28,6 +47,10 @@ Every screen below uses made-up data. No real trips, locations or video are show
 <td align="center"><img src="docs/images/demo/nvr-en-nvr.webp" alt="Parking recordings" width="260"><br><sub>Parking recordings</sub></td>
 </tr></table>
 
+<table><tr>
+<td align="center"><img src="docs/images/demo/compare-en.webp" alt="Compared with earlier charges" width="260"><br><sub>Compared with earlier charges</sub></td>
+</tr></table>
+
 ### Parking recordings in 360°
 
 <img src="docs/images/demo/parking-360-en.webp" alt="Dragging to look around in a parking recording" width="100%">
@@ -35,6 +58,8 @@ Every screen below uses made-up data. No real trips, locations or video are show
 ### Drive replay
 
 <img src="docs/images/demo/replay-en.webp" alt="Video, gauges and map playing together" width="100%">
+
+<img src="docs/images/demo/nerd-en.webp" alt="Wheel speeds and TCS activity in nerd mode" width="100%">
 
 ### Vehicle journal (Korean only)
 
@@ -44,6 +69,10 @@ Every screen below uses made-up data. No real trips, locations or video are show
 <td align="center"><img src="docs/images/demo/tour-journal.webp" alt="A quick tour" width="260"><br><sub>A quick tour</sub></td>
 <td align="center"><img src="docs/images/demo/journal-phone-1.webp" alt="Trends" width="260"><br><sub>Trends</sub></td>
 <td align="center"><img src="docs/images/demo/journal-phone-2.webp" alt="Savings" width="260"><br><sub>Savings</sub></td>
+</tr></table>
+
+<table><tr>
+<td align="center"><img src="docs/images/demo/receipt.webp" alt="Filled in from a receipt" width="260"><br><sub>Filled in from a receipt</sub></td>
 </tr></table>
 
 ### Other screens (Korean only)

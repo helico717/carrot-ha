@@ -59,13 +59,15 @@ export function hudRow(t) {
 }
 export const COLS = ['t', 'power_kw', 'gear', 'hv_voltage', 'pedal_pct', 'brake_pct', 'soc', 'batt_c', 'batt_min_c', 'batt_max_c', 'lat_g', 'lon_g', 'cell_mv', 'aux_kw', 'outside_c',
   'torque_nm', 'charge_limit_kw', 'discharge_limit_kw', 'steer_rate', 'steer_torque_nm', 'abs', 'asr', 'wheel_fl_kph', 'wheel_fr_kph', 'wheel_rl_kph', 'wheel_rr_kph', 'yaw_dps', 'lat_ms2', 'lon_ms2',
-  'mass_kg', 'slope_pct', 'bms_soc', 'bms_kwh', 'bms_max_kwh', 'current_a', 'coolant_target_c', 'coolant_return_c', 'pump1_pct', 'pump2_pct', 'insulation_kohm', 'balancing'];
+  'mass_kg', 'slope_pct', 'bms_soc', 'bms_kwh', 'bms_max_kwh', 'current_a', 'coolant_target_c', 'coolant_return_c', 'pump1_pct', 'pump2_pct', 'insulation_kohm', 'balancing', 'brake_fl', 'brake_fr', 'brake_rl', 'brake_rr'];
+// The left rear wheel slips for a moment on a wet patch while speeding up, and traction control brakes it.
+const slip = t => Math.max(0, Math.sin(Math.PI * (t - 8) / 2)) * (t > 8 && t < 10);
 export function vehicleRow(t) {
   const v = kph(t) / 3.6, a = accel(t), turn = curvature(distance(t)), lat = v * v * turn, r = (x, d = 1) => +x.toFixed(d);
   const force = 2150 * a + 210 + .42 * v * v, power = force * v / 1000 * (force > 0 ? 1.1 : .85) + 1.1, volt = 362 - power * .22, yaw = v * turn * 57.3, wheel = side => r(v * 3.6 * (1 - side * turn * .78), 1);
   return [r(t), r(power), 'D', r(volt), r(Math.max(0, 9 + a * 22)), 0, r(72 - t / 60 * .2), 24.5, 24, 25.5, r(lat / 9.81, 2), r(a / 9.81, 2), 8, r(1 + .1 * wave(t, 3), 2), 18.5,
-    Math.round(force * .36 / 11.5), 124, 176, r(6 * wave(t, 3)), r(.18 * wave(t, 4), 2), 0, 0, wheel(-1), wheel(1), wheel(-1), wheel(1), r(yaw), r(lat, 2), r(a, 2),
-    2150, r(.8 * wave(t, 1), 1), r(74.6 - t / 60 * .2), r(54.1 - t / 60 * .15, 2), 77.2, r(power * 1000 / volt), 24, 24.5, 35, 20, 4200, 0];
+    Math.round(force * .36 / 11.5), 124, 176, r(6 * wave(t, 3)), r(.18 * wave(t, 4), 2), 0, slip(t) ? 1 : 0, wheel(-1), wheel(1), r(wheel(-1) + 7 * slip(t)), wheel(1), r(yaw), r(lat, 2), r(a, 2),
+    2150, r(.8 * wave(t, 1), 1), r(74.6 - t / 60 * .2), r(54.1 - t / 60 * .15, 2), 77.2, r(power * 1000 / volt), 24, 24.5, 35, 20, 4200, 2, 0, 0, r(18 * slip(t)), 0];
 }
 export const hud = () => Array.from({length: MINUTE * HZ}, (_, i) => hudRow((i + .5) / HZ));
 export const vehicle = () => ({hz: 5, cols: COLS, rows: Array.from({length: MINUTE * 5}, (_, i) => vehicleRow(i / 5))});
