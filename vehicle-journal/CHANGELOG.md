@@ -10,7 +10,7 @@
 - 점검: 저장하는 동안 창을 닫거나 다른 단계로 넘어가면 나던 화면 오류를 찾아 고침. 뒤로가기는 한 단계씩 나오고, 적던 내용이 있으면 먼저 물음. 저장 실패 안내와 저장 중 표시 추가.
 - 변경: 새 `vehicle_journal/parts.py`, `carrot-journal-parts.js`, `carrot-parts-icons.js`. `schema.sql`과 `vehicle-journal/schema/001_initial.sql`, `api.py`, `snapshots.py`, `vehicles.py`, `sensors_v3.py`, `carrot-vehicle-journal.js`, 데모 `demo/src/parts.js`·`journal.js`, `docs/GUIDE.md`.
 - 검증: 지어낸 데이터로 계산·저장·백업 시험 13개 추가. 데모에서 추가·수정·삭제·교체 기록·저장 실패·뒤로가기를 폭 360·390·1500 화면으로 끝까지 눌러 봄. 모든 화면을 폭 360~1920에서 열어 넘침과 잘림을 확인하고, 자동 눌러 보기에서 남은 오류 없음. 전체 JS·Python 시험에서 새로 실패한 항목 없음(기존 Windows 환경 실패는 그대로). 실제 휴대폰은 미확인.
-- 배포: HA 반영 전. Python 파일이 바뀌어 HA 재시작이 필요함. 릴리즈 없음.
+- 배포: HA에 파일 9개 반영, 해시가 커밋 `a1dc65d`와 일치. 이전 파일은 `deployment-backups/a1dc65dd5dd3/before/`. HA 재시작 완료. 실제 화면에서 소모품 카드와 `교체할 소모품` 센서가 나오고, 당근 관련 오류 기록 없음. 실제 기록에 저장해 보는 확인은 아직. 릴리즈 없음.
 
 ## 2027-01-02 — vehicle-journal: 직접 추가한 충전도 이전 충전과 비교
 
