@@ -1,3 +1,4 @@
+import {makeParts} from './parts.js';
 // 합성 데이터만 사용하는 차계부 mockHass. 실제 기록·위치·식별자는 들어 있지 않다.
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -41,6 +42,7 @@ export function makeJournal({today=new Date()}={}){
     if(n===358){const r=add('ice',day,'other',null,{kind:'trip',category:null,odometer_km:odoIce});r.input={kind:'trip',date:day,odometer_km:odoIce};}
   }
   const last=db.ev.records.filter(r=>r.category==='washing').pop();last.status='deleted';
+  const parts=makeParts(db,today);
   const P=new URLSearchParams(globalThis.location?.search||'');
   const query=(v,m)=>{
     const s=db[v],inR=r=>r.accounting_date>=m.from&&r.accounting_date<=m.to,act=s.records.filter(r=>inR(r)&&r.status==='active');
@@ -59,7 +61,7 @@ export function makeJournal({today=new Date()}={}){
     const w=x=>{const d=x.reduce((n,i)=>n+i.distance_km,0),l=x.reduce((n,i)=>n+i.fuel_liters,0);return {efficiency_km_l:l?d/l:null,interval_count:x.length,distance_km:d,fuel_liters:l};};
     const pl={};for(const r of act)if(r.location?.station_id&&['charging','refueling'].includes(r.category)){const k='kakao:'+r.location.station_id,p=pl[k]??={id:k,kind:r.category,location:r.location,effective_krw:0,visits:0};p.effective_krw+=amt(r);p.visits++;}
     const ice=v!=='ev',dist=ins.length&&before?ins.at(-1).odometer_km-before.odometer_km:null;
-    return {daily,totals,records:list.slice(off,off+100).map(r=>structuredClone(r)),has_more:list.length>off+100,recent_records:act.filter(r=>r.kind==='expense').sort((a,b)=>b.accounting_date.localeCompare(a.accounting_date)),record_count:s.records.length,timezone:'Asia/Seoul',status:{phase:'complete'},
+    return {parts:parts.view(v),daily,totals,records:list.slice(off,off+100).map(r=>structuredClone(r)),has_more:list.length>off+100,recent_records:act.filter(r=>r.kind==='expense').sort((a,b)=>b.accounting_date.localeCompare(a.accounting_date)),record_count:s.records.length,timezone:'Asia/Seoul',status:{phase:'complete'},
       manual_trip_records_supported:true,expense_category_groups_supported:true,record_filters_supported:true,yearly_categories:v==='ev'?{2025:{insurance:845000,tax:130000},2026:{insurance:812000,tax:65000}}:{},
       fuel_facts:ice?{totals:fq(fuel),daily:fuel.map(r=>({day:r.accounting_date,...fq([r])}))}:{},odometer_facts:ice?{distance_km:dist,from:before?.accounting_date,to:ins.at(-1)?.accounting_date,daily:ins.slice(1).map((r,i)=>({day:r.accounting_date,distance_km:r.odometer_km-ins[i].odometer_km})),warning:dist==null?'이전 기간 기준 누적거리 또는 선택 기간 누적거리 기록이 없어요.':null}:{},
       efficiency_facts:ice?{selected:w(ivs),overall:{efficiency_km_l:15.2},intervals:ivs,warnings:ivs.length?[]:[{reason:'가득 주유 시점의 누적거리가 없어 제외했어요.'}]}:{},station_stats:{places:Object.values(pl)},comparison:comparisons[v]||{fuel:'gasoline',economy_km_l:13},fuel_sensors:{gasoline:'sensor.average_gasoline',premium:'sensor.average_premium_gasoline',diesel:'sensor.average_diesel'},latest:{soc_percent:70,range_km:320}};
@@ -71,6 +73,8 @@ export function makeJournal({today=new Date()}={}){
   const callWS=async m=>{const t=m.type.replace('carrot_ha/journal/','');calls.push(m);await new Promise(r=>setTimeout(r,40));
     if(t==='entries')return vehicles.filter(v=>m.include_deleted||!v.deleted).map(v=>({...v}));
     if(t==='query')return query(m.entry_id,m);
+    if(t==='parts/save'){await new Promise(r=>setTimeout(r,350));return structuredClone(parts.save(m.entry_id,m.parts,m.remove));}
+    if(t==='parts/delete')return structuredClone(parts.remove(m.entry_id,m.part_id));
     if(t==='settings'){for(const k of ['map_key','opinet_key','kakao_rest_key'])if(k in m)settings[k]=m[k];settings.opinet_configured=!!settings.opinet_key;settings.kakao_rest_configured=!!settings.kakao_rest_key;return structuredClone(settings);}
     if(t==='map/config')return {key:'',rest_configured:false};
     if(t==='comparison/save'){comparisons[m.entry_id]={fuel:m.fuel,economy_km_l:m.economy_km_l};return {};}

@@ -39,6 +39,11 @@ def input_error(error,fallback):
     return text if any('가'<=c<='힣' for c in text) else fallback
 
 
+def parts_changed(hass,entry_id):
+    from .parts import changed
+    changed(hass,entry_id)
+
+
 async def execute(hass,connection,msg,method,*args):
     try:
         result=await hass.async_add_executor_job(method,*args)
@@ -84,7 +89,14 @@ async def query(hass,connection,msg):
     r=runtime(hass,connection,msg)
     if r:
         try:
-            result=await hass.async_add_executor_job(r['journal'].query,msg['from'],msg['to'],100,msg['offset'],msg['include_trips'],msg['record_categories'],msg['expenses_only'],msg['record_sort'],bool(r.get('manual_vehicle') or msg.get('include_manual_trips')),msg.get('place'))
+            from . import parts
+            odometer=parts.live_odometer(hass,r)
+            def read():
+                found=r['journal'].query(msg['from'],msg['to'],100,msg['offset'],msg['include_trips'],msg['record_categories'],msg['expenses_only'],msg['record_sort'],bool(r.get('manual_vehicle') or msg.get('include_manual_trips')),msg.get('place'))
+                found['parts']=parts.view(r['journal'],odometer)
+                options=found['vehicle_options'];options['maintenance_items']=parts.offered(options['maintenance_items'],found['parts'])
+                return found
+            result=await hass.async_add_executor_job(read)
             from ..vehicle import values
             live={} if r.get('manual_vehicle') else values(r)
             if r.get('manual_vehicle'):result['status']={'phase':'complete','manual':True}
@@ -125,6 +137,7 @@ async def save(hass,connection,msg):
     if not r:return
     if 'archive' not in r:
         await execute(hass,connection,msg,r['journal'].save_manual,msg['record_id'],msg['expected_version'],msg['payload'])
+        parts_changed(hass,msg['entry_id'])
         return
     from .save import SaveTimings, save_linked
     from time import perf_counter
@@ -143,6 +156,7 @@ async def save(hass,connection,msg):
         async_dispatcher_send(hass,'carrot_ha'+r['entry'].entry_id)
         connection.send_result(msg['id'],result)
         outcome = 'ok'
+        parts_changed(hass,msg['entry_id'])
     except (Conflict,PaymentConflict) as error:
         connection.send_error(msg['id'],'conflict',str(error))
     except (ValueError,KeyError,TypeError,OverflowError) as error:
@@ -180,7 +194,34 @@ async def charge_compare(hass,connection,msg):
 @websocket_api.async_response
 async def status(hass,connection,msg):
     r=runtime(hass,connection,msg)
-    if r:await execute(hass,connection,msg,r['journal'].change_status,msg['record_id'],msg['expected_version'],msg['status'])
+    if r:
+        await execute(hass,connection,msg,r['journal'].change_status,msg['record_id'],msg['expected_version'],msg['status'])
+        parts_changed(hass,msg['entry_id'])
+
+
+async def save_parts(hass,connection,msg,parts,remove):
+    r=runtime(hass,connection,msg)
+    if not r:return
+    from . import parts as consumables
+    odometer=consumables.live_odometer(hass,r)
+    def write():
+        consumables.save(r['journal'],parts,remove)
+        return consumables.view(r['journal'],odometer)
+    await execute(hass,connection,msg,write)
+    parts_changed(hass,msg['entry_id'])
+
+
+@websocket_api.websocket_command({vol.Required('type'):'carrot_ha/journal/parts/save',vol.Required('entry_id'):str,
+    vol.Required('parts'):[dict],vol.Optional('remove',default=[]):[str]})
+@websocket_api.async_response
+async def parts_save(hass,connection,msg):
+    await save_parts(hass,connection,msg,msg['parts'],msg['remove'])
+
+
+@websocket_api.websocket_command({vol.Required('type'):'carrot_ha/journal/parts/delete',vol.Required('entry_id'):str,vol.Required('part_id'):str})
+@websocket_api.async_response
+async def parts_delete(hass,connection,msg):
+    await save_parts(hass,connection,msg,[],[msg['part_id']])
 
 
 @websocket_api.websocket_command({vol.Required('type'):'carrot_ha/journal/record/purge',vol.Required('entry_id'):str,
@@ -474,7 +515,7 @@ async def location_search(hass,connection,msg):
 
 
 def register(hass):
-    for method in (entries,query,save,refuel_compare,charge_compare,status,purge,comparison_save,vehicle_create,vehicle_update,vehicle_delete,map_config,record_location,charge_memo,location_edit_hint,nearby_chargers,favorite_list,favorite_save,favorite_delete,favorite_rate,charge_rates,settings,location_search,station_lookup,nas_config,nas_action,user_default_set):websocket_api.async_register_command(hass,method)
+    for method in (entries,query,save,refuel_compare,charge_compare,status,purge,comparison_save,vehicle_create,vehicle_update,vehicle_delete,map_config,record_location,charge_memo,location_edit_hint,nearby_chargers,favorite_list,favorite_save,favorite_delete,favorite_rate,charge_rates,settings,location_search,station_lookup,nas_config,nas_action,user_default_set,parts_save,parts_delete):websocket_api.async_register_command(hass,method)
 
 
 @websocket_api.websocket_command({vol.Required('type'):'carrot_ha/journal/stations/lookup',vol.Required('kind'):vol.In(['charging','refueling']),vol.Required('latitude'):vol.Coerce(float),vol.Required('longitude'):vol.Coerce(float),vol.Required('date'):str,vol.Optional('fuel',default='gasoline'):str,vol.Optional('price_only',default=False):bool})

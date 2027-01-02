@@ -68,6 +68,11 @@ class Vehicles:
         if not include_deleted and self.metadata.get(key,{}).get('deleted'):return None
         return self.manual.get(key) or self.hass.data.get('carrot_ha',{}).get(key)
 
+    def report_odometer(self,key,value):
+        """Another integration that reads this manual vehicle reports its current odometer."""
+        runtime=self.manual.get(key)
+        if runtime and runtime.get('manual_vehicle'):runtime['reported_odometer_km']=value
+
     def entries(self,include_deleted=False,user_id=None):
         entries=[];seen=set()
         user_default=self.resolve_user_default(user_id)

@@ -238,5 +238,23 @@ CREATE TABLE IF NOT EXISTS favorite_places (
   updated_at TEXT NOT NULL,
   PRIMARY KEY(vehicle_id,id)
 );
+-- Consumables tracked by the user. Removed rows stay so saved records keep their names and re-adding continues them.
+CREATE TABLE IF NOT EXISTS consumable_parts (
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 40),
+  icon TEXT,
+  interval_months INTEGER CHECK(interval_months > 0),
+  interval_km INTEGER CHECK(interval_km > 0),
+  start_date TEXT CHECK(start_date IS NULL OR (length(start_date)=10 AND date(start_date) IS NOT NULL)),
+  start_odometer_km REAL CHECK(start_odometer_km >= 0),
+  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','deleted')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY(vehicle_id,id),
+  CHECK(interval_months IS NOT NULL OR interval_km IS NOT NULL)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS consumable_parts_name ON consumable_parts(vehicle_id,name) WHERE status='active';
 INSERT OR IGNORE INTO journal_schema(version) VALUES(3);
 COMMIT;

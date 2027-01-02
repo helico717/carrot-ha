@@ -11,13 +11,15 @@ SOURCE_TABLES=('charge_summaries','charge_payments','charge_payment_parts','char
 
 MAX_SNAPSHOT=128*1024*1024
 TABLES=('vehicles','records','mobility','expenses','expense_members','record_links','corrections','change_log','attachments','day_parts','daily_summaries','comparison_settings','fuel_observations','sync_state','dirty_days')
+# Added after version 1 snapshots were in use; an older snapshot without them still restores.
+LATER_TABLES=('consumable_parts',)
 
 
 def export_snapshot(journal,metadata,archive=None,source=None):
     with journal.lock,journal.connect() as db:
         db.execute('BEGIN')
         tables={}
-        for table in TABLES:
+        for table in TABLES+LATER_TABLES:
             cursor=db.execute('SELECT * FROM '+table+' WHERE '+('id' if table=='vehicles' else 'vehicle_id')+'=?',(journal.vehicle,))
             tables[table]={'columns':[d[0] for d in cursor.description],'rows':cursor.fetchall()}
         files={};photos={}
@@ -64,7 +66,7 @@ def snapshot_preview(content):
                 payloads[name]=data
             tables=json.loads(payloads.pop('journal.json'));source=json.loads(payloads.pop('source.json'))
             if not isinstance(source,dict) or set(source)-set(SOURCE_TABLES):raise ValueError('원본 결제 테이블을 확인해 주세요.')
-            if set(tables)!=set(TABLES):raise ValueError('스냅샷 테이블을 확인해 주세요.')
+            if not set(TABLES)<=set(tables)<=set(TABLES+LATER_TABLES):raise ValueError('스냅샷 테이블을 확인해 주세요.')
             if sum(len(t['rows']) for t in tables.values())>100000:raise ValueError('스냅샷 기록이 너무 많아요.')
             if len(tables['vehicles']['rows'])!=1:raise ValueError('스냅샷은 차량 한 대여야 해요.')
             vehicle=dict(zip(tables['vehicles']['columns'],tables['vehicles']['rows'][0]))
@@ -84,7 +86,7 @@ def restore_snapshot(journal,plan,entry_id,device_id):
     with journal.lock,journal.connect() as db:
         if db.execute('SELECT COUNT(*) FROM records').fetchone()[0]:raise ValueError('빈 새 차량에만 복원할 수 있어요.')
         db.execute('DELETE FROM vehicles')
-        for table in TABLES:
+        for table in TABLES+tuple(t for t in LATER_TABLES if t in plan['tables']):
             expected=[r[1] for r in db.execute('PRAGMA table_info('+table+')')]
             source=plan['tables'][table]
             if source['columns']!=expected:raise ValueError('스냅샷 스키마가 일치하지 않아요.')

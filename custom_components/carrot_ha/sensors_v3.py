@@ -79,6 +79,7 @@ async def async_setup_entry(hass,entry,async_add_entities):
         TodayDrivingSensor(entry),
         AssistRatioSensor(entry),
         AssistDistanceSensor(entry),
+        ConsumablesDueSensor(entry),
     ])
     async_add_entities(entities)
 
@@ -367,6 +368,54 @@ class TodayDrivingSensor(VehicleEntity, SensorEntity):
         })
         return attrs
 
+
+
+class ConsumablesDueSensor(VehicleEntity, SensorEntity):
+    """How many journal consumables have reached their interval; the list is for notifications."""
+    _unrecorded_attributes = frozenset({'due', 'soon', 'next'})
+
+    def __init__(self, entry):
+        self.configure(entry, 'consumables_due', '교체할 소모품', 'mdi:wrench-clock')
+        self._attr_native_unit_of_measurement = '개'
+        self._parts = None
+
+    async def async_added_to_hass(self):
+        from datetime import timedelta
+        from homeassistant.helpers.dispatcher import async_dispatcher_connect
+        from homeassistant.helpers.event import async_track_time_interval
+        # Vehicle updates arrive often; the journal is read only after a change there and once an hour.
+        self.async_on_remove(async_dispatcher_connect(self.hass, 'carrot_ha_parts_'+self.entry.entry_id, self._schedule))
+        self.async_on_remove(async_track_time_interval(self.hass, self._schedule, timedelta(hours=1)))
+        self._schedule()
+
+    def _schedule(self, _=None):
+        self.hass.loop.call_soon_threadsafe(self.hass.async_create_task, self._refresh())
+
+    async def _refresh(self):
+        journal = self.runtime.get('journal')
+        if journal is None:
+            return
+        from .vehicle_journal.parts import live_odometer, view
+        self._parts = (await self.hass.async_add_executor_job(view, journal, live_odometer(self.hass, self.runtime)))['parts']
+        self.async_write_ha_state()
+
+    @property
+    def available(self):
+        return self._parts is not None
+
+    @property
+    def native_value(self):
+        return sum((part['ratio'] or 0) >= 1 for part in self._parts or [])
+
+    @property
+    def extra_state_attributes(self):
+        from .vehicle_journal.parts import left_text
+        known = sorted((part for part in self._parts or [] if part['ratio'] is not None), key=lambda part: -part['ratio'])
+        rows = [{'name': part['name'], 'left': left_text(part), 'used_percent': round(part['ratio']*100)} for part in known]
+        waiting = [row for part, row in zip(known, rows) if part['ratio'] < 1]
+        return {'due': [row for part, row in zip(known, rows) if part['ratio'] >= 1],
+                'soon': [row for part, row in zip(known, rows) if .85 <= part['ratio'] < 1],
+                'next': waiting[0] if waiting else None}
 
 
 class ChargingModeSensor(VehicleEntity, SensorEntity):
