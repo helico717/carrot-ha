@@ -802,6 +802,7 @@ class CarrotDashboard extends HTMLElement {
   tripHistory(isTrip){
     const v = this.v || {};
     const currentTz = this._hass?.config?.time_zone;
+    const hour = t => new Date(t).toLocaleTimeString('en-GB', {timeZone: currentTz, hour: '2-digit', minute: '2-digit'});
     const days = this.tripWeekDays(), mmdd = d => d.key.slice(5).replace('-', '/');
     const older = this.tripWeek > 0 && !this._older, waiting = older || this.loadState('trips') !== 'ready';
     if (this.tripDay && !days.some(d => d.key === this.tripDay)) {
@@ -870,7 +871,7 @@ class CarrotDashboard extends HTMLElement {
         const clock = timeOnly(ed.started_at || e.observed_at, currentTz);
         const battTitle = drain == null ? '배터리 기록 없음' : `배터리 ${startSoc}% → ${endSoc}% (${usedStr})`;
         return `<div class="o-row sleek-trip-card o-trip ${isSel ? 'selected' : ''}" data-trip="${i}" role="button" tabindex="0" aria-pressed="${isSel}" title="출발 ${esc(clock)}"><span class="o-rail" aria-hidden="true"><i></i></span>`
-          + `<div class="o-rc-left"><b class="o-rv-dist">${n((ed.distance_m || 0) / 1000, 2)}<small>km</small></b><span class="o-rc-dur">${TRIP_IC_CLOCK}${esc(durText || '—')}${merged}</span></div>`
+          + `<div class="o-rc-left"><b class="o-rv-dist">${n((ed.distance_m || 0) / 1000, 2)}<small>km</small>${merged}</b><span class="o-rc-dur">${esc(hour(ed.started_at || e.observed_at))} – ${esc(hour(ed.ended_at || e.observed_at))} · ${esc(durText || '—')}</span></div>`
           + `<div class="o-rc-right"><span class="o-rc-stat${drain == null ? ' trip-soc trip-missing' : drain < 0 ? ' gain' : ''}" title="${esc(battTitle)}">${tripBatteryIcon(endSoc)}<b>${drain == null ? '기록 없음' : `${startSoc} → ${endSoc}%`}</b></span>`
           + `<span class="o-rc-stat" title="구간 전비">${TRIP_IC_EFF}<b>${eff == null ? '—' : n(eff, 1)}</b><small>km/kWh</small></span></div>${this._replayModule?.hasReplay(this,ed)?`<button type="button" class="o-play" data-replay-trip="${i}" aria-label="${esc(clock)} 출발 주행 리플레이 재생" title="리플레이"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M8.6 5.6v12.8L18.8 12z"/></svg></button>`:''}</div>`;
       }).join('');

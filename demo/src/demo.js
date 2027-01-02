@@ -31,7 +31,7 @@ function drive(from, to) {
   const line = trip?.route || [], begin = Date.parse(trip?.started_at);
   const parts = list.map(([name, started_ms]) => ({name, started_ms, duration_s: 60, km: +(LAP / 1000).toFixed(3), max_kph: Math.round(Math.max(...Array.from({length: 60}, (_, i) => kph(i)))), speed: Array.from({length: 12}, (_, i) => +kph(i * 5 + 2.5).toFixed(1)),
     route: Array.from({length: 31}, (_, i) => { const at = (started_ms - begin) / 1000 + i * 2, k = Math.min(line.length - 1.001, at / trip.duration_s * (line.length - 1)), a = line[Math.floor(k)], b = line[Math.floor(k) + 1], r = k % 1; return [i * 2, a.latitude + (b.latitude - a.latitude) * r, a.longitude + (b.longitude - a.longitude) * r, kph(i * 2 % 60)]; })}));
-  return {parts, events: parts.flatMap((_, i) => [[i, 30.5, 'lane', 'left'], [i, 49.5, 'lane', 'right']])};
+  return {parts, events: parts.flatMap((_, i) => [...(i ? [] : [[0, 1, 'on']]), [i, 30.5, 'lane', 'left'], [i, 49.5, 'lane', 'right']])};
 }
 const reply = (value, status = 200) => new Response(value instanceof Blob ? value : JSON.stringify(value), {status, headers: {'Content-Type': value instanceof Blob ? value.type : 'application/json'}});
 function replay(path, query) {

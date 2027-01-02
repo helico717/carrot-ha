@@ -637,7 +637,52 @@ const CAMERA = String.raw`
 :host([data-ov="flow"]) .camera360-card{border:0;box-shadow:none}
 `;
 
-export const VARIANTS_CSS = [scope('flow', FLOW), CAMERA].join('\n');
+/* ============ trips tab ============ */
+const TRIPS = String.raw`
+/* Trips tab: two cards, the map on the left and the drives on the right. */
+@K ha-card:has(.o-trips-grid){--o-bg:#0a0a0b;--o-surface:#141518}
+@L ha-card:has(.o-trips-grid){--o-bg:#f3f3f1;--o-surface:#fff}
+@V .o-trips-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:20px;align-items:start}
+@V .o-trips-grid>:is(.o-mapcard,.o-panel){border-radius:26px!important;background:var(--o-surface)!important}
+@V .o-trips-grid>.o-mapcard{display:block;padding:16px}@V .o-trips-grid>.o-panel{padding:16px 14px 14px;min-width:0}
+@V .o-trips-grid .o-map-head{align-items:center;min-height:44px;padding:0 6px 12px}@V .o-trips-grid .o-panel-head{min-height:44px;margin:0;padding:0 2px 10px 8px}
+@V .o-trips-grid :is(.o-map-head,.o-panel-head) h2{font-size:19px;letter-spacing:-.02em}@V .o-trips-grid .o-map-head>span{font-size:13.5px}
+@V .o-trips-grid>.o-mapcard>.map,@V .o-trips-grid:has(.o-list.is-open)>.o-mapcard>.map{flex:none;height:clamp(240px,calc(100vh - 440px),400px);min-height:0;border-radius:20px}
+@V .o-trips-grid .o-map-cap{padding:11px 6px 0}@V .o-trips-grid .o-map-cap .sub{font-size:12.5px}
+@V .o-trips-grid>.o-mapcard>.o-strip.o-mini{grid-template-columns:repeat(4,auto);justify-content:space-between;gap:10px;margin:0;padding:16px 6px 6px;border-radius:0!important;background:none!important}
+@V .o-trips-grid .o-strip.o-mini .o-cell{gap:0;padding:0!important;border:0!important}@V .o-trips-grid .o-strip.o-mini .o-cell .o-label{font-size:12.5px;font-weight:500;overflow:visible}
+@V .o-trips-grid .o-strip.o-mini .o-cell strong{font-size:21px;font-weight:650;letter-spacing:-.035em;line-height:1.35;white-space:nowrap}@V .o-trips-grid .o-strip.o-mini .o-cell strong small{font-size:12px;font-weight:500;letter-spacing:0}
+@V .o-trips .o-week-nav{gap:4px;font-size:13px}@V .o-trips .battery-page-controls{display:flex;gap:4px}@V .o-trips .battery-page-controls button{width:42px;height:42px;border:0;border-radius:50%;background:none}@V .o-trips .battery-page-controls button:last-child{background:color-mix(in srgb,var(--o-ink) 6%,transparent)}
+@V .o-trips .o-days{gap:4px;margin:0}@V .o-trips .o-day{gap:0;padding:9px 0;border-radius:16px;line-height:1.35}@V .o-trips .o-day small,@V .o-trips .o-day span{font-size:11.5px;font-weight:500}@V .o-trips .o-day b{font-size:18px;font-weight:650;line-height:1.35}@V .o-trips .o-day em{display:none}
+@V .o-trips .o-day[aria-pressed="true"]{color:color-mix(in srgb,var(--o-bg) 72%,transparent)}
+@V .o-trips .o-tl{margin:0;padding:16px 8px 10px}@V .o-trips .o-tl-head{min-height:38px;margin-bottom:8px}@V .o-trips .o-tl-head small{margin:0;font-size:13px}
+@V .o-trips .o-toggle{min-height:38px;padding:0 14px;border:0;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--o-ink) 6%,transparent)}
+@V .o-trips .o-tl-rail{height:28px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--o-ink) 6%,transparent)}@V .o-trips .o-tl-rail .timeline-trip-segment{opacity:1}@V .o-trips .o-tl-rail:has(.selected) .timeline-trip-segment:not(.selected){opacity:.32}@V .o-trips .o-tl-rail .timeline-trip-segment.selected{box-shadow:none}
+@V .o-trips .o-tl-scale{font-size:11.5px;color:var(--o-muted)}
+@V .o-trips .o-row.o-trip,@V .o-trips .o-list:has(.o-play) .o-row.o-trip{grid-template-columns:12px minmax(0,1fr) auto 44px;grid-template-areas:"rail left right play";gap:0 12px;min-height:72px;padding:8px 8px 8px 12px;border-radius:18px}
+@V .o-trips .o-list:not(:has(.o-play)) .o-row.o-trip{grid-template-columns:12px minmax(0,1fr) auto;grid-template-areas:"rail left right";padding-right:14px}
+@V .o-trips .o-row.o-trip.selected{background:color-mix(in srgb,var(--o-accent) 13%,transparent)}
+@V .o-trips .o-row.o-trip .o-rail{position:relative;align-self:stretch;width:12px}@V .o-trips .o-row.o-trip .o-rail::before{left:5px;top:-8px;bottom:-8px;width:2px;background:var(--o-line-2)}
+@V .o-trips .o-row.o-trip:first-child .o-rail::before{top:50%}@V .o-trips .o-row.o-trip:last-child .o-rail::before{bottom:50%}@V .o-trips .o-row.o-trip:only-child .o-rail::before{display:none}
+@V .o-trips .o-row.o-trip .o-rail i{position:absolute;left:0;top:calc(50% - 6px);width:12px;height:12px;margin:0;border:0;border-radius:50%;background:var(--o-surface);box-shadow:inset 0 0 0 2.5px var(--o-accent)}@V .o-trips .o-row.o-trip.selected .o-rail i{background:var(--o-accent);box-shadow:none}
+@V .o-trips .o-rv-dist{font-size:20px;font-weight:650;letter-spacing:-.03em;line-height:1.35;color:var(--o-ink)}@V .o-trips .o-rv-dist small{margin-left:3px;font-size:13px;font-weight:500;color:var(--o-muted);letter-spacing:0}
+@V .o-trips .o-rc-dur{font-size:13px}@V .o-trips .o-rv-dist .o-merge{margin-left:8px;padding:0;letter-spacing:0;white-space:nowrap;background:none;border:0;color:var(--o-accent);font-size:12.5px;font-weight:600}
+@V .o-trips .o-rc-right{gap:1px}@V .o-trips .o-rc-right .o-rc-stat:has(>small){order:-1}@V .o-trips .o-rc-right .o-rc-stat:has(>small)>svg{display:none}@V .o-trips .o-rc-right .o-rc-stat:has(>small) b{font-size:16px;letter-spacing:-.02em}@V .o-trips .o-rc-right .o-rc-stat:has(>small) small{margin:0;font-size:12px}@V .o-trips .o-rc-right .o-rc-stat:not(:has(>small)) b{font-size:12.5px;font-weight:500;color:var(--o-muted)}@V .o-trips .o-rc-right .o-rc-stat.gain b{color:#22b573}
+@V .o-trips .o-play{width:44px;height:44px;background:color-mix(in srgb,var(--o-accent) 14%,transparent)}@V .o-trips .o-play::before{inset:-4px}@V .o-trips .o-row.o-trip .o-play svg{width:21px;height:21px}
+@V .o-trips .o-more{min-height:46px;border-radius:14px;font-size:14px}@V .o-trips .o-more[aria-expanded="false"]{min-height:42px;padding:0 20px;border-radius:99px;animation:none}
+@V .o-trips-grid~.assist{margin:18px 0 0;padding:20px 22px 12px!important;border-radius:26px!important;background:var(--o-surface)!important}
+@container (max-width:1120px){@V .o-trips-grid>.o-mapcard>.o-strip.o-mini{grid-template-columns:1fr 1fr}@V .o-trips .o-rc-dur{white-space:normal;flex-wrap:wrap;gap:0 4px}}
+@container (max-width:900px){@V .o-trips-grid{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:0}@V .o-trips-grid>.o-mapcard>.map,@V .o-trips-grid:has(.o-list.is-open)>.o-mapcard>.map{height:220px}@V .o-trips-grid>.o-mapcard>.o-strip.o-mini{grid-template-columns:repeat(4,auto)}@V .o-trips-grid~.assist{margin-top:12px}}
+@container (max-width:640px){
+  @V .o-trips-grid>.o-mapcard{padding:12px}@V .o-trips-grid>.o-panel{padding:12px 10px 10px}@V .o-trips-grid :is(.o-map-head,.o-panel-head) h2{font-size:17.5px}@V .o-trips-grid .o-map-head{min-height:34px;padding:0 4px 8px 6px}
+  @V .o-trips-grid>.o-mapcard>.map,@V .o-trips-grid:has(.o-list.is-open)>.o-mapcard>.map{height:150px}@V .o-trips-grid .o-map-cap{display:none}
+  @V .o-trips-grid>.o-mapcard>.o-strip.o-mini{gap:6px;padding:13px 4px 4px}@V .o-trips-grid .o-strip.o-mini .o-cell:first-child{padding:0!important}@V .o-trips-grid .o-strip.o-mini .o-cell .o-label{font-size:12px}@V .o-trips-grid .o-strip.o-mini .o-cell strong{font-size:17px}@V .o-trips-grid .o-strip.o-mini .o-cell strong small{font-size:11px}
+  @V .o-trips-grid~.assist{padding:14px 10px 4px!important}@V .o-trips .o-tl{padding:12px 6px 6px}@V .o-trips .o-day{padding:7px 0}@V .o-trips .o-rc-dur{flex-wrap:nowrap;white-space:nowrap}
+  @V .o-trips .o-row.o-trip,@V .o-trips .o-list:has(.o-play) .o-row.o-trip{gap:0 10px;padding:8px 6px 8px 8px}
+}
+@container (max-width:380px){@V .o-trips-grid .o-strip.o-mini .o-cell strong{font-size:15.5px}@V .o-trips .o-week-nav>span{display:none}@V .o-trips .o-rc-dur{font-size:12px;letter-spacing:-.03em}@V .o-trips .o-rv-dist{font-size:18px}@V .o-trips .o-row.o-trip,@V .o-trips .o-list:has(.o-play) .o-row.o-trip{grid-template-columns:12px minmax(0,1fr) auto 40px;gap:0 7px}@V .o-trips .o-play{width:40px;height:40px}}
+`;
+export const VARIANTS_CSS = [scope('flow', FLOW), CAMERA, scope('flow', TRIPS)].join('\n');
 
 /* ============ popups appended to document.body (charge edit, delete confirm) ============ */
 const D = v => `dialog.carrot-charge-dialog[data-ov="${v}"]`;

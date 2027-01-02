@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const F=new URL('../custom_components/carrot_ha/frontend/',import.meta.url),read=n=>readFileSync(new URL(n,F),'utf8');
 globalThis.HTMLElement=class{};globalThis.customElements={get(){},define(){}};
-const {EN,CarrotReplay,NerdReplay,alerts,demand,brakeTint,brakeAhead,sideCars}=await import(new URL('carrot-replay.js',F));
+const {EN,CarrotReplay,NerdReplay,alerts,demand,brakeTint,brakeAhead,sideCars,opSpans}=await import(new URL('carrot-replay.js',F));
 
 test('each drive has a play button that opens its own replay page, with no menu entry',()=>{
   for(const lang of ['ko','en']){
@@ -165,4 +165,23 @@ test('the side classes of the HUD icons are not used by any layout rule', () => 
   assert.match(s, /class="side \$\{k\}"/);
   // A bare .left or .right rule would move one turn signal and blind spot icon but not the other.
   assert.doesNotMatch(s, /(^|[},\s])\.(left|right)(?=[{ ,])/m);
+});
+
+test('the speed graph marks where openpilot was on, also when the drive began or ended with it on',()=>{
+  const parts=[{off:0},{off:60},{off:120}];
+  assert.deepEqual(opSpans([[0,5,'on'],[0,30,'lane','left'],[1,10,'off'],[2,0,'on']],parts,180),[[5,70],[120,180]]);
+  assert.deepEqual(opSpans([[1,10,'off'],[1,40,'off']],parts,180),[[0,70]]);
+  assert.deepEqual(opSpans([[0,5,'on'],[0,9,'on'],[0,20,'off'],[0,25,'off']],parts,180),[[5,20]]);
+  assert.deepEqual(opSpans([[0,30,'alert','x']],parts,180),[]);
+});
+
+test('every label on the replay page has an English name',()=>{
+  const s=read('carrot-replay.js'),used=[...s.matchAll(/this\.t\('([^']*[가-힣][^']*)'\)/g)].map(m=>m[1]);
+  assert.deepEqual([...new Set(used)].filter(k=>!(k in EN)),[]);
+});
+
+test('a removed map does not draw again',()=>{
+  const r=Object.create(CarrotReplay.prototype),canvas={_clear(){throw Error('no canvas')},_draw(){throw Error('no canvas')}};let gone=0;
+  r.map={eachLayer:f=>[canvas,{}].forEach(f),remove(){gone++}};r.wipe();
+  canvas._clear();canvas._draw();assert.equal(gone,1);assert.equal(r.map,null);r.wipe();assert.equal(gone,1);
 });
