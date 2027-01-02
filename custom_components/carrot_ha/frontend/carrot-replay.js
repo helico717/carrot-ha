@@ -472,6 +472,7 @@ const NERD_CSS=`
 @container (max-width:900px){.lcol #nerdB{display:grid}}
 @container (min-width:621px) and (max-width:900px){.pow{grid-template-columns:minmax(0,1fr)}.pow .fig{width:min(100%,520px);margin-inline:auto}}
 @container (min-width:621px){.hd .mx{position:absolute;right:0;top:22px;line-height:35px;letter-spacing:-.02em}}
+.cool .mx{display:none}
 @container (max-width:620px){
  .split,.data{gap:8px}.lcol{grid-template-columns:1fr 1fr;gap:8px}.lcol .view,.lcol .deck{grid-column:1/-1}.lcol .deck{padding:4px 12px 7px}.lcol .tb{padding:9px 12px 7px}.old{margin:0 4px}
  .sec{--card:var(--o-surface);padding:10px 12px 12px;border:0;border-radius:18px;background:var(--o-surface)}.sec>h3{margin-bottom:6px;font-size:13px}
