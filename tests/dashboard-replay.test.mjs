@@ -112,8 +112,25 @@ test('the car picture names the wheel ABS, TCS or ESC works on, and no wheel whe
   assert.deepEqual(held([0,1,0,0,0,0,15,6.04,6.03,6.19,11.37]),{rr:'TCS 개입',motor:true});
   assert.deepEqual(held([0,1,0,0,0,0,0,45.04,45.18,48.3,48.71]),{rl:'TCS 개입',rr:'TCS 개입',motor:true});
   assert.deepEqual(held([0,0,0,0,0,0,20,16.69,14.63,17.1,15.21]),{rr:'ESC 개입'});
+  assert.deepEqual(held([0,1,0,20,0,0,18,13.9,17.7,15.5,19]),{fl:'ESC 개입',rr:'ESC 개입',rl:'TCS 개입',motor:true},'a front wheel has no motor');
   assert.deepEqual(held([0,0,12,12,12,8,8,40,40,40,40]),{});
   assert.deepEqual(r.control({pt:{rows:[[0,1]]},at:{t:0,abs:1}},0),{},'older recording');assert.deepEqual(r.control(null,0),{});
+});
+test('the light runs the way the wheel turns: off behind while driving, in from ahead while the motor brakes',()=>{
+  const draw=(go,back,at=0,g=.5)=>{
+    const el=()=>({a:{},style:{},setAttribute(k,v){this.a[k]=v},classList:{toggle(k,v){this[k]=v}}}),q={};
+    const r=Object.create(NerdReplay.prototype);r.sweeps=[];r.playing=false;r.headAt=at;r.drive={go,g};r.nerdBox={querySelectorAll:s=>q[s]||=[el(),el()]};r.track(1,go,g,50,back);
+    const d=k=>q['.trk '+k][0].a.d,pts=k=>d(k).match(/-?[\d.]+ -?[\d.]+/g).map(x=>x.split(' ').map(Number)),mean=(k,i)=>pts(k).reduce((n,x)=>n+x[i],0)/pts(k).length;
+    return {green:q['.trk'][0].classList.re,road:mean('.lg',1),band:mean('.trd',0),heads:d('.lg').split('M').length-1,tip:pts('.lg')[3],tail:pts('.lg')[0],all:pts('.lg')};
+  };
+  // On the road the second number is cm behind the wheel. On the tyre x grows towards the back of the car.
+  const drive=draw(1,false),brake=draw(-1,false),reverse=draw(1,true);
+  assert.ok(!drive.green&&drive.road>0&&drive.band<0,'from the top over the front, then out behind');
+  assert.ok(brake.green&&brake.road<0&&brake.band>10,'in from ahead, then up the back');
+  assert.ok(reverse.road<0&&reverse.band>10,'backing up turns it around');
+  for(const x of [drive,brake])assert.ok(x.tip[1]>=x.tail[1],'arrow heads point to the back on the road');assert.ok(reverse.tip[1]<=reverse.tail[1]);
+  const mid=x=>x.all[x.all.length-15][1];assert.ok(mid(draw(1,false,4))>mid(draw(1,false,2)));assert.ok(mid(draw(-1,false,4))>mid(draw(-1,false,2)),'both run to the back');
+  assert.ok(draw(1,false,0,1).heads>draw(1,false,0,.05).heads,'more power, longer trail');
 });
 test('power gauge limits: the recorded ones of this moment, none for older recordings',()=>{
   const r=Object.create(CarrotReplay.prototype);r.minute=0;let pt={cols:['t','discharge_limit_kw','charge_limit_kw'],rows:[[0,200,100],[.2,150,22]]};r.data=()=>({pt});
