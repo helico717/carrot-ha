@@ -150,7 +150,8 @@ class ReplayView(HomeAssistantView):
                 store = await store_for(self.hass, runtime)
                 if action == 'index' and segment is None:
                     policy = await policy_for(self.hass, runtime)
-                    return web.json_response({'segments': store.listing(), 'enabled': policy['enabled'], 'device': runtime.get('replay_device'),
+                    listing = await self.hass.async_add_executor_job(store.listing)  # also deletes drives that are too old
+                    return web.json_response({'segments': listing, 'enabled': policy['enabled'], 'device': runtime.get('replay_device'),
                                               'keep_days': KEEP_DAYS, 'bytes': sum(row[4] for row in store.index.values())}, headers=NO_STORE)
                 if action == 'drive' and segment is None:
                     start, end = (float(request.query.get(key, 'nan')) for key in ('from', 'to'))

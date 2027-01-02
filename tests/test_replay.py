@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -143,8 +144,8 @@ class ViewTest(unittest.IsolatedAsyncioTestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
 
-        async def executor(function, *args):
-            return function(*args)
+        async def executor(function, *args):  # a worker thread, as in Home Assistant
+            return await asyncio.to_thread(function, *args)
         entry = types.SimpleNamespace(entry_id='one', data={'device_id': 'dev'}, options={'terminal_enabled': True, 'terminal_token': TOKEN})
         self.runtime = {'entry': entry, 'replay_root': temp.name}
         self.hass = types.SimpleNamespace(data={'carrot_ha': {'one': self.runtime}}, async_add_executor_job=executor,
@@ -194,6 +195,22 @@ class ViewTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((video.status, await video.read()), (206, b'ftyp'))
         for path in ('/file/r--0/summary.json', '/file/r--9/hud.json.gz', '/other'):
             self.assertEqual((await self.client.get(self.browser + path)).status, 404)
+
+    async def test_opening_the_list_deletes_old_drives_outside_the_event_loop(self):
+        async with self.runtime.setdefault('replay_lock', asyncio.Lock()):
+            kept = await http.store_for(self.hass, self.runtime)
+        old = kept.segments / 'old--0'
+        old.mkdir()
+        kept.index['old--0'] = [(time.time() - 30 * 86400) * 1000, 60, 1, 1, 1]
+        threads, rmtree, save = [], store.shutil.rmtree, kept.save
+
+        def watch(function):
+            return lambda *args, **options: (threads.append(threading.current_thread()), function(*args, **options))[1]
+        with unittest.mock.patch.object(store.shutil, 'rmtree', watch(rmtree)), unittest.mock.patch.object(kept, 'save', watch(save)):
+            index = await (await self.client.get(self.browser + '/index')).json()
+        self.assertEqual((index['segments'], index['bytes'], old.exists()), ([], 0, False))
+        self.assertEqual(len(threads), 2)
+        self.assertNotIn(threading.current_thread(), threads)
 
     def test_a_damaged_switch_file_is_no_permission(self):
         path = Path(self.runtime['replay_root']) / 'policy.json'
